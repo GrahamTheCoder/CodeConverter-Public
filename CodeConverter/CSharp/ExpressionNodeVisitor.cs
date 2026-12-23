@@ -116,8 +116,9 @@ internal partial class ExpressionNodeVisitor : VBasic.VisualBasicSyntaxVisitor<T
 
     public override async Task<CSharpSyntaxNode> VisitDirectCastExpression(VBasic.Syntax.DirectCastExpressionSyntax node)
     {
-        // VB folds Nothing to the default of a type that has constants. For any other structure this isn't a constant, and throws
-        if (_semanticModel.GetConstantValue(node.Expression) is { HasValue: true, Value: null } && _semanticModel.GetConstantValue(node) is { HasValue: true, Value: not null }) {
+        // VB gives the default of a type parameter or a type that has constants. For any other structure it throws
+        if (_semanticModel.GetConstantValue(node.Expression) is { HasValue: true, Value: null } &&
+            (_semanticModel.GetConstantValue(node) is { HasValue: true, Value: not null } || _semanticModel.GetTypeInfo(node).Type is ITypeParameterSymbol)) {
             return CS.SyntaxFactory.DefaultExpression(await node.Type.AcceptAsync<TypeSyntax>(TriviaConvertingExpressionVisitor));
         }
 

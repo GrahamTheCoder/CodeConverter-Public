@@ -74,12 +74,14 @@ public partial class Class1
     public async Task DirectCastNothingAsync()
     {
         await TestConversionVisualBasicToCSharpAsync(
-            @"Sub M()
+            @"Sub M(Of T)()
     Dim d = DirectCast(Nothing, Date)
+    Dim v = DirectCast(Nothing, T)
     Dim g = DirectCast(CObj(Nothing), Guid) ' Must throw
-End Sub", @"public void M()
+End Sub", @"public void M<T>()
 {
     DateTime d = default;
+    T v = default;
     Guid g = (Guid)default(object); // Must throw
 }");
     }
