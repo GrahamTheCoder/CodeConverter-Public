@@ -519,4 +519,16 @@ EH:
         Assert.True(propagated)
         Assert.Equal("open, work, work, work, gave up", Logged())
     End Sub
+
+    <Fact>
+    Sub HandlerUsesLocalDeclaredAfterALabelJumpedBackTo()
+        On Error GoTo Failed
+Again:
+        Dim attempts As Integer ' Not declared before Again, where the handler couldn't use it
+        attempts += 1
+        If attempts < 3 Then GoTo Again
+        Throw New Exception()
+Failed:
+        Assert.Equal(3, attempts)
+    End Sub
 End Class

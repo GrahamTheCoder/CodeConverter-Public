@@ -958,6 +958,22 @@ internal partial class GotoTest1
     }
 
     [Fact]
+    public async Task LocalIsDeclaredBeforeLabelJumpedBackToIssue910Async()
+    {
+        await TestConversionVisualBasicToCSharpAsync(@"Again:
+Dim number As Integer
+number += 1
+If number = 1 Then GoTo Again", @"{
+    var number = default(int);
+Again:
+    ;
+    number += 1;
+    if (number == 1)
+        goto Again;
+}");
+    }
+
+    [Fact]
     public async Task LoopWithVariableDeclarationInitializedWithDefault_ShouldNotBePulledOutOfTheLoopAsync()
     {
         await TestConversionVisualBasicToCSharpAsync(@"Class TestClass

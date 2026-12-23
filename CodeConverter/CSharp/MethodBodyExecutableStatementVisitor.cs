@@ -399,20 +399,11 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
         return laterOperations.SelectMany(o => o.DescendantsAndSelf()).Any(o =>
                    o is IArgumentOperation { Parameter.RefKind: not RefKind.None } argument && RefersTo(argument.Value, symbol) ||
                    o is IAnonymousFunctionOperation lambda && lambda.Descendants().Any(d => RefersTo(d, symbol)))
-               || laterOperations.Any(o => !IsEvaluatedTheSameTwice(o)) && (symbol is ILocalSymbol { IsStatic: true } || IsCapturedByAnyLambdaInMethod(symbol, vbLeft));
+               || laterOperations.Any(o => !IsEvaluatedTheSameTwice(o)) && (symbol is ILocalSymbol { IsStatic: true } || _semanticModel.IsCapturedByAnyLambdaInMethod(symbol, vbLeft));
 
         static bool RefersTo(IOperation operation, ISymbol symbol) =>
             operation is ILocalReferenceOperation local && SymbolEqualityComparer.Default.Equals(local.Local, symbol) ||
             operation is IParameterReferenceOperation parameter && SymbolEqualityComparer.Default.Equals(parameter.Parameter, symbol);
-    }
-
-    private bool IsCapturedByAnyLambdaInMethod(ISymbol symbol, VBSyntax.ExpressionSyntax vbNode)
-    {
-        var method = (SyntaxNode)vbNode.FirstAncestorOrSelf<VBSyntax.MethodBlockBaseSyntax>() ?? vbNode.SyntaxTree.GetRoot();
-        return method.DescendantNodes().Where(n => n is VBSyntax.LambdaExpressionSyntax or VBSyntax.QueryExpressionSyntax)
-            .SelectMany(lambda => lambda.DescendantNodes().OfType<VBSyntax.IdentifierNameSyntax>())
-            .Any(name => string.Equals(name.Identifier.ValueText, symbol.Name, StringComparison.OrdinalIgnoreCase)
-                         && SymbolEqualityComparer.Default.Equals(_semanticModel.GetSymbolInfo(name).Symbol, symbol));
     }
 
     /// <summary>
@@ -1123,7 +1114,7 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
             IParameterReferenceOperation { Parameter.RefKind: RefKind.None } parameter => parameter.Parameter,
             _ => null
         };
-        return symbol == null || IsCapturedByAnyLambdaInMethod(symbol, vbValue) ? null : symbol;
+        return symbol == null || _semanticModel.IsCapturedByAnyLambdaInMethod(symbol, vbValue) ? null : symbol;
     }
 
     private bool RefersTo(VBSyntax.ExpressionSyntax vbExpression, ISymbol symbol) =>
