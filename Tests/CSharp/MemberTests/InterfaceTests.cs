@@ -1494,11 +1494,12 @@ Public Class Foo
     Public Overridable Sub save() Implements IFoo.Save, IBar.OnSave
     End Sub
 
-    Public Overridable Property a As Integer Implements IFoo.A, IBar.B
+    Public Property a As Integer Implements IFoo.A, IBar.B
 
     Private Sub Consumer()
         save()
         a = 1
+        _a = NameOf(a).Length
     End Sub
 End Class", @"
 public partial interface IFoo
@@ -1516,21 +1517,22 @@ public partial interface IBar
 public partial class Foo : IFoo, IBar
 {
 
-    public virtual void Save()
+    public virtual void save()
     {
     }
 
-    void IFoo.Save() => Save();
-    void IBar.OnSave() => Save();
+    void IFoo.Save() => save();
+    void IBar.OnSave() => save();
 
-    public virtual int A { get; set; }
-    int IFoo.A { get => A; set => A = value; }
-    int IBar.B { get => A; set => A = value; }
+    public int a { get; set; }
+    int IFoo.A { get => a; set => a = value; }
+    int IBar.B { get => a; set => a = value; }
 
     private void Consumer()
     {
-        Save();
-        A = 1;
+        save();
+        a = 1;
+        a = nameof(a).Length;
     }
 }");
     }

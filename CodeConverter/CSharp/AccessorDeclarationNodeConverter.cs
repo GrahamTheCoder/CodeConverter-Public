@@ -43,7 +43,7 @@ internal class AccessorDeclarationNodeConverter
 
         var additionalDeclarations = new List<CSSyntax.MemberDeclarationSyntax>();
 
-        var hasExplicitInterfaceImplementation = propSymbol.IsNonPublicInterfaceImplementation() || propSymbol.IsRenamedInterfaceMember();
+        var hasExplicitInterfaceImplementation = propSymbol.NeedsExplicitInterfaceImplementation();
         var additionalInterfaceImplements = propSymbol.ExplicitInterfaceImplementations;
         var directlyConvertedCsIdentifier = CommonConversions.ConvertIdentifier(node.Identifier);
 

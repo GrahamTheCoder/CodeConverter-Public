@@ -402,8 +402,7 @@ internal class CommonConversions
                         baseSymbol.IsPartialMethodImplementation();
 
         if (isInterfaceImplRef) {
-            var isCasingDiffOnly = StringComparer.OrdinalIgnoreCase.Equals(baseClassSymbol.Name, baseSymbol.Name);
-            return isCasingDiffOnly && baseClassSymbol.DeclaredAccessibility == Accessibility.Public ? baseSymbol.Name : baseClassSymbol.Name;
+            return baseClassSymbol.NeedsExplicitInterfaceImplementation() ? baseClassSymbol.Name : baseSymbol.Name;
         }
 
         if (isPartial || !isDeclaration) {

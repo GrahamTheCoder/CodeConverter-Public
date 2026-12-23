@@ -376,19 +376,11 @@ internal static class SymbolExtensions
     {
         return symbol is IMethodSymbol ms && (ms.IsGenericMethod || ms.IsReducedTypeParameterMethod());
     }
-    public static bool IsNonPublicInterfaceImplementation(this ISymbol declaredSymbol)
-    {
-        return declaredSymbol switch {
-            IMethodSymbol methodSymbol => methodSymbol.DeclaredAccessibility != Accessibility.Public &&
-                                          methodSymbol.ExplicitInterfaceImplementations.Any(),
-            IPropertySymbol propertySymbol => propertySymbol.GetMethod?.IsNonPublicInterfaceImplementation() == true ||
-                                              propertySymbol.SetMethod?.IsNonPublicInterfaceImplementation() == true,
-            _ => throw new ArgumentOutOfRangeException(nameof(declaredSymbol))
-        };
-    }
-
-    public static bool IsRenamedInterfaceMember(this ISymbol declaredSymbol) =>
-        declaredSymbol.ExplicitInterfaceImplementations().Any(i => !StringComparer.OrdinalIgnoreCase.Equals(declaredSymbol.Name, i.Name));
+    /// <remarks>C# only implements an interface implicitly with the same name, and when the member (including each accessor the interface needs) is public</remarks>
+    public static bool NeedsExplicitInterfaceImplementation(this ISymbol symbol) =>
+        symbol.ExplicitInterfaceImplementations().Any(i => !StringComparer.OrdinalIgnoreCase.Equals(symbol.Name, i.Name)) ||
+        new[] { symbol, (symbol as IPropertySymbol)?.GetMethod, (symbol as IPropertySymbol)?.SetMethod }
+            .Any(s => s is { DeclaredAccessibility: not Accessibility.Public } && s.ExplicitInterfaceImplementations().Any());
 }
 
 public enum SymbolVisibility
