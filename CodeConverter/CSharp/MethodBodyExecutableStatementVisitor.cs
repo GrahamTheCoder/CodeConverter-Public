@@ -1286,8 +1286,13 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
                 if (c is VBSyntax.SimpleCaseClauseSyntax s) {
                     var originalExpressionSyntax = await s.Value.AcceptAsync<ExpressionSyntax>(_expressionVisitor);
                     var caseTypeInfo = _semanticModel.GetTypeInfo(s.Value);
-                    var typeConversionKind = CommonConversions.TypeConversionAnalyzer.AnalyzeConversion(s.Value);
-                    var correctTypeExpressionSyntax = CommonConversions.TypeConversionAnalyzer.AddExplicitConversion(s.Value, originalExpressionSyntax, typeConversionKind, true, true);
+                    // VB compares in the type of the Select expression, lifted if the case is Nullable. ConvertedType doesn't say so for an enum, it's the underlying type
+                    var caseTargetType = isStringComparison ? null
+                        : caseTypeInfo.Type.IsNullable() && switchExprTypeInfo.ConvertedType is { IsValueType: true } valueType && !valueType.IsNullable()
+                            ? _semanticModel.Compilation.GetSpecialType(SpecialType.System_Nullable_T).Construct(valueType)
+                            : switchExprTypeInfo.ConvertedType;
+                    var typeConversionKind = CommonConversions.TypeConversionAnalyzer.AnalyzeConversion(s.Value, forceTargetType: caseTargetType);
+                    var correctTypeExpressionSyntax = CommonConversions.TypeConversionAnalyzer.AddExplicitConversion(s.Value, originalExpressionSyntax, typeConversionKind, true, true, forceTargetType: caseTargetType);
                     var constantValue = _semanticModel.GetConstantValue(s.Value);
                     var notAlreadyUsed = !constantValue.HasValue || usedConstantValues.Add(constantValue.Value);
 
@@ -1295,17 +1300,14 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
                     var wrapForStringComparison = isStringComparison && (caseInsensitiveStringComparison ||
                                                                          vbEquality.VbCoerceToNonNullString(vbExpr, csSwitchExpr, switchExprTypeInfo, true, s.Value, originalExpressionSyntax, caseTypeInfo, false).rhs != originalExpressionSyntax);
 
-                    // CSharp requires an explicit cast from the base type (e.g. int) in most cases switching on an enum
-                    var isBooleanCase = !isObjectComparison && caseTypeInfo.Type?.SpecialType == SpecialType.System_Boolean;
-                    bool enumRelated = IsEnumOrNullableEnum(switchExprTypeInfo.ConvertedType) || IsEnumOrNullableEnum(caseTypeInfo.Type);
-                    bool convertingEnum = IsEnumOrNullableEnum(switchExprTypeInfo.ConvertedType) ^ IsEnumOrNullableEnum(caseTypeInfo.Type);
-                    var csExpressionToUse = !isObjectComparison && !isBooleanCase && (convertingEnum || !enumRelated && correctTypeExpressionSyntax.IsConst)
-                        ? correctTypeExpressionSyntax.Expr
-                        : originalExpressionSyntax;
+                    // The object and string comparisons convert the case themselves
+                    var csExpressionToUse = isObjectComparison || !correctTypeExpressionSyntax.IsConst && vbEquality.GetObjectEqualityType(switchExprTypeInfo, caseTypeInfo) != VisualBasicEqualityComparison.RequiredType.None
+                        ? originalExpressionSyntax
+                        : correctTypeExpressionSyntax.Expr;
 
                     var caseSwitchLabelSyntax = !isObjectComparison && !wrapForStringComparison && correctTypeExpressionSyntax.IsConst && notAlreadyUsed
                         ? (SwitchLabelSyntax)SyntaxFactory.CaseSwitchLabel(csExpressionToUse)
-                        : WrapInCasePatternSwitchLabelSyntax(node, s.Value, csExpressionToUse, isBooleanCase);
+                        : WrapInCasePatternSwitchLabelSyntax(node, s.Value, csExpressionToUse);
                     labels.Add(caseSwitchLabelSyntax);
                 } else if (c is VBSyntax.ElseCaseClauseSyntax) {
                     labels.Add(SyntaxFactory.DefaultSwitchLabel());
@@ -1315,7 +1317,7 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
                     var csRelationalValue = await relational.Value.AcceptAsync<ExpressionSyntax>(_expressionVisitor);
                     CasePatternSwitchLabelSyntax caseSwitchLabelSyntax;
                     if (isObjectComparison) {
-                        caseSwitchLabelSyntax = WrapInCasePatternSwitchLabelSyntax(node, relational.Value, csRelationalValue, false, operatorKind);
+                        caseSwitchLabelSyntax = WrapInCasePatternSwitchLabelSyntax(node, relational.Value, csRelationalValue, operatorKind);
                     }
                     else if (!isStringComparison && _semanticModel.GetConstantValue(relational.Value).HasValue) {
                         csRelationalValue = CommonConversions.TypeConversionAnalyzer.AddExplicitConversion(relational.Value, csRelationalValue);
@@ -1493,12 +1495,13 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
         return symbol.MatchesKind(SymbolKind.Parameter, SymbolKind.Local) && await CommonConversions.Document.Project.Solution.IsNeverWrittenAsync(symbol, allowedLocation);
     }
 
-    private CasePatternSwitchLabelSyntax WrapInCasePatternSwitchLabelSyntax(VBSyntax.SelectBlockSyntax node, VBSyntax.ExpressionSyntax vbCase, ExpressionSyntax expression, bool treatAsBoolean = false, VBasic.SyntaxKind caseClauseKind = VBasic.SyntaxKind.CaseEqualsClause)
+    private CasePatternSwitchLabelSyntax WrapInCasePatternSwitchLabelSyntax(VBSyntax.SelectBlockSyntax node, VBSyntax.ExpressionSyntax vbCase, ExpressionSyntax expression, VBasic.SyntaxKind caseClauseKind = VBasic.SyntaxKind.CaseEqualsClause)
     {
         var typeInfo = _semanticModel.GetTypeInfo(node.SelectStatement.Expression);
+        var caseTypeInfo = _semanticModel.GetTypeInfo(vbCase);
 
         DeclarationPatternSyntax patternMatch;
-        if (typeInfo.ConvertedType.SpecialType == SpecialType.System_Boolean || treatAsBoolean) {
+        if (_semanticModel.GetConstantValue(node.SelectStatement.Expression).Value is true && caseTypeInfo.Type?.SpecialType == SpecialType.System_Boolean) {
             patternMatch = SyntaxFactory.DeclarationPattern(
                 SyntaxFactory.PredefinedType(SyntaxFactory.Token(SyntaxKind.ObjectKeyword)),
                 SyntaxFactory.DiscardDesignation());
@@ -1506,7 +1509,6 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
             var varName = CommonConversions.CsEscapedIdentifier(GetUniqueVariableNameInScope(node, "case"));
             patternMatch = ValidSyntaxFactory.VarPattern(varName);
             ExpressionSyntax csLeft = ValidSyntaxFactory.IdentifierName(varName), csRight = expression;
-            var caseTypeInfo = _semanticModel.GetTypeInfo(vbCase);
             expression = ComparisonAdjustedForStringComparison(node, vbCase, typeInfo, csLeft, csRight, caseTypeInfo, GetComparisonKind(caseClauseKind));
         }
 
@@ -1544,7 +1546,7 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
                     .AdjustForVbStringComparison(node.SelectStatement.Expression, csLeft, lhsTypeInfo, true, vbCase, csRight, rhsTypeInfo, false);
                 break;
         }
-        return SyntaxFactory.BinaryExpression(GetSyntaxKind(comparisonKind), csLeft, csRight);
+        return SyntaxFactory.BinaryExpression(GetSyntaxKind(comparisonKind), csLeft, csRight.AddParens());
     }
 
     private CS.SyntaxKind GetSyntaxKind(ComparisonKind comparisonKind) => comparisonKind switch {

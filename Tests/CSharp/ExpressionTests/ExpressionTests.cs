@@ -2256,7 +2256,8 @@ internal static partial class Module1
                     activity = 4
             End Select
     End Sub
-End Class", @"
+End Class", @"using Microsoft.VisualBasic.CompilerServices; // Install-Package Microsoft.VisualBasic
+
 public partial class EnumTest
 {
     public enum UserInterface
@@ -2271,7 +2272,7 @@ public partial class EnumTest
         int activity = 0;
         switch (ui)
         {
-            case object _ when ui is null:
+            case var @case when @case == (UserInterface?)Conversions.ToInteger(ui is null):
                 activity = 1;
                 break;
             case UserInterface.Spectrum:
@@ -2506,6 +2507,42 @@ public partial class Test
             }
         }
         return x;
+    }
+}");
+    }
+
+    [Fact]
+    public async Task SelectCaseComputedBooleanAsync()
+    {
+        await TestConversionVisualBasicToCSharpAsync(@"Dim n = 3
+Select Case n > 5
+    Case n = 3 ' Doesn't match, since n > 5 is False
+        n = 0
+End Select", @"{
+    int n = 3;
+    switch (n > 5)
+    {
+        case var @case when @case == (n == 3): // Doesn't match, since n > 5 is False
+            n = 0;
+            break;
+    }
+}");
+    }
+
+    [Fact]
+    public async Task SelectCaseEnumWithNullableIntegerAsync()
+    {
+        await TestConversionVisualBasicToCSharpAsync(@"Dim n As Integer? = Nothing
+Select Case DayOfWeek.Monday
+    Case n
+        n = 0
+End Select", @"{
+    int? n = default;
+    switch (DayOfWeek.Monday)
+    {
+        case var @case when @case == (DayOfWeek?)n:
+            n = 0;
+            break;
     }
 }");
     }
