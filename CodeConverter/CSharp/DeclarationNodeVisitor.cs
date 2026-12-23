@@ -1044,7 +1044,7 @@ internal class DeclarationNodeVisitor : VBasic.VisualBasicSyntaxVisitor<Task<CSh
     public override async Task<CSharpSyntaxNode> VisitXmlNamespaceImportsClause(VBSyntax.XmlNamespaceImportsClauseSyntax node)
     {
         var identifierName = await node.XmlNamespace.Name.AcceptAsync<IdentifierNameSyntax>(TriviaConvertingDeclarationVisitor);
-        var valueLiteral = await node.XmlNamespace.Value.AcceptAsync<ExpressionSyntax>(TriviaConvertingDeclarationVisitor);
+        var valueLiteral = await node.XmlNamespace.Value.AcceptAsync<ExpressionSyntax>(_triviaConvertingExpressionVisitor);
         var declarator = CS.SyntaxFactory.VariableDeclarator(identifierName.Identifier, null, CS.SyntaxFactory.EqualsValueClause(valueLiteral));
         return CS.SyntaxFactory.FieldDeclaration(
             CS.SyntaxFactory.List<AttributeListSyntax>(),
@@ -1067,7 +1067,4 @@ internal class DeclarationNodeVisitor : VBasic.VisualBasicSyntaxVisitor<Task<CSh
             throw new NotImplementedException($"Cannot convert non-xmlns attribute in XML namespace import").WithNodeInformation(node);
         }
     }
-
-    public override async Task<CSharpSyntaxNode> VisitXmlString(VBSyntax.XmlStringSyntax node) =>
-        CommonConversions.Literal(string.Join("", node.TextTokens.Select(b => b.ValueText)));
 }
