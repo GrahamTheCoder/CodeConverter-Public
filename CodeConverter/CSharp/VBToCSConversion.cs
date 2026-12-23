@@ -54,6 +54,7 @@ public class VBToCSConversion : ILanguageConversion
             (@"\.vb<", @".cs<"),
             (@"<\s*Generator\s*>\s*VbMyResourcesResXFileCodeGenerator\s*</\s*Generator\s*>", @"<Generator>ResXFileCodeGenerator</Generator>"),
             (@"<\s*Generator\s*>\s*MyApplicationCodeGenerator\s*</\s*Generator\s*>", ""), // Only exists for VB
+            (@"<\s*StartupObject\s*>\s*(Sub Main|[^<]*(\(|%28)None(\)|%29))\s*</\s*StartupObject\s*>", ""), // VB's names for whichever Main there is, and for a library's lack of one
             (@"(<\s*CustomToolNamespace\s*>)(.*</\s*CustomToolNamespace\s*>)", @$"$1{rootNamespaceDot}$2"), // <CustomToolNamespace>My.Resources</CustomToolNamespace>
         };
     }
@@ -66,7 +67,6 @@ public class VBToCSConversion : ILanguageConversion
         ProjectFileTextEditor.WithUpdatedDefaultItemExcludes(xmlDoc, xmlNs, "cs", "vb");
         AddVisualBasicReference(xmlDoc, xmlNs);
         AddLangVersion(xmlDoc, xmlNs);
-        RemoveInapplicableStartupObject(xmlDoc, xmlNs);
 
         var propertyGroups = xmlDoc.Descendants(xmlNs + "PropertyGroup");
         foreach (XElement propertyGroup in propertyGroups) {
@@ -100,16 +100,6 @@ public class VBToCSConversion : ILanguageConversion
         var firstPropertyGroup = xmlDoc.Descendants(xmlNs + "PropertyGroup").FirstOrDefault();
         langVersion = new XElement(xmlNs + "LangVersion", _vbToCsProjectContentsConverter.LanguageVersion);
         firstPropertyGroup?.Add(langVersion);
-    }
-
-    /// <summary>
-    /// VB ignores the startup object of a library, and takes "Sub Main" to mean whichever one there is. The C# compiler rejects both.
-    /// </summary>
-    private void RemoveInapplicableStartupObject(XDocument xmlDoc, XNamespace xmlNs)
-    {
-        xmlDoc.Descendants(xmlNs + "StartupObject").Where(s => s.Value.Equals("Sub Main", StringComparison.OrdinalIgnoreCase) || IsLibrary()).Remove();
-
-        bool IsLibrary() => _vbToCsProjectContentsConverter.SourceProject.CompilationOptions.OutputKind == OutputKind.DynamicallyLinkedLibrary;
     }
 
     private static void TweakDefineConstants(XElement propertyGroup, XNamespace xmlNs)
