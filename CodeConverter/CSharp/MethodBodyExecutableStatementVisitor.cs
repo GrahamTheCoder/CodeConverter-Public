@@ -1538,6 +1538,10 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
         switch (_visualBasicEqualityComparison.GetObjectEqualityType(lhsTypeInfo, rhsTypeInfo)) {
             case VisualBasicEqualityComparison.RequiredType.Object:
                 return vbEquality.GetFullExpressionForVbObjectComparison(csLeft, csRight, comparisonKind);
+            case VisualBasicEqualityComparison.RequiredType.StringOnly when lhsTypeInfo.Type?.SpecialType == SpecialType.System_Char:
+                // VB converts the case to a Char, so compares it as one
+                csRight = CommonConversions.TypeConversionAnalyzer.AddExplicitConversion(vbCase, csRight);
+                break;
             case VisualBasicEqualityComparison.RequiredType.StringOnly:
                 // We know lhs isn't null, because we coalesce it in the switch expression, except for a case insensitive comparison, which handles null itself
                 (csLeft, csRight) = vbEquality
