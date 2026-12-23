@@ -372,11 +372,6 @@ internal static class SymbolExtensions
         return symbol as ITypeSymbol;
     }
 
-    public static bool IsGenericMethod(this ISymbol symbol)
-    {
-        return symbol is IMethodSymbol ms && (ms.IsGenericMethod || ms.IsReducedTypeParameterMethod());
-    }
-
     /// <remarks>Leaves out an overriding property with parameters, since MyClass access to those isn't implemented</remarks>
     public static bool HasVirtualDispatch(this ISymbol symbol) =>
         !symbol.IsAbstract && (symbol.IsVirtual || symbol.IsOverride && symbol is not IPropertySymbol { Parameters.Length: > 0 });
@@ -385,6 +380,10 @@ internal static class SymbolExtensions
     public static IPropertySymbol GetVirtualAutoPropertyOrNull(this ISymbol symbol) =>
         symbol is IFieldSymbol { IsImplicitlyDeclared: true, AssociatedSymbol: IPropertySymbol property } && property.HasVirtualDispatch() ? property : null;
 
+    public static bool IsGenericMethod(this ISymbol symbol)
+    {
+        return symbol is IMethodSymbol ms && (ms.IsGenericMethod || ms.IsReducedTypeParameterMethod());
+    }
     public static bool IsNonPublicInterfaceImplementation(this ISymbol declaredSymbol)
     {
         return declaredSymbol switch {
