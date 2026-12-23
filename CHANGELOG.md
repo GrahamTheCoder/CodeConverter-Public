@@ -14,7 +14,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 * Linq query conversion drastically changed in [#1395](https://github.com/icsharpcode/CodeConverter/pull/1305). Please report any bugs - especially regressions!
 * Use an explicit array type unless every initializer item already has the element type, so user-defined conversions apply - [#1211](https://github.com/icsharpcode/CodeConverter/issues/1211)
-* Convert a fractional number to an integral type with `Convert.ToInt32(d)` etc. instead of `(int)Math.Round(d)`, so it throws on overflow as VB does, except in an expression tree - [#1082](https://github.com/icsharpcode/CodeConverter/issues/1082)
 * Cast Byte/SByte/Short/UShort operator results back to their VB type where C#'s int promotion would be visible, and mask shift counts by the shifted type
 * Evaluate a split compound assignment's receiver, indices and operands once, in VB's order; use the late-bound Operators call wherever VB binds late; lift `^`/`^=` over Nullable
 * Convert parameter defaults, enum member values and attribute arguments to their declared type as C# constants, including Decimal and Object defaults
