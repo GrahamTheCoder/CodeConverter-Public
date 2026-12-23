@@ -268,7 +268,7 @@ public partial class EnumToString
     private void TEest2(Tes aEnum)
     {
         string sxtr_Tmp = ""Use"" + ((short)aEnum).ToString();
-        short si_Txt = (short)Math.Round(Math.Pow(2d, (double)Tes.TEST2));
+        short si_Txt = Convert.ToInt16(Math.Pow(2d, (double)Tes.TEST2));
     }
 }");
     }
@@ -2922,11 +2922,11 @@ public partial class Compound
     {
         int anInt = 123;
         decimal aDec = 12.3m;
-        anInt = (int)Math.Round(anInt * aDec);
-        anInt = (int)(anInt / (long)Math.Round(aDec));
-        anInt = (int)Math.Round(anInt / aDec);
-        anInt = (int)Math.Round(anInt - aDec);
-        anInt = (int)Math.Round(anInt + aDec);
+        anInt = Convert.ToInt32(anInt * aDec);
+        anInt = (int)(anInt / Convert.ToInt64(aDec));
+        anInt = Convert.ToInt32(anInt / aDec);
+        anInt = Convert.ToInt32(anInt - aDec);
+        anInt = Convert.ToInt32(anInt + aDec);
     }
 }");
     }
@@ -2954,11 +2954,11 @@ public partial class Compound
     {
         short aShort = 123;
         decimal aDec = 12.3m;
-        aShort = (short)Math.Round(aShort * aDec);
-        aShort = (short)(aShort / (long)Math.Round(aDec));
-        aShort = (short)Math.Round(aShort / aDec);
-        aShort = (short)Math.Round(aShort - aDec);
-        aShort = (short)Math.Round(aShort + aDec);
+        aShort = Convert.ToInt16(aShort * aDec);
+        aShort = (short)(aShort / Convert.ToInt64(aDec));
+        aShort = Convert.ToInt16(aShort / aDec);
+        aShort = Convert.ToInt16(aShort - aDec);
+        aShort = Convert.ToInt16(aShort + aDec);
     }
 }");
     }
@@ -2988,7 +2988,7 @@ public partial class Compound
         int anInt = 12;
         aShort = (short)(aShort * anInt);
         aShort = (short)(aShort / anInt);
-        aShort = (short)Math.Round(aShort / (double)anInt);
+        aShort = Convert.ToInt16(aShort / (double)anInt);
         aShort = (short)(aShort - anInt);
         aShort = (short)(aShort + anInt);
     }
@@ -3081,7 +3081,7 @@ public partial class Compound
     public void Operators()
     {
         double do_Tmp = 9999d / 100d;
-        int i_Tmp = (int)Math.Round(do_Tmp);
+        int i_Tmp = Convert.ToInt32(do_Tmp);
     }
 }");
     }
@@ -3105,8 +3105,8 @@ public partial class Compound
 {
     public void TypeCast(int someInt)
     {
-        var col = Color.FromArgb((int)Math.Round(someInt * 255.0f), (int)Math.Round(someInt * 255.0f), (int)Math.Round(someInt * 255.0f));
-        float[] arry = new float[(int)Math.Round(7d / someInt) + 1];
+        var col = Color.FromArgb(Convert.ToInt32(someInt * 255.0f), Convert.ToInt32(someInt * 255.0f), Convert.ToInt32(someInt * 255.0f));
+        float[] arry = new float[Convert.ToInt32(7d / someInt) + 1];
     }
 }");
     }

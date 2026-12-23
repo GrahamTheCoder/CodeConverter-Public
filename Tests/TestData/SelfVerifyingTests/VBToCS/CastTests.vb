@@ -2351,6 +2351,12 @@ Public Class CastTests
         Assert.Equal("Second", enumString)
     End Sub
 
+    <Fact>
+    Sub FractionalToIntegralOverflowThrows()
+        Dim tooLarge = 3000000000.0
+        Assert.Throws(Of OverflowException)(Function() CObj(CInt(tooLarge)))
+    End Sub
+
     Private Function CTypeToDouble(input As Object) As Decimal?
         Return CType(input, Double?)
     End Function
