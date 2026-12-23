@@ -884,6 +884,10 @@ End Class
 Class Child
     Inherits Foo
     Overrides Property Prop As Integer = 20
+
+    Sub TestChild()
+        _Prop = 30 ' Must not be virtual, a further override may exist
+    End Sub
 End Class", @"
 internal partial class Foo
 {
@@ -910,7 +914,46 @@ internal partial class Foo
 }
 internal partial class Child : Foo
 {
-    public override int Prop { get; set; } = 20;
+    public int MyClassProp { get; set; } = 20;
+
+    public override int Prop
+    {
+        get
+        {
+            return MyClassProp;
+        }
+
+        set
+        {
+            MyClassProp = value;
+        }
+    }
+
+    public void TestChild()
+    {
+        MyClassProp = 30; // Must not be virtual, a further override may exist
+    }
+}");
+    }
+
+    /// <summary>Issue #685: an auto-property can't override one with a private setter (CS8080)</summary>
+    [Fact]
+    public async Task OverridableReadOnlyAutoPropertyHasNoSetterAsync()
+    {
+        await TestConversionVisualBasicToCSharpAsync(@"Class Foo
+    Overridable ReadOnly Property Prop As Integer
+End Class
+Class Child
+    Inherits Foo
+    Overrides ReadOnly Property Prop As Integer
+End Class", @"
+internal partial class Foo
+{
+    public virtual int Prop { get; }
+}
+internal partial class Child : Foo
+{
+    public override int Prop { get; }
 }");
     }
 }

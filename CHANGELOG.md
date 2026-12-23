@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 * Evaluate a split compound assignment's receiver, indices and operands once, in VB's order; use the late-bound Operators call wherever VB binds late; lift `^`/`^=` over Nullable
 * Convert parameter defaults, enum member values and attribute arguments to their declared type as C# constants, including Decimal and Object defaults
 * Evaluate a For loop's From, To and Step once, in VB's order
+* Skip virtual dispatch for `MyClass.X` and `_X` in overriding members too, and omit the private setter of an Overridable ReadOnly auto-property so that it can be overridden - [#685](https://github.com/icsharpcode/CodeConverter/issues/685)
 * Concatenate Nullable, enum and Date operands with `&`/`&=` as VB does
 * Keep generated local names clear of locals in block headers and sibling scopes
 
