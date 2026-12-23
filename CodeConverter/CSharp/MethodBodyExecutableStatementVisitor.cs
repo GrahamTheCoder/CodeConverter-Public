@@ -1286,11 +1286,8 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
                 if (c is VBSyntax.SimpleCaseClauseSyntax s) {
                     var originalExpressionSyntax = await s.Value.AcceptAsync<ExpressionSyntax>(_expressionVisitor);
                     var caseTypeInfo = _semanticModel.GetTypeInfo(s.Value);
-                    // VB compares in the type of the Select expression, lifted if the case is Nullable. ConvertedType doesn't say so for an enum, it's the underlying type
-                    var caseTargetType = isStringComparison ? null
-                        : caseTypeInfo.Type.IsNullable() && switchExprTypeInfo.ConvertedType is { IsValueType: true } valueType && !valueType.IsNullable()
-                            ? _semanticModel.Compilation.GetSpecialType(SpecialType.System_Nullable_T).Construct(valueType)
-                            : switchExprTypeInfo.ConvertedType;
+                    // VB compares in the case's ConvertedType, e.g. Double? for an Integer and a Double?
+                    var caseTargetType = AsEnumIfUnderlyingType(caseTypeInfo.ConvertedType, switchExprTypeInfo.ConvertedType);
                     var typeConversionKind = CommonConversions.TypeConversionAnalyzer.AnalyzeConversion(s.Value, forceTargetType: caseTargetType);
                     var correctTypeExpressionSyntax = CommonConversions.TypeConversionAnalyzer.AddExplicitConversion(s.Value, originalExpressionSyntax, typeConversionKind, true, true, forceTargetType: caseTargetType);
                     var constantValue = _semanticModel.GetConstantValue(s.Value);
@@ -1415,6 +1412,14 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
         return false;
     }
 
+    /// <summary>VB compares an enum as its underlying type, which C# doesn't allow</summary>
+    private ITypeSymbol AsEnumIfUnderlyingType(ITypeSymbol type, ITypeSymbol switchType)
+    {
+        var enumType = switchType.GetNullableUnderlyingType() ?? switchType;
+        if (enumType is not INamedTypeSymbol { EnumUnderlyingType: { } underlying } || !underlying.Equals(type.GetNullableUnderlyingType() ?? type, SymbolEqualityComparer.Default)) return type;
+        return type.IsNullable() ? _semanticModel.Compilation.GetSpecialType(SpecialType.System_Nullable_T).Construct(enumType) : enumType;
+    }
+
     /// <summary>
     /// When the switch expression is an enum, C# does not support &lt;= comparisons directly on enum values.
     /// Cast both sides to the enum's underlying integer type so the comparison compiles.
@@ -1504,7 +1509,10 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
                 SyntaxFactory.DiscardDesignation());
         } else {
             var varName = CommonConversions.CsEscapedIdentifier(GetUniqueVariableNameInScope(node, "case"));
-            patternMatch = ValidSyntaxFactory.VarPattern(varName);
+            // In VB, Nothing doesn't equal Nothing when both are Nullable. A pattern of the underlying type doesn't match null
+            patternMatch = caseTypeInfo.Type.IsNullable() && typeInfo.Type.GetNullableUnderlyingType() is { } valueType
+                ? SyntaxFactory.DeclarationPattern(CommonConversions.GetTypeSyntax(valueType), SyntaxFactory.SingleVariableDesignation(varName))
+                : ValidSyntaxFactory.VarPattern(varName);
             ExpressionSyntax csLeft = ValidSyntaxFactory.IdentifierName(varName), csRight = expression;
             expression = ComparisonAdjustedForStringComparison(node, vbCase, typeInfo, csLeft, csRight, caseTypeInfo, GetComparisonKind(caseClauseKind));
         }
