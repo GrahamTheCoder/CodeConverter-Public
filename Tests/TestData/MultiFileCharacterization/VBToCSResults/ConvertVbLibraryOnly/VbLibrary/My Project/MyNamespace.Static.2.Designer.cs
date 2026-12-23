@@ -1261,7 +1261,7 @@ namespace Microsoft.VisualBasic
                 }
                 if (Value is DateTime)
                 {
-                    return ToDate((DateTime)Value);
+                    return (DateTime)Value;
                 }
                 else if (Value is string)
                 {

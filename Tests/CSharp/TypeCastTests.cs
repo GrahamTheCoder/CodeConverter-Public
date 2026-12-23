@@ -55,6 +55,7 @@ internal partial class Class1
             @"Public Class Class1
     Sub Foo()
         Dim x = CDate(""2019-09-04"")
+        Dim y = CDate(Nothing)
     End Sub
 End Class", @"using System;
 using Microsoft.VisualBasic.CompilerServices; // Install-Package Microsoft.VisualBasic
@@ -64,6 +65,7 @@ public partial class Class1
     public void Foo()
     {
         DateTime x = Conversions.ToDate(""2019-09-04"");
+        DateTime y = default;
     }
 }");
     }
