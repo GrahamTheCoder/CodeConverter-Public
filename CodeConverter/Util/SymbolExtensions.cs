@@ -381,8 +381,8 @@ internal static class SymbolExtensions
         return declaredSymbol switch {
             IMethodSymbol methodSymbol => methodSymbol.DeclaredAccessibility != Accessibility.Public &&
                                           methodSymbol.ExplicitInterfaceImplementations.Any(),
-            IPropertySymbol propertySymbol => propertySymbol.DeclaredAccessibility != Accessibility.Public &&
-                                              propertySymbol.ExplicitInterfaceImplementations.Any(),
+            IPropertySymbol propertySymbol => propertySymbol.GetMethod?.IsNonPublicInterfaceImplementation() == true ||
+                                              propertySymbol.SetMethod?.IsNonPublicInterfaceImplementation() == true,
             _ => throw new ArgumentOutOfRangeException(nameof(declaredSymbol))
         };
     }

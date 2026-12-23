@@ -2333,4 +2333,101 @@ internal partial class ChildClass : IClass
     void IClass.set_PropToRenameNonPublic(int i, string value) => set_PropToRenameNonPublic(i, value);
 }");
     }
+
+    /// <summary>Issue #828: C# only implements an interface implicitly when each accessor the interface needs is public</summary>
+    [Fact]
+    public async Task PublicPropertyWithRestrictedAccessorImplementsInterfaceAsync()
+    {
+        await TestConversionVisualBasicToCSharpAsync(
+            @"Interface IFoo
+    Property A As Integer
+    Property B As Integer
+End Interface
+
+Class Foo
+    Implements IFoo
+
+    Property A As Integer Implements IFoo.A ' Comment moves because this line gets split
+        Get
+        End Get
+        Friend Set
+        End Set
+    End Property
+
+    Property B As Integer Implements IFoo.B ' Comment moves because this line gets split
+        Private Get
+        End Get
+        Set
+        End Set
+    End Property
+End Class", @"
+internal partial interface IFoo
+{
+    int A { get; set; }
+    int B { get; set; }
+}
+
+internal partial class Foo : IFoo
+{
+
+    public int A
+    {
+        get
+        {
+            return default;
+        }
+        internal set
+        {
+        }
+    }
+
+    int IFoo.A { get => A; set => A = value; } // Comment moves because this line gets split
+
+    public int B
+    {
+        private get
+        {
+            return default;
+        }
+        set
+        {
+        }
+    }
+
+    int IFoo.B { get => B; set => B = value; } // Comment moves because this line gets split
+}");
+    }
+
+    [Fact]
+    public async Task ExplicitImplementationDelegatingToAsyncMethodIsNotAsyncAsync()
+    {
+        await TestConversionVisualBasicToCSharpAsync(
+            @"Interface IFoo
+    Function Save() As Task
+End Interface
+
+Class Foo
+    Implements IFoo
+
+    Private Async Function Save() As Task Implements IFoo.Save
+        Await Task.Delay(1)
+    End Function
+End Class", @"using System.Threading.Tasks;
+
+internal partial interface IFoo
+{
+    Task Save();
+}
+
+internal partial class Foo : IFoo
+{
+
+    private async Task Save()
+    {
+        await Task.Delay(1);
+    }
+
+    Task IFoo.Save() => Save();
+}");
+    }
 }
