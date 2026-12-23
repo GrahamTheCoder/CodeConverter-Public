@@ -29,6 +29,16 @@ Public Class RelaxedDelegateConversionTests
     End Sub
 
     <Fact>
+    Public Sub ArgumentIsConvertedToLambdaParameterType()
+        Dim fromCast = CType(Sub(i As Integer) _log &= i + 1, Action(Of Object))
+        fromCast("1")
+        Dim handler As EventHandler
+        handler = Sub(sender As String, e As EventArgs) _log &= sender ' Must create an EventHandler, not an Action
+        handler("a", EventArgs.Empty)
+        Assert.Equal("2a", _log)
+    End Sub
+
+    <Fact>
     Public Sub OmittedParameterOfExpressionTree()
         Dim expr As Expression(Of Func(Of Integer, Integer)) = Function() 5
         Assert.Equal(5, expr.Compile()(3))

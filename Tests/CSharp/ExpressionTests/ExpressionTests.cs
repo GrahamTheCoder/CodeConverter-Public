@@ -1950,6 +1950,18 @@ internal partial class TestClass
     }
 
     [Fact]
+    public async Task Issue781_LambdaParameterTypeDiffersFromDelegateAsync()
+    {
+        await TestConversionVisualBasicToCSharpAsync(
+            @"Dim sum As Func(Of Object, Integer, Integer) = Function(a As Integer, b As Integer) a + b",
+            @"Func<object, int, int> sum = (aArg, b) =>
+{
+    int a = Conversions.ToInteger(aArg);
+    return a + b;
+};", expectSurroundingBlock: true);
+    }
+
+    [Fact]
     public async Task AnonymousLambdaArrayTypeConversionAsync()
     {
         await TestConversionVisualBasicToCSharpAsync(@"Imports System
