@@ -115,12 +115,15 @@ internal class NameGenerator
 
     private static readonly ConditionalWeakTable<SyntaxNode, HashSet<string>> NamesDeclaredPerBlock = new();
 
-    private static HashSet<string> GetNamesDeclaredWithin(SyntaxNode block) =>
-        new(block.DescendantNodes().Select(n => n switch {
-            VBSyntax.ModifiedIdentifierSyntax declared => declared.Identifier.ValueText,
-            VBSyntax.ForStatementSyntax { ControlVariable: VBSyntax.IdentifierNameSyntax inferred } => inferred.Identifier.ValueText,
-            VBSyntax.ForEachStatementSyntax { ControlVariable: VBSyntax.IdentifierNameSyntax inferred } => inferred.Identifier.ValueText,
-            VBSyntax.CatchStatementSyntax { IdentifierName: { } caught } => caught.Identifier.ValueText,
-            _ => null
-        }).Where(name => name != null), StringComparer.OrdinalIgnoreCase);
+    private static HashSet<string> GetNamesDeclaredWithin(SyntaxNode block) => new(GetIdentifiersDeclaredWithin(block).Select(i => i.ValueText), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Including control and Catch variables that may be declared elsewhere</summary>
+    public static IEnumerable<SyntaxToken> GetIdentifiersDeclaredWithin(SyntaxNode block) =>
+        block.DescendantNodes().Select(n => n switch {
+            VBSyntax.ModifiedIdentifierSyntax declared => declared.Identifier,
+            VBSyntax.ForStatementSyntax { ControlVariable: VBSyntax.IdentifierNameSyntax inferred } => inferred.Identifier,
+            VBSyntax.ForEachStatementSyntax { ControlVariable: VBSyntax.IdentifierNameSyntax inferred } => inferred.Identifier,
+            VBSyntax.CatchStatementSyntax { IdentifierName: { } caught } => caught.Identifier,
+            _ => default
+        }).Where(i => i != default);
 }

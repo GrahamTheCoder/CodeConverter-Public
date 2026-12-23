@@ -630,9 +630,12 @@ internal partial class ExpressionNodeVisitor : VBasic.VisualBasicSyntaxVisitor<T
 
     public override async Task<CSharpSyntaxNode> VisitTupleExpression(VBasic.Syntax.TupleExpressionSyntax node)
     {
-        var args = await node.Arguments.SelectAsync(async a => {
+        var elements = (_semanticModel.GetTypeInfo(node).Type as INamedTypeSymbol)?.TupleElements;
+        var args = await node.Arguments.SelectAsync(async (a, i) => {
             var expr = await a.Expression.AcceptAsync<ExpressionSyntax>(TriviaConvertingExpressionVisitor);
-            return CS.SyntaxFactory.Argument(expr);
+            // The name inferred from a renamed local has to be written
+            var isRenamed = _semanticModel.GetSymbolInfo(a.Expression).Symbol is ILocalSymbol local && _typeContext.PerScopeState.RenamedLocals.ContainsKey(local) && elements?[i].Name == local.Name;
+            return CS.SyntaxFactory.Argument(isRenamed ? CS.SyntaxFactory.NameColon(CS.SyntaxFactory.IdentifierName(CommonConversions.CsEscapedIdentifier(elements.Value[i].Name))) : null, default, expr);
         });
         return CS.SyntaxFactory.TupleExpression(CS.SyntaxFactory.SeparatedList(args));
     }

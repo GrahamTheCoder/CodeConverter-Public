@@ -1264,6 +1264,27 @@ CONVERSION ERROR: Conversion for OnErrorResumeNextStatement not implemented, ple
     }
 
     [Fact]
+    public async Task GuardedDeclarationNamedAsAKeywordInALoopAsync()
+    {
+        await TestConversionVisualBasicToCSharpAsync(@"On Error Resume Next
+For i = 0 To 1
+    Dim [int] = 1 \ i
+Next", @"{
+    var @int = default(int);
+    for (int i = 0; i <= 1; i++)
+    {
+        try
+        {
+            @int = 1 / i;
+        }
+        catch
+        {
+        }
+    }
+}");
+    }
+
+    [Fact]
     public async Task GuardedDeclarationInALoopIsRenamedWhenAnotherLocalHasTheSameNameAsync()
     {
         await TestConversionVisualBasicToCSharpAsync(@"Class TestClass

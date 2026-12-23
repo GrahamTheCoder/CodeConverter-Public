@@ -29,6 +29,7 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
     private readonly HandledEventsAnalysis _handledEventsAnalysis;
     private readonly HashSet<string> _generatedNames = new();
     private readonly HashSet<ILocalSymbol> _localsToInlineInLoop;
+    private readonly HashSet<ILocalSymbol> _declaredElsewhere;
     private readonly PerScopeState _perScopeState;
     private VBasic.VisualBasicSyntaxVisitor<Task<SyntaxList<StatementSyntax>>> _statementVisitor;
     private readonly WriteBackPlacement _writeBackPlacement;
@@ -88,6 +89,7 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
         _statementVisitor = new PerScopeStateVisitorDecorator(this, _perScopeState, semanticModel, _generatedNames, PulledLocals);
         CommentConvertingVisitor = new CommentConvertingMethodBodyVisitor(_statementVisitor);
         _localsToInlineInLoop = localsToInlineInLoop;
+        _declaredElsewhere = new HashSet<ILocalSymbol>(localsToInlineInLoop.Concat(PulledLocals.WithoutInitializer), SymbolEqualityComparer.IncludeNullability);
     }
 
     public override async Task<SyntaxList<StatementSyntax>> DefaultVisit(SyntaxNode node)
@@ -1045,8 +1047,7 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
 
     private async Task<(IReadOnlyCollection<CommonConversions.VariablesDeclaration> Variables, IReadOnlyCollection<CSharpSyntaxNode> Methods)> SplitVariableDeclarationsAsync(VBSyntax.VariableDeclaratorSyntax v, bool preferExplicitType = false)
     {
-        var declaredElsewhere = new HashSet<ILocalSymbol>(_localsToInlineInLoop.Concat(PulledLocals.WithoutInitializer), SymbolEqualityComparer.IncludeNullability);
-        return await CommonConversions.SplitVariableDeclarationsAsync(v, declaredElsewhere, preferExplicitType);
+        return await CommonConversions.SplitVariableDeclarationsAsync(v, _declaredElsewhere, preferExplicitType);
     }
 
     /// <summary>

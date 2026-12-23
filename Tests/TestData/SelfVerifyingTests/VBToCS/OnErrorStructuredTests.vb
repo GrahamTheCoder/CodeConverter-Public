@@ -531,4 +531,16 @@ Again:
 Failed:
         Assert.Equal(3, attempts)
     End Sub
+
+    <Fact>
+    Sub LocalKeepsItsValueWhenJumpingBackWithoutAHandler()
+        Dim jumps = 0
+        On Error GoTo 0 ' Has no handler that could use attempts
+Again:
+        Dim attempts As Integer
+        attempts += 1
+        jumps += 1
+        If jumps < 3 Then GoTo Again
+        Assert.Equal(3, attempts)
+    End Sub
 End Class
