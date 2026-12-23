@@ -33,7 +33,6 @@ Network: dc.services.visualstudio.com being refused is harmless. Don't send proj
   `Claude-Session: https://claude.ai/code/session_019FEr8HFypWCN9wM2rQPv9C`
 - Working files are CRLF: keep them so. After each commit check `git show --numstat`: only intended files, small numbers. Never commit `NameGenerator.cs` or `web/package.json` line-ending changes.
 - Write the failing test first and see it fail for the right reason, then fix. Expected output = what the converter really produces, after you've judged that it's right.
-- Add one CHANGELOG.md line (Unreleased, right section) next to a related entry or at a random place in the list, not at the end.
 - Compare against `base` with the harness on all your programs AND `$T/programs/*.txt`: nothing OK on base may become LOUD or SILENT WRONG, nothing LOUD may become SILENT WRONG.
 - Full suite: `$T/suite.sh WORKTREE TAG`, once at the end.
 - Final step: reread your whole diff against the Simplicity section and cut.
