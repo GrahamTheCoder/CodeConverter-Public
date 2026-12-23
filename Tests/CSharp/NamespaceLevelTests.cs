@@ -978,7 +978,11 @@ BC30614: 'MustOverride' method 'Public MustOverride Function F2() As Integer' ca
         MyClass.ToString()
         MyClass.GetHashCode() ' No version to call in this class: it's only inherited
     End Sub
-End Class", @"
+    Overridable Async Function F() As Task ' Comment ends up out of order, but attached to correct method
+        Await MyClass.F()
+    End Function
+End Class", @"using System.Threading.Tasks;
+
 internal partial class A
 {
     public string MyClassToString()
@@ -992,6 +996,12 @@ internal partial class A
         MyClassToString();
         base.GetHashCode(); // No version to call in this class: it's only inherited
     }
+    public async Task MyClassF()
+    {
+        await MyClassF();
+    }
+
+    public virtual Task F() => MyClassF(); // Comment ends up out of order, but attached to correct method
 }");
     }
 
@@ -1012,19 +1022,7 @@ End Class",
 public abstract partial class A
 {
     public int MyClassP1 { get; set; } = 1;
-
-    public virtual int P1
-    {
-        get
-        {
-            return MyClassP1;
-        }
-
-        set
-        {
-            MyClassP1 = value;
-        }
-    }
+    public virtual int P1 { get => MyClassP1; set => MyClassP1 = value; }
     public abstract int P2 { get; set; }
     public void TestMethod()
     {

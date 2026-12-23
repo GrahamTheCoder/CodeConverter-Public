@@ -892,19 +892,7 @@ End Class", @"
 internal partial class Foo
 {
     public int MyClassProp { get; set; } = 5;
-
-    public virtual int Prop
-    {
-        get
-        {
-            return MyClassProp;
-        }
-
-        set
-        {
-            MyClassProp = value;
-        }
-    }
+    public virtual int Prop { get => MyClassProp; set => MyClassProp = value; }
 
     public void Test()
     {
@@ -915,19 +903,7 @@ internal partial class Foo
 internal partial class Child : Foo
 {
     public int MyClassProp { get; set; } = 20;
-
-    public override int Prop
-    {
-        get
-        {
-            return MyClassProp;
-        }
-
-        set
-        {
-            MyClassProp = value;
-        }
-    }
+    public override int Prop { get => MyClassProp; set => MyClassProp = value; }
 
     public void TestChild()
     {
@@ -954,6 +930,61 @@ internal partial class Foo
 internal partial class Child : Foo
 {
     public override int Prop { get; }
+}");
+    }
+
+    [Fact]
+    public async Task MyClassPropertyKeepsAccessorModifiersAsync()
+    {
+        await TestConversionVisualBasicToCSharpAsync(@"Class Foo
+    Overridable Property Prop As Integer ' Comment moves because this line gets split
+        Get
+            Return MyClass.Prop
+        End Get
+        Friend Set
+        End Set
+    End Property
+End Class", @"
+internal partial class Foo
+{
+    public int MyClassProp
+    {
+        get
+        {
+            return MyClassProp;
+        }
+        internal set
+        {
+        }
+    }
+
+    public virtual int Prop { get => MyClassProp; internal set => MyClassProp = value; } // Comment moves because this line gets split
+}");
+    }
+
+    [Fact]
+    public async Task ConstructorAssignmentToOverridableReadOnlyPropertySetsBackingFieldAsync()
+    {
+        await TestConversionVisualBasicToCSharpAsync(@"Class Foo
+    Overridable ReadOnly Property Prop As Integer
+
+    Sub New()
+        Prop = 1
+        Me.Prop = _Prop
+        Dim read = Prop ' Must be virtual
+    End Sub
+End Class", @"
+internal partial class Foo
+{
+    public int MyClassProp { get; private set; }
+    public virtual int Prop { get => MyClassProp; }
+
+    public Foo()
+    {
+        MyClassProp = 1;
+        MyClassProp = MyClassProp;
+        int read = Prop; // Must be virtual
+    }
 }");
     }
 }

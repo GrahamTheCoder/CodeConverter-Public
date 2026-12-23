@@ -10,13 +10,6 @@ namespace VbLibrary
 
         private int[] anArrayWithNonStaticInitializerReferencingOtherPart;
         protected int MyClassBackingFieldSetInOtherPart { get; private set; }
-
-        protected virtual int BackingFieldSetInOtherPart
-        {
-            get
-            {
-                return MyClassBackingFieldSetInOtherPart;
-            }
-        }
+        protected virtual int BackingFieldSetInOtherPart { get => MyClassBackingFieldSetInOtherPart; }
     }
 }

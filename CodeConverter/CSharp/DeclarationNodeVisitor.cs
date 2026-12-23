@@ -693,7 +693,7 @@ internal class DeclarationNodeVisitor : VBasic.VisualBasicSyntaxVisitor<Task<CSh
         var extraCsModifierKinds = declaredSymbol?.IsExtern == true ? new[] { CS.SyntaxKind.ExternKeyword } : Array.Empty<CS.SyntaxKind>();
         var convertedModifiers = CommonConversions.ConvertModifiers(node, node.Modifiers, tokenContext, extraCsModifierKinds: extraCsModifierKinds);
 
-        bool accessedThroughMyClass = _accessorDeclarationNodeConverter.IsAccessedThroughMyClass(declaredSymbol);
+        bool accessedThroughMyClass = CommonConversions.IsAccessedThroughMyClass(declaredSymbol);
 
         if (declaredSymbol.IsPartialMethodImplementation() || declaredSymbol.IsPartialMethodDefinition()) 
         {
@@ -746,7 +746,7 @@ internal class DeclarationNodeVisitor : VBasic.VisualBasicSyntaxVisitor<Task<CSh
                 CS.SyntaxFactory.Token(CS.SyntaxKind.SemicolonToken)
             );
 
-            additionalDeclarations.Add(originalNameDecl);
+            additionalDeclarations.Add(WithoutAsyncModifier(originalNameDecl));
             convertedModifiers = convertedModifiers.RemoveWhere(m => m.IsKind(CS.SyntaxKind.VirtualKeyword, CS.SyntaxKind.OverrideKeyword, CS.SyntaxKind.SealedKeyword));
             directlyConvertedCsIdentifier = CS.SyntaxFactory.Identifier(identifierName);
         }

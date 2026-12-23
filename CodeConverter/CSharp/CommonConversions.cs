@@ -33,6 +33,7 @@ internal class CommonConversions
 
     private readonly CSharpCompilation _csCompilation;
     private readonly ITypeContext _typeContext;
+    private readonly Dictionary<INamedTypeSymbol, HashSet<string>> _namesAccessedThroughMyClass = new(SymbolEqualityComparer.Default);
     public WinformsConversions WinformsConversions { get; }
 
     public CommentConvertingVisitorWrapper TriviaConvertingExpressionVisitor { get; set; }
@@ -342,6 +343,34 @@ internal class CommonConversions
     }
 
     public static ExpressionSyntax Literal(object o, string textForUser = null, ITypeSymbol convertedType = null) => LiteralConversions.GetLiteralExpression(o, textForUser, convertedType);
+
+    public bool IsAccessedThroughMyClass(ISymbol symbol)
+    {
+        if (symbol?.HasVirtualDispatch() != true) return false;
+        if (!_namesAccessedThroughMyClass.TryGetValue(symbol.ContainingType, out var names)) {
+            names = GetNamesAccessedThroughMyClass(symbol.ContainingType);
+            _namesAccessedThroughMyClass.Add(symbol.ContainingType, names);
+        }
+        return names.Contains(symbol.Name);
+    }
+
+    /// <remarks>Using an auto-property's backing field (_Prop) skips virtual dispatch, just as MyClass.Prop does</remarks>
+    private HashSet<string> GetNamesAccessedThroughMyClass(INamedTypeSymbol type)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var reference in type.DeclaringSyntaxReferences) {
+            var semanticModel = reference.SyntaxTree == SemanticModel.SyntaxTree ? SemanticModel : SemanticModel.Compilation.GetSemanticModel(reference.SyntaxTree, true);
+            foreach (var node in reference.GetSyntax().Parent.DescendantNodes()) {
+                if (node is VBSyntax.MemberAccessExpressionSyntax { Expression: VBSyntax.MyClassExpressionSyntax } myClassAccess) {
+                    names.Add(myClassAccess.Name.Identifier.ValueText);
+                } else if (node is VBSyntax.IdentifierNameSyntax id && id.Identifier.ValueText.StartsWith("_", StringComparison.OrdinalIgnoreCase) &&
+                           semanticModel.GetSymbolInfo(id).Symbol.GetVirtualAutoPropertyOrNull() is { } property) {
+                    names.Add(property.Name);
+                }
+            }
+        }
+        return names;
+    }
 
     public SyntaxToken ConvertIdentifier(SyntaxToken id, bool isAttribute = false, SourceTriviaMapKind sourceTriviaMapKind = SourceTriviaMapKind.All)
     {

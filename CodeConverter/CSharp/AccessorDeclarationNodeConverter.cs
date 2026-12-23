@@ -10,7 +10,6 @@ internal class AccessorDeclarationNodeConverter
     private readonly SemanticModel _semanticModel;
     private readonly Func<VisualBasicSyntaxNode, IReadOnlyCollection<VBSyntax.StatementSyntax>, bool, CSSyntax.IdentifierNameSyntax, Task<IReadOnlyCollection<CSSyntax.StatementSyntax>>> _convertMethodBodyStatementsAsync;
     private readonly Dictionary<VBSyntax.StatementSyntax, CSSyntax.MemberDeclarationSyntax[]> _additionalDeclarations;
-    private readonly Dictionary<INamedTypeSymbol, HashSet<string>> _namesAccessedThroughMyClass = new(SymbolEqualityComparer.Default);
 
     private CommonConversions CommonConversions { get; }
     private CommentConvertingVisitorWrapper TriviaConvertingDeclarationVisitor { get; }
@@ -39,7 +38,7 @@ internal class AccessorDeclarationNodeConverter
         IPropertySymbol propSymbol = node.Parent is VBSyntax.PropertyBlockSyntax pb
             ? _semanticModel.GetDeclaredSymbol(pb)
             : _semanticModel.GetDeclaredSymbol(node);
-        var accessedThroughMyClass = IsAccessedThroughMyClass(propSymbol);
+        var accessedThroughMyClass = CommonConversions.IsAccessedThroughMyClass(propSymbol);
 
         var directlyConvertedCsIdentifier = CommonConversions.CsEscapedIdentifier(node.Identifier.Value as string);
         var additionalDeclarations = new List<CSSyntax.MemberDeclarationSyntax>();
@@ -141,11 +140,12 @@ internal class AccessorDeclarationNodeConverter
         }
 
         if (accessedThroughMyClass) {
-
-            var realModifiers = modifiers.RemoveWhere(m => m.IsKind(CS.SyntaxKind.PrivateKeyword));
-            string csIdentifierName = AddRealPropertyDelegatingToMyClassVersion(additionalDeclarations, directlyConvertedCsIdentifier, attributes, realModifiers, rawType, isReadonly, isWriteOnly);
+            var myClassIdentifier = CS.SyntaxFactory.Identifier("MyClass" + directlyConvertedCsIdentifier.ValueText);
+            // A private accessor is only there for direct access to the backing field
+            var delegatingAccessors = GetDelegatingAccessorList(myClassIdentifier, accessors).Where(a => !a.Modifiers.Any(CS.SyntaxKind.PrivateKeyword));
+            additionalDeclarations.Add(CS.SyntaxFactory.PropertyDeclaration(attributes, modifiers, rawType, null, directlyConvertedCsIdentifier, CS.SyntaxFactory.AccessorList(CS.SyntaxFactory.List(delegatingAccessors))));
             modifiers = modifiers.RemoveWhere(m => m.IsKind(CS.SyntaxKind.VirtualKeyword, CS.SyntaxKind.OverrideKeyword, CS.SyntaxKind.SealedKeyword));
-            directlyConvertedCsIdentifier = CS.SyntaxFactory.Identifier(csIdentifierName);
+            directlyConvertedCsIdentifier = myClassIdentifier;
         }
 
         if (additionalDeclarations.Any()) {
@@ -360,42 +360,6 @@ internal class AccessorDeclarationNodeConverter
         return new SyntaxList<CSSyntax.AccessorDeclarationSyntax>(delegatingAccessors);
     }
 
-    private static string AddRealPropertyDelegatingToMyClassVersion(List<CSSyntax.MemberDeclarationSyntax> additionalDeclarations, SyntaxToken csIdentifier,
-        SyntaxList<CSSyntax.AttributeListSyntax> attributes, SyntaxTokenList modifiers, CSSyntax.TypeSyntax rawType, bool readOnly, bool writeOnly)
-    {
-        var csIdentifierName = "MyClass" + csIdentifier.ValueText;
-        CSSyntax.ExpressionSyntax thisDotIdentifier = CS.SyntaxFactory.Identifier(csIdentifierName).GetSimpleMemberAccess();
-
-        var accessors = CS.SyntaxFactory.List(Array.Empty<CSSyntax.AccessorDeclarationSyntax>());
-        if (readOnly || !writeOnly) {
-            var getReturn = CS.SyntaxFactory.Block(CS.SyntaxFactory.ReturnStatement(thisDotIdentifier));
-            var getAccessor = CS.SyntaxFactory.AccessorDeclaration(CS.SyntaxKind.GetAccessorDeclaration, getReturn);
-            accessors = accessors.Add(getAccessor);
-        }
-
-        if (writeOnly || !readOnly) {
-            var setValue = CS.SyntaxFactory.Block(CS.SyntaxFactory.ExpressionStatement(
-                CS.SyntaxFactory.AssignmentExpression(CS.SyntaxKind.SimpleAssignmentExpression, thisDotIdentifier,
-                    ValidSyntaxFactory.IdentifierName(("value")))));
-            var setAccessor = CS.SyntaxFactory.AccessorDeclaration(CS.SyntaxKind.SetAccessorDeclaration, setValue);
-            accessors = accessors.Add(setAccessor);
-        }
-
-        var realAccessors = CS.SyntaxFactory.AccessorList(accessors);
-        var realDecl = CS.SyntaxFactory.PropertyDeclaration(
-            attributes,
-            modifiers,
-            rawType,
-            null,
-            csIdentifier, realAccessors,
-            null,
-            null,
-            CS.SyntaxFactory.Token(CS.SyntaxKind.None));
-
-        additionalDeclarations.Add(realDecl);
-        return csIdentifierName;
-    }
-
     private static CSSyntax.AccessorListSyntax ConvertSimpleAccessors(bool isWriteOnly, bool isReadonly,
         bool allowPrivateAccessorForDirectAccess, Accessibility declaredAccessibility)
     {
@@ -496,31 +460,6 @@ internal class AccessorDeclarationNodeConverter
             .Concat(postBodyStatements);
 
         return CS.SyntaxFactory.Block(statements);
-    }
-
-    public bool IsAccessedThroughMyClass(ISymbol symbol)
-    {
-        if (symbol?.HasVirtualDispatch() != true) return false;
-        if (!_namesAccessedThroughMyClass.TryGetValue(symbol.ContainingType, out var names)) {
-            names = GetNamesAccessedThroughMyClass(symbol.ContainingType);
-            _namesAccessedThroughMyClass.Add(symbol.ContainingType, names);
-        }
-        return names.Contains(symbol.Name);
-    }
-
-    /// <remarks>Using an auto-property's backing field (_Prop) skips virtual dispatch, just as MyClass.Prop does</remarks>
-    private HashSet<string> GetNamesAccessedThroughMyClass(INamedTypeSymbol type)
-    {
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var node in type.DeclaringSyntaxReferences.SelectMany(r => r.GetSyntax().Parent.DescendantNodes())) {
-            if (node is VBSyntax.MemberAccessExpressionSyntax { Expression: VBSyntax.MyClassExpressionSyntax } myClassAccess) {
-                names.Add(myClassAccess.Name.Identifier.ValueText);
-            } else if (node is VBSyntax.IdentifierNameSyntax id && id.Identifier.ValueText.StartsWith("_", StringComparison.OrdinalIgnoreCase)) {
-                var semanticModel = id.SyntaxTree == _semanticModel.SyntaxTree ? _semanticModel : _semanticModel.Compilation.GetSemanticModel(id.SyntaxTree, true);
-                if (semanticModel.GetSymbolInfo(id).Symbol.GetVirtualAutoPropertyOrNull() is { } property) names.Add(property.Name);
-            }
-        }
-        return names;
     }
 
     private void AddInterfaceMemberDeclarations(ISymbol interfaceImplement,
