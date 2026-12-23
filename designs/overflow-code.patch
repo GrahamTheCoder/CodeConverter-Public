@@ -1,0 +1,64 @@
+diff --git a/CodeConverter/CSharp/OnError/ThrowAnalysis.cs b/CodeConverter/CSharp/OnError/ThrowAnalysis.cs
+index bb1d980..707313b 100644
+--- a/CodeConverter/CSharp/OnError/ThrowAnalysis.cs
++++ b/CodeConverter/CSharp/OnError/ThrowAnalysis.cs
+@@ -1,4 +1,4 @@
+-using Microsoft.CodeAnalysis.Operations;
++﻿using Microsoft.CodeAnalysis.Operations;
+ namespace ICSharpCode.CodeConverter.CSharp.OnError;
+ 
+ /// <summary>
+@@ -17,9 +17,7 @@ internal static class ThrowAnalysis
+             VBSyntax.ContinueStatementSyntax or VBSyntax.StopOrEndStatementSyntax => false,
+         VBSyntax.ReturnStatementSyntax r => r.Expression != null && !IsSafeValue(r.Expression, semanticModel),
+         VBSyntax.AssignmentStatementSyntax a when a.IsKind(VBasic.SyntaxKind.SimpleAssignmentStatement) =>
+-            !IsLocal(a.Left, semanticModel) || !IsSafeValue(a.Right, semanticModel) && !IsSafeIntegerArithmetic(a.Right, LocalType(a.Left, semanticModel), semanticModel),
+-        VBSyntax.AssignmentStatementSyntax a when a.Kind() is VBasic.SyntaxKind.AddAssignmentStatement or VBasic.SyntaxKind.SubtractAssignmentStatement or VBasic.SyntaxKind.MultiplyAssignmentStatement =>
+-            !IsLocal(a.Left, semanticModel) || !IsSafeIntegerOperand(a.Right, LocalType(a.Left, semanticModel), semanticModel),
++            !IsLocal(a.Left, semanticModel) || !IsSafeValue(a.Right, semanticModel),
+         VBSyntax.LocalDeclarationStatementSyntax d => d.Declarators.Any(v => CanThrow(v, semanticModel)),
+         _ => true
+     };
+diff --git a/CodeConverter/CSharp/SmallIntegerOperatorPromotion.cs b/CodeConverter/CSharp/SmallIntegerOperatorPromotion.cs
+index d38cb71..c9ce23a 100644
+--- a/CodeConverter/CSharp/SmallIntegerOperatorPromotion.cs
++++ b/CodeConverter/CSharp/SmallIntegerOperatorPromotion.cs
+@@ -1,4 +1,4 @@
+-using ICSharpCode.CodeConverter.Util.FromRoslyn;
++﻿using ICSharpCode.CodeConverter.Util.FromRoslyn;
+ 
+ namespace ICSharpCode.CodeConverter.CSharp;
+ 
+@@ -60,8 +60,9 @@ internal class SmallIntegerOperatorPromotion
+     private bool AnalyzeNeedsCastToVbType(VBSyntax.ExpressionSyntax node)
+     {
+         if (GetPromotedTypeOrNull(node) is not { } vbType) return false;
++        if (MayWrapWithoutError(node)) return true;
+         var outermost = node.OutermostParenthesizedOrSelf();
+-        if (!IsConstantThatMayBeOutOfRange(node) && IsOperandWhoseCongruenceIsKeptBy(outermost, vbType)) return false;
++        if (IsOperandWhoseCongruenceIsKeptBy(outermost, vbType)) return false;
+         return !AcceptsPromotedValue(outermost, vbType, IsResultInRange(node));
+     }
+ 
+@@ -70,8 +71,8 @@ internal class SmallIntegerOperatorPromotion
+     /// It also rejects a constant operation that overflows int, so such a constant is cast where it is, rather than by a wrapping parent:
+     /// e.g. <c>(Not C1) * C2</c> on UShort folds to -65535 * 40000.
+     /// </summary>
+-    public bool IsConstantThatMayBeOutOfRange(VBSyntax.ExpressionSyntax vbNode) =>
+-        _semanticModel.GetConstantValue(vbNode).HasValue && !IsResultInRange(vbNode.SkipIntoParens());
++    public bool MayWrapWithoutError(VBSyntax.ExpressionSyntax vbNode) =>
++        vbNode.SkipIntoParens() is var node && node.IsKind(VBasic.SyntaxKind.NotExpression, VBasic.SyntaxKind.LeftShiftExpression) && !IsResultInRange(node);
+ 
+     /// <summary>
+     /// Whether this node's conversion is cast in an unchecked context of its own, rather than one an enclosing operator adds
+@@ -82,9 +83,7 @@ internal class SmallIntegerOperatorPromotion
+     /// An enclosing operator that adds one is itself constant, so the search stops at the first ancestor that isn't.
+     /// </remarks>
+     public bool NeedsOwnUncheckedContext(VBSyntax.ExpressionSyntax vbNode) =>
+-        IsConstantThatMayBeOutOfRange(vbNode) && !vbNode.OutermostParenthesizedOrSelf().Ancestors().OfType<VBSyntax.ExpressionSyntax>()
+-            .TakeWhile(a => _semanticModel.GetConstantValue(a).HasValue)
+-            .Any(a => NeedsCastToVbType(a) && IsConstantThatMayBeOutOfRange(a));
++        MayWrapWithoutError(vbNode);
+ 
+     /// <summary>
+     /// The VB type of an intrinsic operator on a small integer type, which C# promotes to int, or null for any other expression

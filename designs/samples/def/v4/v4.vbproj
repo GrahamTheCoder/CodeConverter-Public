@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><DefineConstants>FOO</DefineConstants></PropertyGroup><PropertyGroup Condition="'$(Configuration)'=='Debug'"><DefineDebug>true</DefineDebug></PropertyGroup></Project>

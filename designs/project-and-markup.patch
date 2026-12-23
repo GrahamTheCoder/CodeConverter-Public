@@ -1,0 +1,220 @@
+diff --git a/CodeConverter/CSharp/AdditionalInitializers.cs b/CodeConverter/CSharp/AdditionalInitializers.cs
+index e60e008..38e1956 100644
+--- a/CodeConverter/CSharp/AdditionalInitializers.cs
++++ b/CodeConverter/CSharp/AdditionalInitializers.cs
+@@ -10,6 +10,7 @@ internal class AdditionalInitializers
+ {
+     private readonly bool _shouldAddInstanceConstructor;
+     private readonly bool _shouldAddStaticConstructor;
++    private readonly bool _isInitializeComponentCallImplicit;
+ 
+     public AdditionalInitializers(VBSyntax.TypeBlockSyntax typeSyntax, INamedTypeSymbol namedTypeSybol,
+         Compilation vbCompilation)
+@@ -23,6 +24,7 @@ internal class AdditionalInitializers
+             reference => !typeSyntax.OverlapsWith(reference)
+         )) || !instanceConstructors.Any() && !isBestPartToAddParameterlessConstructor;
+         var designerGeneratedInitializeComponentOrNull = namedTypeSybol.GetDesignerGeneratedInitializeComponentOrNull(vbCompilation);
++        _isInitializeComponentCallImplicit = designerGeneratedInitializeComponentOrNull != null;
+         DesignerGeneratedInitializeComponentOrNull =
+             designerGeneratedInitializeComponentOrNull?.DeclaringSyntaxReferences.Any(r => !r.SyntaxTree.FilePath.IsTempFile()) == true
+                 ? designerGeneratedInitializeComponentOrNull
+@@ -43,7 +45,7 @@ internal class AdditionalInitializers
+             .SplitOn(cds => cds.IsInStaticCsContext());
+ 
+         convertedMembers = WithAdditionalInitializers(convertedMembers, parentTypeName, AdditionalInstanceInitializers, SyntaxFactory.TokenList(SyntaxFactory.Token(SyntaxKind.PublicKeyword)),
+-            rootInstanceConstructors, _shouldAddInstanceConstructor, DesignerGeneratedInitializeComponentOrNull != null);
++            rootInstanceConstructors, _shouldAddInstanceConstructor, _isInitializeComponentCallImplicit);
+ 
+         convertedMembers = WithAdditionalInitializers(convertedMembers, parentTypeName,
+             AdditionalStaticInitializers, SyntaxFactory.TokenList(SyntaxFactory.Token(SyntaxKind.StaticKeyword)), rootStaticConstructors, _shouldAddStaticConstructor, false);
+diff --git a/CodeConverter/CSharp/HandledEventsAnalyzer.cs b/CodeConverter/CSharp/HandledEventsAnalyzer.cs
+index 1f17fbb..eddbc28 100644
+--- a/CodeConverter/CSharp/HandledEventsAnalyzer.cs
++++ b/CodeConverter/CSharp/HandledEventsAnalyzer.cs
+@@ -69,7 +69,8 @@ internal class HandledEventsAnalyzer
+     private async Task<bool> IsNeverWrittenOrOverriddenAsync(ISymbol symbol, CancellationToken cancellationToken = default)
+     {
+         var projectSolution = _commonConversions.Document.Project.Solution;
+-        if (!await projectSolution.IsNeverWrittenAsync(symbol, _initializeComponentLocationOrNull, cancellationToken: cancellationToken)) return false;
++        var isRegenerated = symbol.DeclaringSyntaxReferences.Any(r => r.SyntaxTree.FilePath.IsTempFile());
++        if (!isRegenerated && !await projectSolution.IsNeverWrittenAsync(symbol, _initializeComponentLocationOrNull, cancellationToken: cancellationToken)) return false;
+         return !_typeToInheritors.Contains(symbol.ContainingType);
+     }
+ 
+diff --git a/CodeConverter/CSharp/ProjectMergedDeclarationExtensions.cs b/CodeConverter/CSharp/ProjectMergedDeclarationExtensions.cs
+index a056709..a8bcc19 100644
+--- a/CodeConverter/CSharp/ProjectMergedDeclarationExtensions.cs
++++ b/CodeConverter/CSharp/ProjectMergedDeclarationExtensions.cs
+@@ -22,6 +22,17 @@ internal static class ProjectMergedDeclarationExtensions
+         return vbProject;
+     }
+ 
++    /// <summary>
++    /// e.g. MainWindow.xaml for MainWindow.xaml.vb
++    /// </summary>
++    public static Project WithMarkupDocs(this Project vbProject)
++    {
++        foreach (var fullPath in vbProject.Documents.Select(d => Path.ChangeExtension(d.FilePath, null)).Where(File.Exists)) {
++            vbProject = vbProject.AddAdditionalDocument(Path.GetFileName(fullPath), SourceText.From(File.ReadAllText(fullPath)), filePath: fullPath).Project;
++        }
++        return vbProject;
++    }
++
+     private static IEnumerable<string> GetAllLocaleResxFilePaths(string projDir, string relativePath)
+     {
+         var filename = Path.GetFileName(relativePath);
+diff --git a/CodeConverter/CSharp/VBToCSConversion.cs b/CodeConverter/CSharp/VBToCSConversion.cs
+index eb44d06..1836dd3 100644
+--- a/CodeConverter/CSharp/VBToCSConversion.cs
++++ b/CodeConverter/CSharp/VBToCSConversion.cs
+@@ -53,6 +53,7 @@ public class VBToCSConversion : ILanguageConversion
+             (@"\.vb""", @".cs"""),
+             (@"\.vb<", @".cs<"),
+             (@"<\s*Generator\s*>\s*VbMyResourcesResXFileCodeGenerator\s*</\s*Generator\s*>", @"<Generator>ResXFileCodeGenerator</Generator>"),
++            (@"<\s*Generator\s*>\s*MyApplicationCodeGenerator\s*</\s*Generator\s*>", ""),
+             (@"(<\s*CustomToolNamespace\s*>)(.*</\s*CustomToolNamespace\s*>)", @$"$1{rootNamespaceDot}$2"), // <CustomToolNamespace>My.Resources</CustomToolNamespace>
+         };
+     }
+@@ -66,6 +67,10 @@ public class VBToCSConversion : ILanguageConversion
+         AddVisualBasicReference(xmlDoc, xmlNs);
+         AddLangVersion(xmlDoc, xmlNs);
+ 
++        RemoveInapplicableStartupObject(xmlDoc, xmlNs);
++        ConvertIntegerOverflowChecks(xmlDoc, xmlNs);
++        AddApplicationDefinition(xmlDoc, xmlNs);
++
+         var propertyGroups = xmlDoc.Descendants(xmlNs + "PropertyGroup");
+         foreach (XElement propertyGroup in propertyGroups) {
+             TweakDefineConstants(propertyGroup, xmlNs);
+@@ -75,6 +80,43 @@ public class VBToCSConversion : ILanguageConversion
+         return xmlDoc.Declaration != null ? xmlDoc.Declaration + Environment.NewLine + xmlDoc : xmlDoc.ToString();
+     }
+ 
++    /// <summary>
++    /// VB ignores the startup object of a library, and takes "Sub Main" to mean whichever one there is. The C# compiler rejects both.
++    /// </summary>
++    private void RemoveInapplicableStartupObject(XDocument xmlDoc, XNamespace xmlNs)
++    {
++        bool isLibrary = _vbToCsProjectContentsConverter.SourceProject.CompilationOptions.OutputKind == OutputKind.DynamicallyLinkedLibrary;
++        xmlDoc.Descendants(xmlNs + "StartupObject").Where(s => isLibrary || s.Value == "Sub Main").Remove();
++    }
++
++    /// <summary>
++    /// VB checks for integer overflow unless told not to, C# only does if told to
++    /// </summary>
++    private static void ConvertIntegerOverflowChecks(XDocument xmlDoc, XNamespace xmlNs)
++    {
++        var checkName = xmlNs + "CheckForOverflowUnderflow";
++        foreach (var removeChecks in xmlDoc.Descendants(xmlNs + "RemoveIntegerChecks")) {
++            bool isRemoved = string.Equals(removeChecks.Value, "true", StringComparison.OrdinalIgnoreCase);
++            removeChecks.Name = checkName;
++            removeChecks.Value = isRemoved ? "false" : "true";
++        }
++
++        var firstPropertyGroup = xmlDoc.Descendants(xmlNs + "PropertyGroup").FirstOrDefault();
++        if (firstPropertyGroup?.Element(checkName) == null) firstPropertyGroup?.Add(new XElement(checkName, "true"));
++    }
++
++    /// <summary>
++    /// An SDK-style WPF project gets this implicitly from Application.xaml in VB, but from App.xaml in C#
++    /// </summary>
++    private void AddApplicationDefinition(XDocument xmlDoc, XNamespace xmlNs)
++    {
++        const string fileName = "Application.xaml";
++        if (xmlDoc.Root.Attribute("Sdk") == null || xmlDoc.Descendants(xmlNs + "ApplicationDefinition").Any() ||
++            !File.Exists(Path.Combine(_vbToCsProjectContentsConverter.SourceProject.GetDirectoryPath(), fileName))) return;
++        xmlDoc.Root.Add(new XElement(xmlNs + "ItemGroup",
++            new XElement(xmlNs + "ApplicationDefinition", new XAttribute("Include", fileName))));
++    }
++
+     private static void AddVisualBasicReference(XDocument xmlDoc, XNamespace xmlNs)
+     {
+         var reference = xmlDoc.Descendants(xmlNs + "Reference").FirstOrDefault(e => e.Attribute("Include")?.Value == "Microsoft.VisualBasic");
+@@ -129,7 +171,7 @@ public class VBToCSConversion : ILanguageConversion
+                 values.Insert(0, "TRACE");
+             }
+ 
+-            defineConstants.Value = string.Join(";", values);
++            defineConstants.Value = string.Join(";", values.Prepend("$(DefineConstants)"));
+         }
+     }
+ 
+diff --git a/CodeConverter/CSharp/VBToCSProjectContentsConverter.cs b/CodeConverter/CSharp/VBToCSProjectContentsConverter.cs
+index a1d7271..1571a3a 100644
+--- a/CodeConverter/CSharp/VBToCSProjectContentsConverter.cs
++++ b/CodeConverter/CSharp/VBToCSProjectContentsConverter.cs
+@@ -1,5 +1,6 @@
+ ﻿using ICSharpCode.CodeConverter.CSharp.ByRefArguments;
+ using System.Runtime.CompilerServices;
++using System.Text.RegularExpressions;
+ using System.Xml.Linq;
+ using Microsoft.CodeAnalysis.CSharp;
+ using Microsoft.CodeAnalysis.VisualBasic;
+@@ -18,6 +19,7 @@ internal class VBToCSProjectContentsConverter : IProjectContentsConverter
+     private CSharpCompilation _csharpViewOfVbSymbols;
+     private Dictionary<string, string> _designerToResxRelativePath;
+     private Project _convertedCsProject;
++    private Project _projectBeforeRenames;
+ 
+     private Project _csharpReferenceProject;
+     private readonly IProgress<ConversionProgress> _progress;
+@@ -44,6 +46,7 @@ internal class VBToCSProjectContentsConverter : IProjectContentsConverter
+ 
+     public async Task InitializeSourceAsync(Project project)
+     {
++        _projectBeforeRenames = project;
+         project = await ClashingMemberRenamer.RenameClashingSymbolsAsync(project, _cancellationToken);
+         var cSharpCompilationOptions = CSharpCompiler.CreateCompilationOptions();
+         _convertedCsProject = project.ToProjectFromAnyOptions(cSharpCompilationOptions, CSharpCompiler.ParseOptions);
+@@ -73,6 +76,7 @@ internal class VBToCSProjectContentsConverter : IProjectContentsConverter
+     {
+         if (!_useProjectLevelWinformsAdjustments) return project;
+         return await project.WithAdditionalDocs(_designerToResxRelativePath.Values)
++            .WithMarkupDocs()
+             .WithRenamedMergedMyNamespaceAsync(_cancellationToken);
+     }
+ 
+@@ -107,6 +111,13 @@ internal class VBToCSProjectContentsConverter : IProjectContentsConverter
+     {
+         string projDirPath = SourceProject.GetDirectoryPath();
+         foreach (var doc in additionalDocumentsToConvert) {
++            if (SourceProject.Documents.FirstOrDefault(d => d.FilePath == doc.FilePath + ".vb") is { } codeBehind) {
++                yield return new ConversionResult(await ConvertMarkupAsync((await doc.GetTextAsync(cancellationToken)).ToString(), codeBehind)) {
++                    SourcePathOrNull = doc.FilePath,
++                    TargetPathOrNull = doc.FilePath
++                };
++                continue;
++            }
+             string newPath = Path.Combine(projDirPath, Path.GetFileName(doc.FilePath));
+             if (Path.GetExtension(doc.FilePath).Equals(".resx", StringComparison.OrdinalIgnoreCase) && newPath != doc.FilePath) {
+                 string newText = RebaseResxPaths(projDirPath, Path.GetDirectoryName(doc.FilePath), (await doc.GetTextAsync(cancellationToken)).ToString());
+@@ -118,6 +129,29 @@ internal class VBToCSProjectContentsConverter : IProjectContentsConverter
+         }
+     }
+ 
++    /// <summary>
++    /// Markup names its code-behind class. VB looks for that relative to the root namespace, ignoring case, whereas C# needs the exact full name.
++    /// </summary>
++    private async Task<string> ConvertMarkupAsync(string markup, Document codeBehind)
++    {
++        var vbNames = await GetTypeNamesAsync(_projectBeforeRenames.GetDocument(codeBehind.Id));
++        var csNames = await GetTypeNamesAsync(codeBehind);
++        string rootPrefix = string.IsNullOrEmpty(RootNamespace) ? "" : RootNamespace + ".";
++        foreach (var (vbName, csName) in vbNames.Zip(csNames, (vb, cs) => (vb, cs))) {
++            string relativeName = vbName.StartsWith(rootPrefix, StringComparison.Ordinal) ? vbName.Substring(rootPrefix.Length) : vbName;
++            markup = Regex.Replace(markup, $@"(\s(?:x:Class|Inherits)\s*=\s*"")(?:{Regex.Escape(rootPrefix)})?{Regex.Escape(relativeName)}""", $"$1{csName}\"", RegexOptions.IgnoreCase);
++        }
++        markup = Regex.Replace(markup, @"(\sx:(?:Class|Field)Modifier\s*=\s*"")Friend""", @"$1internal""", RegexOptions.IgnoreCase);
++        return Regex.Replace(markup, @"(\sCodeBehind\s*=\s*""[^""]*)\.vb""", @"$1.cs""", RegexOptions.IgnoreCase);
++    }
++
++    private async Task<string[]> GetTypeNamesAsync(Document document)
++    {
++        var semanticModel = await document.GetSemanticModelAsync(_cancellationToken);
++        var root = await document.GetSyntaxRootAsync(_cancellationToken);
++        return root.DescendantNodes().OfType<VBSyntax.TypeBlockSyntax>().Select(t => semanticModel.GetDeclaredSymbol(t.BlockStatement).GetFullMetadataName()).ToArray();
++    }
++
+     private static string RebaseResxPaths(string projDirPath, string resxDirPath, string originalResx)
+     {
+         var xml = XDocument.Parse(originalResx);
