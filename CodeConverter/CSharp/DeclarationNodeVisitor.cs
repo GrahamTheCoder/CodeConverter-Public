@@ -256,7 +256,6 @@ internal class DeclarationNodeVisitor : VBasic.VisualBasicSyntaxVisitor<Task<CSh
 
         IEnumerable<MemberDeclarationSyntax> WithAdditionalMembers(IEnumerable<MemberDeclarationSyntax> convertedMembers)
         {
-            var otherPartsOfType = GetAllPartsOfType(namedTypeSymbol).ToArray();
             // A lambda converted to a method has no value to assign
             additionalInitializers.AdditionalInstanceInitializers.AddRange(additionalInitializers.MovedMembers
                 .Where(m => additionalInitializers.MovedValuesInThisPart.ContainsKey(m) || !m.DeclaringSyntaxReferences.Any(parentType.OverlapsWith))
@@ -264,7 +263,7 @@ internal class DeclarationNodeVisitor : VBasic.VisualBasicSyntaxVisitor<Task<CSh
             if (additionalInitializers.DesignerGeneratedInitializeComponentOrNull is {}) {
                 // Constructor event handlers not required since they'll be inside InitializeComponent - see other use of IsDesignerGeneratedTypeWithInitializeComponent
                 if (additionalInitializers.IsBestPartToAddTypeInit) convertedMembers = convertedMembers.Concat(methodsWithHandles.CreateDelegatingMethodsRequiredByInitializeComponent());
-                additionalInitializers.AdditionalInstanceInitializers.AddRange(CommonConversions.WinformsConversions.GetConstructorReassignments(otherPartsOfType));
+                additionalInitializers.AdditionalInstanceInitializers.AddRange(CommonConversions.WinformsConversions.GetConstructorReassignments(additionalInitializers.PartsOfType));
             } else {
                 var (staticHandlers, instanceHandlers) = methodsWithHandles.GetConstructorEventHandlersWhereNoInitializeComponent();
                 additionalInitializers.AdditionalStaticInitializers.AddRange(staticHandlers);
@@ -274,14 +273,6 @@ internal class DeclarationNodeVisitor : VBasic.VisualBasicSyntaxVisitor<Task<CSh
             return additionalInitializers.WithAdditionalInitializers(convertedMembers.ToList(),
                 CommonConversions.ConvertIdentifier(parentType.BlockStatement.Identifier, sourceTriviaMapKind: SourceTriviaMapKind.None));
         }
-    }
-
-    private IEnumerable<(VBSyntax.TypeBlockSyntax Type, SemanticModel SemanticModel)> GetAllPartsOfType(ITypeSymbol parentType)
-    {
-        return parentType.DeclaringSyntaxReferences
-            .Select(t => t.GetSyntax().Parent as VBSyntax.TypeBlockSyntax)
-            .Where(t => t != null)
-            .Select(t => (Type: t, SemanticModel: _vbCompilation.GetSemanticModel(t.SyntaxTree)));
     }
 
     private MemberDeclarationSyntax[] GetAdditionalDeclarations(VBSyntax.StatementSyntax member)

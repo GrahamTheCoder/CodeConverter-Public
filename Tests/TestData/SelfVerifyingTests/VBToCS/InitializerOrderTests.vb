@@ -27,7 +27,8 @@ Public Class InitializerOrderTests
     <Fact>
     Public Sub OverridingPropertyIsSetAfterBaseConstructor()
         Dim d As New Derived()
-        Assert.Equal("derived", d.Name)
+        Assert.Equal("derived1", d.Name)
+        Assert.Equal(2, d.Later)
         Assert.Equal(1, d.BaseCount())
     End Sub
 
@@ -43,8 +44,15 @@ Public Class InitializerOrderTests
 
     Public Class Derived
         Inherits Base
-        Public Overrides Property Name As String = "derived"
+        Public Overrides Property Name As String = "derived" & Tick()
+        Public Later As Integer = Tick() ' Must be set after Name
         Public Overrides ReadOnly Property Count As Integer = 2
+
+        Private Shared ticks As Integer
+        Private Shared Function Tick() As Integer
+            ticks += 1
+            Return ticks
+        End Function
     End Class
 
     Partial Public Class Parts

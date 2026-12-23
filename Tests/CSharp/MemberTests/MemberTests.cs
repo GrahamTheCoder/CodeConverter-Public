@@ -768,17 +768,20 @@ internal partial class TestClass
         await TestConversionVisualBasicToCSharpAsync(@"Public Class A
     Private x As Integer = 2
     Private y(x) As Integer
+    Private ｗ As Integer = x
     Private Property Z As String = x
 End Class", @"
 public partial class A
 {
     private int x = 2;
     private int[] y;
+    private int ｗ;
     private string Z { get; set; }
 
     public A()
     {
         y = new int[x + 1];
+        ｗ = x;
         Z = x.ToString();
     }
 }");

@@ -28,22 +28,22 @@ internal class AdditionalInitializers
             designerGeneratedInitializeComponentOrNull?.DeclaringSyntaxReferences.Any(r => !r.SyntaxTree.FilePath.IsTempFile()) == true
                 ? designerGeneratedInitializeComponentOrNull
                 : null;
-        MovedMembers = GetMovedMembers(namedTypeSybol, vbCompilation).ToArray();
+        PartsOfType = namedTypeSybol.DeclaringSyntaxReferences.Select(r => r.GetSyntax().Parent).OfType<VBSyntax.TypeBlockSyntax>()
+            .Select(t => (t, vbCompilation.GetSemanticModel(t.SyntaxTree))).ToArray();
+        MovedMembers = GetMovedMembers().ToArray();
     }
 
-    private static IEnumerable<ISymbol> GetMovedMembers(INamedTypeSymbol type, Compilation vbCompilation)
+    private IEnumerable<ISymbol> GetMovedMembers()
     {
-        var hasUsedInstance = false;
-        foreach (var part in type.DeclaringSyntaxReferences.Select(r => r.GetSyntax().Parent).OfType<VBSyntax.TypeBlockSyntax>()) {
-            var semanticModel = vbCompilation.GetSemanticModel(part.SyntaxTree);
-            foreach (var (member, initializers) in part.Members.SelectMany(m => GetInitializers(m, semanticModel))) {
+        var hasMoved = false;
+        foreach (var (type, semanticModel) in PartsOfType) {
+            foreach (var (member, initializers) in type.Members.SelectMany(m => GetInitializers(m, semanticModel))) {
                 if (member.IsStatic || !initializers.Any()) continue;
-                var usesInstance = !initializers.All(semanticModel.IsDefinitelyStatic);
-                hasUsedInstance |= usesInstance;
-                // A lambda that doesn't use the instance can stay, and may be converted to a method, which can't be assigned
-                var isMoved = usesInstance || hasUsedInstance && initializers.First() is not VBSyntax.LambdaExpressionSyntax;
                 // Setting a WithEvents property attaches its handlers, and an overriding property may already have been set by the base constructor
-                if (isMoved || member is IPropertySymbol { IsWithEvents: true } or IPropertySymbol { IsOverride: true, IsReadOnly: false }) yield return member;
+                var mustMove = member is IPropertySymbol { IsWithEvents: true } or IPropertySymbol { IsOverride: true, IsReadOnly: false } || !initializers.All(semanticModel.IsDefinitelyStatic);
+                hasMoved |= mustMove;
+                // A lambda that doesn't use the instance can stay, and may be converted to a method, which can't be assigned
+                if (mustMove || hasMoved && initializers.First() is not VBSyntax.LambdaExpressionSyntax) yield return member;
             }
         }
     }
@@ -60,13 +60,14 @@ internal class AdditionalInitializers
         _ => Array.Empty<(ISymbol, IEnumerable<VBSyntax.ExpressionSyntax>)>()
     };
 
+    public (VBSyntax.TypeBlockSyntax Type, SemanticModel SemanticModel)[] PartsOfType { get; }
     public bool HasInstanceConstructorsOutsideThisPart { get; }
     public bool IsBestPartToAddTypeInit { get; }
     public IMethodSymbol DesignerGeneratedInitializeComponentOrNull { get; }
 
     /// <summary>
     /// VB runs initializers at the start of the constructor, in order over all parts of the type, so they can use the instance.
-    /// C# can't do that on the declaration, so from the first one that does, they all move to the constructor.
+    /// C# can't do that on the declaration, so from the first one that has to move to the constructor, they all do.
     /// </summary>
     public IReadOnlyCollection<ISymbol> MovedMembers { get; }
     public Dictionary<ISymbol, ExpressionSyntax> MovedValuesInThisPart { get; } = new(SymbolEqualityComparer.Default);

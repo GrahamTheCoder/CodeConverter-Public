@@ -213,8 +213,8 @@ internal class CommonConversions
         if (!_typeContext.Initializers.MovedValuesInThisPart.TryGetValue(member, out var value)) {
             value = SyntaxFactory.InvocationExpression(ValidSyntaxFactory.IdentifierName(GetInitialValueFunctionName(member)));
         }
-        var name = WithDeclarationName(default, member, member.Name).WithHalfWidthLatinCharacters();
-        if (IsSetThroughMyClass(member)) name = "MyClass" + name;
+        var name = WithDeclarationName(default, member, member.Name);
+        if (IsSetThroughMyClass(member)) name = GetMyClassIdentifier(SyntaxFactory.Identifier(name)).ValueText;
         ExpressionSyntax target = ValidSyntaxFactory.IdentifierName(name);
         if (IsConstructorParameter(member.ContainingType, name)) target = ValidSyntaxFactory.MemberAccess(SyntaxFactory.ThisExpression(), name);
         return new Assignment(target, CSSyntaxKind.SimpleAssignmentExpression, value);
