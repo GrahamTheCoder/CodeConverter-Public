@@ -140,16 +140,17 @@ internal class VBToCSProjectContentsConverter : IProjectContentsConverter
         var vbNames = await GetTypeNamesAsync(_projectBeforeRenames.GetDocument(codeBehindId));
         var csNames = await GetTypeNamesAsync(SourceProject.GetDocument(codeBehindId));
         var csNameByVbName = vbNames.Zip(csNames, (vb, cs) => (vb, cs)).ToLookup(n => n.vb, n => n.cs, StringComparer.OrdinalIgnoreCase);
+        const string inDirective = @"<%@(?:(?!%>)[\s\S])*\s";
         string rootPrefix = string.IsNullOrEmpty(RootNamespace) ? "" : RootNamespace + ".";
 
-        markup = ReplaceAttributeValue(markup, "x:Class", name => csNameByVbName[rootPrefix + name].FirstOrDefault() ?? name);
-        markup = ReplaceAttributeValue(markup, "Inherits", name => csNameByVbName[name].FirstOrDefault() ?? name);
-        markup = ReplaceAttributeValue(markup, "x:(?:Class|Field)Modifier", vbModifier => vbModifier.ToLowerInvariant().Replace("friend", "internal"));
-        return ReplaceAttributeValue(markup, "CodeBehind", path => Regex.Replace(path, @"\.vb$", ".cs", RegexOptions.IgnoreCase));
+        markup = ReplaceAttributeValue(markup, @"\sx:Class", name => csNameByVbName[rootPrefix + name].FirstOrDefault() ?? name);
+        markup = ReplaceAttributeValue(markup, inDirective + "Inherits", name => csNameByVbName[name].FirstOrDefault() ?? name);
+        markup = ReplaceAttributeValue(markup, @"\sx:(?:Class|Field)Modifier", vbModifier => vbModifier.ToLowerInvariant().Replace("friend", "internal"));
+        return ReplaceAttributeValue(markup, inDirective + "CodeBehind", path => Regex.Replace(path, @"\.vb$", ".cs", RegexOptions.IgnoreCase));
     }
 
     private static string ReplaceAttributeValue(string markup, string attributeNamePattern, Func<string, string> convert) =>
-        Regex.Replace(markup, $@"(?<=\s{attributeNamePattern}\s*=\s*([""']))[^""']*(?=\1)", m => convert(m.Value), RegexOptions.IgnoreCase);
+        Regex.Replace(markup, $@"(?<={attributeNamePattern}\s*=\s*([""']))[^""']*(?=\1)", m => convert(m.Value), RegexOptions.IgnoreCase);
 
     private async Task<IEnumerable<string>> GetTypeNamesAsync(Document document)
     {

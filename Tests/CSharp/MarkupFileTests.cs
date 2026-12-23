@@ -142,9 +142,9 @@ End Class");
     [InlineData("utf-8", false)]
     [InlineData("utf-8", true)]
     [InlineData("utf-16", true)]
-    public async Task EncodingAndLineEndingsArePreservedAsync(string encodingName, bool hasByteOrderMark)
+    public async Task OnlyDirectiveAttributesChangeAsync(string encodingName, bool hasByteOrderMark)
     {
-        const string rest = "\n<p>é</p>\r\n";
+        const string rest = "\n<p Inherits='Root.page' title=\"CodeBehind='a.vb'\">é</p>\r\n";
         var encoding = Encoding.GetEncoding(encodingName);
         byte[] Encode(string s) => (hasByteOrderMark ? encoding.GetPreamble() : []).Concat(encoding.GetBytes(s)).ToArray();
 
@@ -157,6 +157,7 @@ End Class");
 
     [Theory]
     [InlineData("Page.aspx", "iso-8859-1")] // Not decodable as UTF-8
+    [InlineData("Page", "utf-8")] // Not markup
     public async Task OtherFilesAreLeftAloneAsync(string fileName, string encodingName)
     {
         var original = Encoding.GetEncoding(encodingName).GetBytes("<%@ Page Inherits='Root.page' %>é");
