@@ -139,7 +139,7 @@ public class VBToCSConversion : ILanguageConversion
         var documentationFile = propertyGroup.Element(xmlNs + "DocumentationFile");
 
         // In CS, DocumentationFile is prepended by OutputPath, not in VB
-        if (outputPath != null && documentationFile != null) {
+        if (outputPath != null && !string.IsNullOrEmpty(documentationFile?.Value)) {
             documentationFile.Value = outputPath.Value + documentationFile.Value;
         }
     }
