@@ -912,6 +912,35 @@ internal partial class Child : Foo
 }");
     }
 
+    [Fact]
+    public async Task AutoPropertyBackingFieldUsesNameOfRenamedPropertyAsync()
+    {
+        await TestConversionVisualBasicToCSharpAsync(@"Interface IFoo
+    Property Name As String
+End Interface
+Class Foo
+    Implements IFoo
+    Property NAME As String Implements IFoo.Name
+
+    Sub Test()
+        _NAME = ""a""
+    End Sub
+End Class", @"
+internal partial interface IFoo
+{
+    string Name { get; set; }
+}
+internal partial class Foo : IFoo
+{
+    public string Name { get; set; }
+
+    public void Test()
+    {
+        Name = ""a"";
+    }
+}");
+    }
+
     /// <summary>Issue #685: an auto-property can't override one with a private setter (CS8080)</summary>
     [Fact]
     public async Task OverridableReadOnlyAutoPropertyHasNoSetterAsync()

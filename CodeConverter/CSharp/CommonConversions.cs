@@ -407,9 +407,8 @@ internal class CommonConversions
                     text = "value";
                 } else if (normalizedText.StartsWith("_", StringComparison.OrdinalIgnoreCase) && idSymbol is IFieldSymbol propertyFieldSymbol && propertyFieldSymbol.AssociatedSymbol?.IsKind(SymbolKind.Property) == true) {
                     // For virtual auto-properties, VB backing field _Prop maps to the C# MyClassProp backing property (bypasses virtual dispatch).
-                    text = propertyFieldSymbol.GetVirtualAutoPropertyOrNull() is { } vProp
-                        ? "MyClass" + vProp.Name
-                        : propertyFieldSymbol.AssociatedSymbol.Name;
+                    var propertyName = WithDeclarationName(id, propertyFieldSymbol.AssociatedSymbol, propertyFieldSymbol.AssociatedSymbol.Name);
+                    text = propertyFieldSymbol.GetVirtualAutoPropertyOrNull() != null ? "MyClass" + propertyName : propertyName;
                 } else if (normalizedText.EndsWith("Event", StringComparison.OrdinalIgnoreCase) && idSymbol is IFieldSymbol eventFieldSymbol && eventFieldSymbol.AssociatedSymbol?.IsKind(SymbolKind.Event) == true) {
                     text = eventFieldSymbol.AssociatedSymbol.Name;
                 } else if (WinformsConversions.MayNeedToInlinePropertyAccess(id.Parent, idSymbol) && _typeContext.HandledEventsAnalysis.ShouldGeneratePropertyFor(idSymbol.Name)) {
