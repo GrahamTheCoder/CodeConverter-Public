@@ -147,7 +147,7 @@ internal static class LiteralConversions
         textForUser = textForUser.TrimEnd(_vbTypeLiteralNonHexSpecifierCharacters);
 
         if (canBeBinaryOrHex && (textForUser.StartsWith("&H", StringComparison.OrdinalIgnoreCase) || textForUser.StartsWith("&B", StringComparison.OrdinalIgnoreCase))) {
-            textForUser = "0" + char.ToLowerInvariant(textForUser[1]) + textForUser.Substring(2);
+            textForUser = (textForUser[1] is 'H' or 'h' ? "0x" : "0b") + textForUser.Substring(2);
 
             // VB reads the digits as a signed value, but C# as an unsigned one if they don't fit the signed type. So for 0x91234567 we generate `unchecked((int)0x91234567)`
             // This way the value looks pretty close to before and remains a compile time constant
