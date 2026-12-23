@@ -39,6 +39,21 @@ Public Class RelaxedDelegateConversionTests
     End Sub
 
     <Fact>
+    Public Sub ArgumentIsPassedToAddressOfMethod()
+        Dim callback As Action(Of Object) = AddressOf Log
+        callback("1")
+        Assert.Equal("2", _log)
+    End Sub
+
+    Private Sub Log(value As Integer)
+        _log &= value + 1
+    End Sub
+
+    Private Sub Log() ' Must not be called instead, dropping the argument
+        _log &= "none"
+    End Sub
+
+    <Fact>
     Public Sub OmittedParameterOfExpressionTree()
         Dim expr As Expression(Of Func(Of Integer, Integer)) = Function() 5
         Assert.Equal(5, expr.Compile()(3))

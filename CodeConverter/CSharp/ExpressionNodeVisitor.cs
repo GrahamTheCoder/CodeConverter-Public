@@ -443,10 +443,28 @@ internal partial class ExpressionNodeVisitor : VBasic.VisualBasicSyntaxVisitor<T
     {
         var typeInfo = _semanticModel.GetTypeInfo(node);
         if (_semanticModel.GetSymbolInfo(node.Operand).Symbol is IMethodSymbol ms && typeInfo.Type is INamedTypeSymbol nt && !ms.CompatibleSignatureToDelegate(nt)) {
-            int count = nt.DelegateInvokeMethod.Parameters.Length;
-            return CommonConversions.ThrowawayParameters(expr, count);
+            if (ms.Parameters.IsEmpty) return CommonConversions.ThrowawayParameters(expr, nt.DelegateInvokeMethod.Parameters.Length);
+            if (IsReceiverConstant(node.Operand)) return ConvertArgumentsInLambda(node, expr, ms, nt.DelegateInvokeMethod);
         }
         return expr;
+    }
+
+    /// <summary>
+    /// A lambda evaluates the receiver at each call, whereas AddressOf evaluates it once
+    /// </summary>
+    private bool IsReceiverConstant(VBSyntax.ExpressionSyntax method) =>
+        method is VBSyntax.SimpleNameSyntax ||
+        method is VBSyntax.MemberAccessExpressionSyntax { Expression: { } receiver } && (receiver is VBSyntax.InstanceExpressionSyntax || _semanticModel.GetSymbolInfo(receiver).Symbol is ITypeSymbol);
+
+    /// <summary>
+    /// VB's relaxed delegate conversion converts each argument to the method's parameter type, e.g. for <c>AddressOf SubWithIntegerParameter</c> as an <c>Action(Of Object)</c>
+    /// </summary>
+    private LambdaExpressionSyntax ConvertArgumentsInLambda(VBSyntax.UnaryExpressionSyntax node, ExpressionSyntax csMethod, IMethodSymbol method, IMethodSymbol delegateMethod)
+    {
+        var names = method.Parameters.Select(p => ValidSyntaxFactory.IdentifierName(NameGenerator.CS.GetUniqueVariableNameInScope(_semanticModel, new HashSet<string>(), node, p.Name))).ToArray();
+        var arguments = names.Select((name, i) => CommonConversions.TypeConversionAnalyzer.AddExplicitConversion(node, name, forceSourceType: delegateMethod.Parameters[i].Type, forceTargetType: method.Parameters[i].Type));
+        return CS.SyntaxFactory.ParenthesizedLambdaExpression(CommonConversions.CreateParameterList(names.Select(name => CS.SyntaxFactory.Parameter(name.Identifier))),
+            CS.SyntaxFactory.InvocationExpression(csMethod, arguments.CreateCsArgList()));
     }
 
 
