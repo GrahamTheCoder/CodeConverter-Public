@@ -27,6 +27,7 @@ Network: dc.services.visualstudio.com being refused is harmless. Don't send proj
 - Reviewers: check that each test fails without the change, and flag any that could be smaller.
 
 ## Implementers
+- Changelog: do NOT edit CHANGELOG.md. Put the line in your report; it goes in the PR description under `### Changelog` and all are merged into the file together before going upstream.
 - Work only in the worktree/branch you're given. Commit locally; do NOT push or open PRs (the coordinator does). Commit specific paths with `git -c user.name=Claude -c user.email=noreply@anthropic.com commit`, message = short why, ending with these two lines:
   `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`
   `Claude-Session: https://claude.ai/code/session_019FEr8HFypWCN9wM2rQPv9C`
