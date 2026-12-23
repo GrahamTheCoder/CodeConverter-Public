@@ -902,8 +902,13 @@ internal partial class Foo
 }
 internal partial class Child : Foo
 {
-    public int MyClassProp { get; set; } = 20;
+    public int MyClassProp { get; set; }
     public override int Prop { get => MyClassProp; set => MyClassProp = value; }
+
+    public Child()
+    {
+        Prop = 20;
+    }
 
     public void TestChild()
     {

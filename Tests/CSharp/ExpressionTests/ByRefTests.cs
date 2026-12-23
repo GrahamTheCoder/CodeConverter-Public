@@ -2723,7 +2723,7 @@ public partial class C
     private static int _sharedInSharedConstructor;
     internal int _friendNeverWritten;
     private Point _point;
-    private readonly Db _db = new Db();
+    private readonly Db _db;
 
     static C()
     {
@@ -2733,6 +2733,7 @@ public partial class C
     public C(C other)
     {
         _initialized = Inc(ref _byInitializer);
+        _db = new Db();
         Action a = () => _writtenInConstructorLambda = 1;
         other._writtenOnOtherInstance = 1;
         _sharedWrittenInInstanceConstructor = 1;

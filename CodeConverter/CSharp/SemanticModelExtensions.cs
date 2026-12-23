@@ -39,19 +39,9 @@ internal static class SemanticModelExtensions
     }
 
     /// <summary>
-    /// Returns true only if expressions static (i.e. doesn't reference the containing instance)
-    /// </summary>
-    public static bool IsDefinitelyStatic(this SemanticModel semanticModel, VBSyntax.ModifiedIdentifierSyntax vbName, VBSyntax.ExpressionSyntax vbInitValue)
-    {
-        var arrayBoundExpressions = vbName?.ArrayBounds != null ? vbName.ArrayBounds.Arguments.Select(a => a.GetExpression()) : Enumerable.Empty<VBSyntax.ExpressionSyntax>();
-        var expressions = vbInitValue.Yield().Concat(arrayBoundExpressions).Where(x => x != null).ToArray();
-        return expressions.All(e => semanticModel.IsDefinitelyStatic(e));
-    }
-
-    /// <summary>
     /// Returns true only if expression is static (i.e. doesn't reference the containing instance)
     /// </summary>
-    private static bool IsDefinitelyStatic(this SemanticModel semanticModel, VBSyntax.ExpressionSyntax e)
+    public static bool IsDefinitelyStatic(this SemanticModel semanticModel, VBSyntax.ExpressionSyntax e)
     {
         var instanceReferenceOperations = semanticModel.GetOperation(e).DescendantsAndSelf().OfType<IInstanceReferenceOperation>().ToArray();
         return !instanceReferenceOperations.Any(x => x.ReferenceKind == InstanceReferenceKind.ContainingTypeInstance);

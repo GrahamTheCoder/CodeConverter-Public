@@ -790,8 +790,17 @@ public partial class A
         await TestConversionVisualBasicToCSharpAsync(@"Public Class A
     Private x As Integer = 2
     Private Property Y As Integer = x
+    Private Property [event] As Integer = x
 
-    Sub New(x As Integer, Y As Integer) ' Must not be used to initialize the property
+    Sub New(x As Integer, Y As Integer, [event] As Integer) ' Must not be used to initialize the properties
+    End Sub
+End Class
+Partial Public Class B
+    Private x As Integer = 2
+    Private Property Y As Integer = x
+End Class
+Partial Public Class B
+    Sub New(Y As Integer) ' Must not be assigned
     End Sub
 End Class", @"
 public partial class A
@@ -800,8 +809,28 @@ public partial class A
     int initialY() => x;
 
     private int Y { get; set; }
+    int initialEvent() => x;
 
-    public A(int x, int Y) // Must not be used to initialize the property
+    private int @event { get; set; }
+
+    public A(int x, int Y, int @event) // Must not be used to initialize the properties
+    {
+        this.Y = initialY();
+        this.@event = initialEvent();
+    }
+}
+
+public partial class B
+{
+    private int x = 2;
+    int initialY() => x;
+
+    private int Y { get; set; }
+}
+
+public partial class B
+{
+    public B(int Y) // Must not be assigned
     {
         this.Y = initialY();
     }

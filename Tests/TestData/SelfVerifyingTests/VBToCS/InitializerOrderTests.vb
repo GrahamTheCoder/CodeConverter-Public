@@ -13,7 +13,44 @@ Public Class InitializerOrderTests
         Assert.Equal("field, property, As New, ByRef, Sub New(String)(5)", String.Join(", ", New Parts("").Log))
     End Sub
 
+    <Fact>
+    Public Sub LaterConstantsAreNotSetYet()
+        Assert.Equal("00", New Parts().Early)
+        Assert.Equal("00", New Parts("").Early)
+    End Sub
+
+    <Fact>
+    Public Sub WithEventsIsSetByConstructorInOtherPart()
+        Assert.NotNull(New Parts().Timer)
+    End Sub
+
+    <Fact>
+    Public Sub OverridingPropertyIsSetAfterBaseConstructor()
+        Dim d As New Derived()
+        Assert.Equal("derived", d.Name)
+        Assert.Equal(1, d.BaseCount())
+    End Sub
+
+    Public Class Base
+        Private one As Integer = 1
+        Public Overridable Property Name As String = "base" & one ' Calls the overriding setter
+        Public Overridable ReadOnly Property Count As Integer = one
+
+        Public Function BaseCount() As Integer
+            Return MyClass.Count
+        End Function
+    End Class
+
+    Public Class Derived
+        Inherits Base
+        Public Overrides Property Name As String = "derived"
+        Public Overrides ReadOnly Property Count As Integer = 2
+    End Class
+
     Partial Public Class Parts
+        Public WithEvents Timer As New Timers.Timer()
+        Public Early As String = Later.ToString() & OtherPart
+        Public Property Later As Integer = 5 ' Must not be set before Early
         Public Log As New List(Of String)
         Private first As Integer = Add("field", 1)
         Public Property Second As Integer = Add("property", first)
@@ -31,6 +68,7 @@ Public Class InitializerOrderTests
     End Class
 
     Partial Public Class Parts
+        Public Property OtherPart As Integer = 6 ' Must not be set before Early
         Public Property Fourth As Integer = Add("ByRef", Second) + Integer.Parse(third.Message) - 4
 
         Public Sub New()
