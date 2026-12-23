@@ -387,18 +387,8 @@ internal static class SymbolExtensions
         };
     }
 
-    public static bool IsRenamedInterfaceMember(this ISymbol declaredSymbol,
-        SyntaxToken directlyConvertedCsIdentifier, IEnumerable<ISymbol> explicitInterfaceImplementations)
-    {
-        bool IsRenamed(ISymbol csIdentifier) =>
-            declaredSymbol switch {
-                IMethodSymbol methodSymbol => !StringComparer.OrdinalIgnoreCase.Equals(directlyConvertedCsIdentifier.Value, csIdentifier.Name) && methodSymbol.ExplicitInterfaceImplementations.Any(),
-                IPropertySymbol propertySymbol => !StringComparer.OrdinalIgnoreCase.Equals(directlyConvertedCsIdentifier.Value, csIdentifier.Name) && propertySymbol.ExplicitInterfaceImplementations.Any(),
-                _ => throw new ArgumentOutOfRangeException(nameof(declaredSymbol))
-            };
-
-        return explicitInterfaceImplementations.Any(IsRenamed);
-    }
+    public static bool IsRenamedInterfaceMember(this ISymbol declaredSymbol) =>
+        declaredSymbol.ExplicitInterfaceImplementations().Any(i => !StringComparer.OrdinalIgnoreCase.Equals(declaredSymbol.Name, i.Name));
 }
 
 public enum SymbolVisibility

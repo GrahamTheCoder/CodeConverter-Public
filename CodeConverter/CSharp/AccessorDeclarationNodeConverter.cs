@@ -41,12 +41,11 @@ internal class AccessorDeclarationNodeConverter
             : _semanticModel.GetDeclaredSymbol(node);
         var accessedThroughMyClass = IsAccessedThroughMyClass(node, node.Identifier, propSymbol);
 
-        var directlyConvertedCsIdentifier = CommonConversions.CsEscapedIdentifier(node.Identifier.Value as string);
         var additionalDeclarations = new List<CSSyntax.MemberDeclarationSyntax>();
 
-        var hasExplicitInterfaceImplementation = propSymbol.IsNonPublicInterfaceImplementation() || propSymbol.IsRenamedInterfaceMember(directlyConvertedCsIdentifier, propSymbol.ExplicitInterfaceImplementations);
+        var hasExplicitInterfaceImplementation = propSymbol.IsNonPublicInterfaceImplementation() || propSymbol.IsRenamedInterfaceMember();
         var additionalInterfaceImplements = propSymbol.ExplicitInterfaceImplementations;
-        directlyConvertedCsIdentifier = hasExplicitInterfaceImplementation ? directlyConvertedCsIdentifier : CommonConversions.ConvertIdentifier(node.Identifier);
+        var directlyConvertedCsIdentifier = CommonConversions.ConvertIdentifier(node.Identifier);
 
         var shouldConvertToMethods = ShouldConvertAsParameterizedProperty(node);
         var (initializer, vbType) = await GetVbReturnTypeAsync(node);

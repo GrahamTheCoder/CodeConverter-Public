@@ -893,7 +893,7 @@ Public Class FooConsumer
     Function GetFooRenamed() As Integer
         Dim foo As New Foo
         Dim bar As IFoo = foo
-        Return foo.fooprop + bar.FooProp
+        Return foo.fooprop + foo.FooProp + bar.FooProp
     End Function
 End Class", @"
 public partial interface IFoo
@@ -914,7 +914,7 @@ public partial class FooConsumer
     {
         var foo = new Foo();
         IFoo bar = foo;
-        return foo.FooProp + bar.FooProp;
+        return foo.FooProp + foo.FooProp + bar.FooProp;
     }
 }");
     }
@@ -1491,11 +1491,15 @@ End Interface
 Public Class Foo
     Implements IFoo, IBar
 
-    Public Overridable Sub Save() Implements IFoo.Save, IBar.OnSave
+    Public Overridable Sub save() Implements IFoo.Save, IBar.OnSave
     End Sub
 
-    Public Overridable Property A As Integer Implements IFoo.A, IBar.B
+    Public Overridable Property a As Integer Implements IFoo.A, IBar.B
 
+    Private Sub Consumer()
+        save()
+        a = 1
+    End Sub
 End Class", @"
 public partial interface IFoo
 {
@@ -1523,6 +1527,11 @@ public partial class Foo : IFoo, IBar
     int IFoo.A { get => A; set => A = value; }
     int IBar.B { get => A; set => A = value; }
 
+    private void Consumer()
+    {
+        Save();
+        A = 1;
+    }
 }");
     }
 
