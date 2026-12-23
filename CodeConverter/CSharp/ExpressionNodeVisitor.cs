@@ -441,12 +441,45 @@ internal partial class ExpressionNodeVisitor : VBasic.VisualBasicSyntaxVisitor<T
 
     private CSharpSyntaxNode ConvertAddressOf(VBSyntax.UnaryExpressionSyntax node, ExpressionSyntax expr)
     {
-        var typeInfo = _semanticModel.GetTypeInfo(node);
-        if (_semanticModel.GetSymbolInfo(node.Operand).Symbol is IMethodSymbol ms && typeInfo.Type is INamedTypeSymbol nt && !ms.CompatibleSignatureToDelegate(nt)) {
-            int count = nt.DelegateInvokeMethod.Parameters.Length;
-            return CommonConversions.ThrowawayParameters(expr, count);
+        if (_semanticModel.GetSymbolInfo(node.Operand).Symbol is IMethodSymbol method &&
+            _semanticModel.GetTypeInfo(node).Type?.GetDelegateInvokeMethod() is { } delegateMethod && !IsMethodGroupConversionInCSharp(method, delegateMethod)) {
+            if (method.Parameters.IsEmpty || delegateMethod.Parameters.IsEmpty) return CommonConversions.ThrowawayParameters(expr, delegateMethod.Parameters.Length);
+            if (IsReceiverConstant(node.Operand)) return ConvertInLambda(node, expr, method, delegateMethod);
         }
         return expr;
+    }
+
+    private bool IsMethodGroupConversionInCSharp(IMethodSymbol method, IMethodSymbol delegateMethod)
+    {
+        return method.Parameters.Length == delegateMethod.Parameters.Length &&
+               method.Parameters.Zip(delegateMethod.Parameters, (own, target) => IsIdentityOrWideningReference(target.Type, own.Type)).All(x => x) &&
+               IsIdentityOrWideningReference(method.ReturnType, delegateMethod.ReturnType);
+
+        bool IsIdentityOrWideningReference(ITypeSymbol from, ITypeSymbol to) =>
+            _semanticModel.Compilation.ClassifyCommonConversion(from, to) is { IsIdentity: true } or { IsReference: true, IsImplicit: true };
+    }
+
+    /// <summary>
+    /// A lambda evaluates the receiver at each call, whereas AddressOf evaluates it once
+    /// </summary>
+    private bool IsReceiverConstant(VBSyntax.ExpressionSyntax method) =>
+        method is VBSyntax.SimpleNameSyntax ||
+        method is VBSyntax.MemberAccessExpressionSyntax { Expression: { } receiver } && (receiver is VBSyntax.InstanceExpressionSyntax || _semanticModel.GetSymbolInfo(receiver).Symbol is ITypeSymbol);
+
+    /// <summary>
+    /// VB's relaxed delegate conversion converts each argument to the method's parameter type, and the result to the delegate's return type, e.g. for <c>AddressOf SubWithIntegerParameter</c> as an <c>Action(Of Object)</c>
+    /// </summary>
+    private LambdaExpressionSyntax ConvertInLambda(VBSyntax.UnaryExpressionSyntax node, ExpressionSyntax csMethod, IMethodSymbol method, IMethodSymbol delegateMethod)
+    {
+        var usedNames = new HashSet<string>();
+        var parameters = method.Parameters.Zip(delegateMethod.Parameters, (own, target) => // VB may omit trailing Optional and ParamArray parameters
+            (Name: ValidSyntaxFactory.IdentifierName(NameGenerator.CS.GetUniqueVariableNameInScope(_semanticModel, usedNames, node, own.Name)), own, target)).ToArray();
+        var call = CS.SyntaxFactory.InvocationExpression(csMethod, parameters.Select(p => Convert(p.Name, p.target.Type, p.own.Type)).CreateCsArgList());
+        return CS.SyntaxFactory.ParenthesizedLambdaExpression(CommonConversions.CreateParameterList(parameters.Select(p => CS.SyntaxFactory.Parameter(p.Name.Identifier))),
+            delegateMethod.ReturnsVoid ? call : Convert(call, method.ReturnType, delegateMethod.ReturnType));
+
+        ExpressionSyntax Convert(ExpressionSyntax value, ITypeSymbol from, ITypeSymbol to) =>
+            CommonConversions.TypeConversionAnalyzer.AddExplicitConversion(node, value, forceSourceType: from, forceTargetType: to);
     }
 
 

@@ -380,7 +380,7 @@ internal class TypeConversionAnalyzer
             (vbConvertedType.TypeKind == TypeKind.Delegate || vbConvertedType.Name == nameof(Delegate) || vbConvertedType.SpecialType == SpecialType.System_Object) &&
             _semanticModel.GetSymbolInfo(vbLambda).Symbol is IMethodSymbol lambdaSymbol)
         {
-            return CreateCommonDelegateTypeSyntax(lambdaSymbol);
+            return vbConvertedType.IsDelegateReferencableByName() ? (CSSyntax.NameSyntax) GetTypeSyntax(vbConvertedType) : CreateCommonDelegateTypeSyntax(lambdaSymbol);
         }
 
         return null;
