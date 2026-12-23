@@ -217,7 +217,8 @@ internal class TypeConversionAnalyzer
                 if (csNode is CSSyntax.LiteralExpressionSyntax && vbNode is VBSyntax.LiteralExpressionSyntax { Token: { Value: { } val, Text: { } text } } && LiteralConversions.GetLiteralExpression(val, text, vbConvertedType) is { } csLiteral) {
                     return csLiteral;
                 }
-                return csNode;
+                // A negative hex or binary literal has a type of its own rather than a suffix, e.g. unchecked((int)0xFFFFFFFF)
+                return csNode is CSSyntax.CheckedExpressionSyntax ? CreateCast(csNode, vbConvertedType) : csNode;
             case TypeConversionKind.Unknown:
             case TypeConversionKind.Identity:
                 return addParenthesisIfNeeded ? vbNode.ParenthesizeIfPrecedenceCouldChange(csNode) : csNode;
