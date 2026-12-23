@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <RootNamespace>VbNetStandardLib</RootNamespace>
+    <StartupObject>VbNetStandardLib.(None)</StartupObject>
     <TargetFramework>netstandard2.0</TargetFramework>
   </PropertyGroup>
 
