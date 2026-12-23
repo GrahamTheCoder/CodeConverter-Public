@@ -157,20 +157,24 @@ internal class LambdaConverter
     /// VB's relaxed delegate conversion lets a lambda omit all of its delegate type's parameters, or declare other types for them, which it converts the arguments to
     /// (e.g. <c>Sub(b As Boolean) ...</c> as an <c>Action(Of Object)</c>), whereas C# requires a lambda to declare its delegate type's parameters exactly.
     /// </summary>
-    /// <remarks>https://learn.microsoft.com/en-us/dotnet/visual-basic/programming-guide/language-features/delegates/relaxed-delegate-conversion</remarks>
+    /// <remarks>
+    /// https://learn.microsoft.com/en-us/dotnet/visual-basic/programming-guide/language-features/delegates/relaxed-delegate-conversion
+    /// The conversion is within the lambda, so when it fails for an Async lambda the Task is faulted, whereas in VB the call throws.
+    /// </remarks>
     private (ParameterListSyntax Parameters, IReadOnlyCollection<StatementSyntax> Statements) WithDelegateParameters(VBSyntax.LambdaExpressionSyntax vbNode,
         ParameterListSyntax parameters, IReadOnlyCollection<StatementSyntax> statements)
     {
         var delegateType = _semanticModel.GetTypeInfo(vbNode).ConvertedType ?? _semanticModel.GetOperation(vbNode)?.Parent?.Type;
         if (CommonConversions.UnwrapLinqDelegateExpression(delegateType)?.GetDelegateInvokeMethod() is not { Parameters: { Length: > 0 } delegateParameters } invokeMethod) return (parameters, statements);
         if (!parameters.Parameters.Any()) return (CommonConversions.CreateThrowawayParameterList(delegateParameters.Length).WithTriviaFrom(parameters), statements);
-        if (IsWithinExpressionTree(vbNode)) return (parameters, statements);
 
+        var lambda = (IMethodSymbol)_semanticModel.GetSymbolInfo(vbNode).Symbol;
+        var usedNames = new HashSet<string>();
         var convertedArguments = new List<StatementSyntax>();
-        foreach (var (declared, target) in _semanticModel.GetSymbolInfo(vbNode).Symbol.GetParameters().Zip(delegateParameters, (declared, target) => (declared, target))) {
+        foreach (var (declared, target) in lambda.Parameters.Zip(delegateParameters, (declared, target) => (declared, target))) {
             if (declared.RefKind != RefKind.None || SymbolEqualityComparer.Default.Equals(declared.Type, target.Type)) continue;
             var parameter = parameters.Parameters[declared.Ordinal];
-            var argument = ValidSyntaxFactory.IdentifierName(NameGenerator.CS.GetUniqueVariableNameInScope(_semanticModel, new HashSet<string>(), vbNode, declared.Name + "Arg"));
+            var argument = ValidSyntaxFactory.IdentifierName(NameGenerator.CS.GetUniqueVariableNameInScope(_semanticModel, usedNames, vbNode, declared.Name + "Arg"));
             var converted = CommonConversions.TypeConversionAnalyzer.AddExplicitConversion(vbNode, argument, forceSourceType: target.Type, forceTargetType: declared.Type);
             convertedArguments.Add(SyntaxFactory.LocalDeclarationStatement(SyntaxFactory.VariableDeclaration(parameter.Type,
                 SyntaxFactory.SingletonSeparatedList(SyntaxFactory.VariableDeclarator(parameter.Identifier, null, SyntaxFactory.EqualsValueClause(converted))))));
@@ -178,7 +182,7 @@ internal class LambdaConverter
         }
         if (!convertedArguments.Any()) return (parameters, statements);
 
-        if (vbNode is VBSyntax.SingleLineLambdaExpressionSyntax { Body: VBSyntax.ExpressionSyntax } && !invokeMethod.ReturnsVoid) {
+        if (vbNode is VBSyntax.SingleLineLambdaExpressionSyntax { Body: VBSyntax.ExpressionSyntax } && !invokeMethod.ReturnsVoid && !(lambda.IsAsync && invokeMethod.ReturnType.GetArity() == 0)) { // Task has no result to return
             statements = statements.Cast<ExpressionStatementSyntax>().Select(s => SyntaxFactory.ReturnStatement(s.Expression)).ToArray();
         }
         return (parameters, convertedArguments.Concat(statements).ToArray());

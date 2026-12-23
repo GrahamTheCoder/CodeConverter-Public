@@ -1,5 +1,6 @@
 ﻿Imports System
 Imports System.Linq.Expressions
+Imports System.Threading.Tasks
 Imports Xunit
 
 Public Class RelaxedDelegateConversionTests
@@ -35,6 +36,8 @@ Public Class RelaxedDelegateConversionTests
         Dim handler As EventHandler
         handler = Sub(sender As String, e As EventArgs) _log &= sender ' Must create an EventHandler, not an Action
         handler("a", EventArgs.Empty)
+        Dim asyncLambda As Func(Of Object, Task) = Async Function(i As Integer) Await Task.FromResult(i) ' Must not return a value
+        asyncLambda("1").Wait()
         Assert.Equal("2a", _log)
     End Sub
 
@@ -43,6 +46,8 @@ Public Class RelaxedDelegateConversionTests
         Dim callback As Action(Of Object) = AddressOf Log
         callback("1")
         Assert.Equal("2", _log)
+        Dim equalsMe As Func(Of Integer, Boolean) = AddressOf Equals ' Must box the argument in a lambda
+        Assert.False(equalsMe(1))
     End Sub
 
     Private Sub Log(value As Integer)
@@ -52,6 +57,18 @@ Public Class RelaxedDelegateConversionTests
     Private Sub Log() ' Must not be called instead, dropping the argument
         _log &= "none"
     End Sub
+
+    <Fact>
+    Public Sub AddressOfMethodWithOptionalParameters()
+        Dim value As Func(Of Integer) = AddressOf Sum
+        Assert.Equal(9, value())
+        Dim converted As Func(Of Object, Object, String) = AddressOf Sum ' Lambda parameter names must differ from the local called value, and from each other
+        Assert.Equal("3", converted("1", "2"))
+    End Sub
+
+    Private Function Sum(Optional value As Integer = 4, Optional value1 As Integer = 5) As Integer
+        Return value + value1
+    End Function
 
     <Fact>
     Public Sub OmittedParameterOfExpressionTree()
