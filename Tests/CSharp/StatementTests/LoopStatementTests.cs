@@ -1308,11 +1308,11 @@ Next
 If a1 = 1 Then
     Dim a = 5
 End If
-For Each b In {1}
+For Each type In {1}
 Next
 For i = 1 To 2
-    Dim b As Integer
-    b += 1
+    Dim type As Integer
+    type += 1
 Next", @"{
     int a1 = 1;
     var a2 = default(int);
@@ -1328,13 +1328,13 @@ Next", @"{
         int a = 5;
     }
 
-    foreach (var b in new[] { 1 })
+    foreach (var type in new[] { 1 })
     {
     }
 
-    var b1 = default(int);
+    var type1 = default(int);
     for (int i = 1; i <= 2; i++)
-        b1 += 1;
+        type1 += 1;
 }");
     }
 

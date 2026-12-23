@@ -21,7 +21,7 @@ internal class NameGenerator
         // Need to check not just the symbols this node has access to, but whether there are any nested blocks which have access to this node and contain a conflicting name
         var scopeStarts = GetScopeStarts(node);
         var namesInBlock = GetNamesDeclaredInContainingBlock(node);
-        string uniqueName = GenerateUniqueName(variableNameBase, string.Empty, n => !namesInBlock.Contains(n) && IsNameFreeInScope(semanticModel, generatedNames, scopeStarts, n));
+        string uniqueName = GenerateUniqueName(variableNameBase, string.Empty, n => !namesInBlock.Contains(WithoutEscape(n)) && IsNameFreeInScope(semanticModel, generatedNames, scopeStarts, n));
         generatedNames.Add(uniqueName);
         return uniqueName;
     }
@@ -58,7 +58,10 @@ internal class NameGenerator
     }
 
     private static bool IsNameFreeInScope(SemanticModel semanticModel, HashSet<string> generatedNames, List<int> scopeStarts, string name) =>
-        !generatedNames.Contains(name) && !scopeStarts.SelectMany(scopeStart => semanticModel.LookupSymbols(scopeStart, name: name)).Any();
+        !generatedNames.Contains(name) && !scopeStarts.SelectMany(scopeStart => semanticModel.LookupSymbols(scopeStart, name: WithoutEscape(name))).Any();
+
+    /// <summary>VB symbols don't have the @ of a C# name such as @type</summary>
+    private static string WithoutEscape(string csName) => csName.TrimStart('@');
 
     private string GenerateUniqueName(string baseName, string extension, Func<string, bool> canUse)
     {
