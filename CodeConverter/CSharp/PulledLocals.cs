@@ -37,7 +37,8 @@ internal class PulledLocals
             var jumps = nodes.OfType<VBSyntax.LabelStatementSyntax>().Join(nodes.OfType<VBSyntax.GoToStatementSyntax>(), LabelName.Of, g => LabelName.Of(g.Label), (label, goTo) => (label, goTo))
                 .ToLookup(j => j.label.SpanStart < j.goTo.SpanStart);
             _jumpsBack = jumps[true].Select(j => new Range(j.label, j.goTo.Span.End)).ToArray();
-            _jumpsForward = jumps[false].Select(j => new Range(j.goTo.AncestorsAndSelf().OfType<VBSyntax.StatementSyntax>().First(s => s.Parent == j.label.Parent), j.label.SpanStart)).ToArray();
+            _jumpsForward = jumps[false].SelectMany(j => j.goTo.AncestorsAndSelf().OfType<VBSyntax.StatementSyntax>().Where(s => s.Parent == j.label.Parent) // None when jumping into a block, which C# can't do
+                .Select(s => new Range(s, j.label.SpanStart))).ToArray();
         }
         var uninitialized = nodes.OfType<VBSyntax.ModifiedIdentifierSyntax>().Where(IsUninitialized)
             .Select(v => (Syntax: v, Local: semanticModel.GetDeclaredSymbol(v) as ILocalSymbol)).Where(v => v.Local is { IsStatic: false });
