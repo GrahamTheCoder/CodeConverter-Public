@@ -187,8 +187,14 @@ internal class VisualBasicEqualityComparison
             var arg = lhsEmpty ? rhs : lhs;
             var argType = lhsEmpty ? rhsTypeInfo : lhsTypeInfo;
 
+            if (OptionCompareTextCaseInsensitive)
+            {
+                visitBinaryExpression = null;
+                return false;
+            }
+
             if (argType.Type?.SpecialType == SpecialType.System_Char) {
-                // char = "" in VB means char == '\0' (char.MinValue) in C#; not affected by OptionCompareText
+                // char = "" in VB means char == '\0' (char.MinValue) in C#
                 var charMinValue = SyntaxFactory.MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
                     SyntaxFactory.PredefinedType(SyntaxFactory.Token(SyntaxKind.CharKeyword)),
                     ValidSyntaxFactory.IdentifierName("MinValue"));
@@ -196,12 +202,6 @@ internal class VisualBasicEqualityComparison
                 var opToken = SyntaxFactory.Token(node.IsKind(VBasic.SyntaxKind.NotEqualsExpression) ? SyntaxKind.ExclamationEqualsToken : SyntaxKind.EqualsEqualsToken);
                 visitBinaryExpression = SyntaxFactory.BinaryExpression(equalityKind, arg, opToken, charMinValue);
                 return true;
-            }
-
-            if (OptionCompareTextCaseInsensitive)
-            {
-                visitBinaryExpression = null;
-                return false;
             }
 
             if (argType.Type?.SpecialType != SpecialType.System_String && argType.Type?.SpecialType != SpecialType.System_Object) {

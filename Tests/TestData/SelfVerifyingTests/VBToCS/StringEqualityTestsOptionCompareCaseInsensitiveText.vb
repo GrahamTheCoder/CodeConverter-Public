@@ -13,6 +13,11 @@ Public Class StringEqualityTests
         Assert.True(wordJoiner = "")
         Assert.False(wordJoiner = Nothing)
         Assert.False(wordJoiner = nullString)
+        Assert.True(wordJoiner(0) = "")
+        Select Case nullString
+            Case wordJoiner
+                Assert.True(False, "Nothing should not match")
+        End Select
     End Sub
 
     <Fact>

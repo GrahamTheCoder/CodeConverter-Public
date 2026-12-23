@@ -1367,7 +1367,7 @@ internal partial class Issue579SelectCaseWithCaseInsensitiveTextCompare
 {
     private bool? Test(string astr_Temp)
     {
-        switch (astr_Temp ?? """")
+        switch (astr_Temp)
         {
             case var @case when Operators.CompareString(@case, ""Test"", true) == 0:
                 return true;

@@ -1274,7 +1274,7 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
         var isStringComparison = !isObjectComparison && switchExprTypeInfo.ConvertedType?.SpecialType == SpecialType.System_String || switchExprTypeInfo.ConvertedType?.IsArrayOf(SpecialType.System_Char) == true;
         var caseInsensitiveStringComparison = vbEquality.OptionCompareTextCaseInsensitive &&
                                               isStringComparison;
-        if (isStringComparison) {
+        if (isStringComparison && !caseInsensitiveStringComparison) {
             csSwitchExpr = vbEquality.VbCoerceToNonNullString(vbExpr, csSwitchExpr, switchExprTypeInfo);
         }
 
@@ -1539,7 +1539,7 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
             case VisualBasicEqualityComparison.RequiredType.Object:
                 return vbEquality.GetFullExpressionForVbObjectComparison(csLeft, csRight, comparisonKind);
             case VisualBasicEqualityComparison.RequiredType.StringOnly:
-                // We know lhs isn't null, because we always coalesce it in the switch expression
+                // We know lhs isn't null, because we coalesce it in the switch expression, except for a case insensitive comparison, which handles null itself
                 (csLeft, csRight) = vbEquality
                     .AdjustForVbStringComparison(node.SelectStatement.Expression, csLeft, lhsTypeInfo, true, vbCase, csRight, rhsTypeInfo, false);
                 break;
