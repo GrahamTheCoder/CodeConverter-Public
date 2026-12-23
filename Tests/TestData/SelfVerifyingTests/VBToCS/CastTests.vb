@@ -2342,16 +2342,6 @@ Public Class CastTests
     End Sub
 
     <Fact>
-    Sub TestCTypeThenImplicitCast()
-        Dim castedToDoubleThenDecimal = Sub() CTypeToDouble(Decimal.MaxValue)
-        Assert.Throws(Of InvalidCastException)(castedToDoubleThenDecimal)
-        Assert.Equal(3.14D, CTypeToDouble(3.14R))
-
-        Dim enumString = EnumTypeToString(CType("1", TestEnum))
-        Assert.Equal("Second", enumString)
-    End Sub
-
-    <Fact>
     Sub TestConversionsAroundUserDefinedCType()
         Dim money As Money = 0.6 ' Rounds to an Integer before converting to Money
         Assert.Equal(1, money.Amount)
@@ -2375,6 +2365,16 @@ Public Class CastTests
             Return money.Amount
         End Operator
     End Structure
+
+    <Fact>
+    Sub TestCTypeThenImplicitCast()
+        Dim castedToDoubleThenDecimal = Sub() CTypeToDouble(Decimal.MaxValue)
+        Assert.Throws(Of InvalidCastException)(castedToDoubleThenDecimal)
+        Assert.Equal(3.14D, CTypeToDouble(3.14R))
+
+        Dim enumString = EnumTypeToString(CType("1", TestEnum))
+        Assert.Equal("Second", enumString)
+    End Sub
 
     Private Function CTypeToDouble(input As Object) As Decimal?
         Return CType(input, Double?)
