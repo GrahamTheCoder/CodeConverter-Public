@@ -196,10 +196,11 @@ internal class TypeConversionAnalyzer
         switch (conversionKind) {
             case TypeConversionKind.FractionalNumberRoundThenCast:
                 if (GetRoundedConstantOrNull(vbNode, csNode, vbConvertedType) is { } roundedConstant) return roundedConstant;
-                csNode = vbType.IsNullable() && vbConvertedType.IsNullable() 
-                    ? _vbNullableExpressionsConverter.InvokeConversionWhenNotNull(vbNode, csNode, GetMathRoundMemberAccess(), GetTypeSyntax(vbConvertedType)) 
-                    : AddRoundInvocation(vbType.IsNullable() ? csNode.NullableGetValueExpression() : csNode);
-
+                var roundMethod = GetRoundMethod(vbNode, vbConvertedType);
+                if (vbType.IsNullable() && vbConvertedType.IsNullable()) {
+                    return _vbNullableExpressionsConverter.InvokeConversionWhenNotNull(vbNode, csNode, roundMethod, GetTypeSyntax(vbConvertedType));
+                }
+                csNode = SyntaxFactory.InvocationExpression(roundMethod, ExpressionSyntaxExtensions.CreateArgList(vbType.IsNullable() ? csNode.NullableGetValueExpression() : csNode));
                 return AddTypeConversion(vbNode, csNode, TypeConversionKind.NonDestructiveCast, addParenthesisIfNeeded, vbType, vbConvertedType);
             case TypeConversionKind.EnumConversionThenCast:
                 vbConvertedType.IsNullable(out var convertedNullableType);
@@ -241,7 +242,7 @@ internal class TypeConversionAnalyzer
     }
 
     /// <summary>
-    /// VB converts a fractional constant at compile time, rounding to even, so the result is still a constant (e.g. for a Const or a Case), whereas Math.Round isn't.
+    /// VB converts a fractional constant at compile time, rounding to even, so the result is still a constant (e.g. for a Const or a Case), whereas a call isn't.
     /// Only a literal or a named constant is folded, so a calculation stays visible.
     /// A caller may convert a larger C# expression than <paramref name="vbNode"/> (e.g. the whole of a compound assignment), which mustn't be replaced by its constant.
     /// </summary>
@@ -533,11 +534,20 @@ internal class TypeConversionAnalyzer
         return TypeConversionKind.Unknown;
     }
 
-    private MemberAccessExpressionSyntax GetMathRoundMemberAccess()
+    /// <summary>
+    /// Convert rounds half to even and throws on overflow like VB, whereas casting the result of Math.Round gives an arbitrary value.
+    /// The cast is kept if the project has VB's overflow checks turned off, and in an expression tree, since EF6 and EF Core's Sqlite provider can't translate Convert.
+    /// </summary>
+    private MemberAccessExpressionSyntax GetRoundMethod(VBSyntax.ExpressionSyntax vbNode, ITypeSymbol targetType)
     {
-        _extraUsingDirectives.Add("System");
-        return SyntaxFactory.MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression,
-            ValidSyntaxFactory.IdentifierName("Math"),  ValidSyntaxFactory.IdentifierName("Round"));
+        _extraUsingDirectives.Add(nameof(System));
+        if (!_semanticModel.Compilation.Options.CheckOverflow || _vbNullableExpressionsConverter.IsWithinExpressionTree) return (MemberAccessExpressionSyntax)ValidSyntaxFactory.MemberAccess(nameof(Math), nameof(Math.Round));
+        var convertMethodName = $"To{SmallIntegerOperatorPromotion.GetUnderlyingNumericType(targetType).Name}";
+        // e.g. by an implementation of IValueConverter.Convert
+        var isConvertHidden = _semanticModel.LookupSymbols(vbNode.SpanStart, name: nameof(Convert)).Any(s => s.ToDisplayString() != typeof(Convert).FullName);
+        return (MemberAccessExpressionSyntax)(isConvertHidden
+            ? ValidSyntaxFactory.MemberAccess(nameof(System), nameof(Convert), convertMethodName)
+            : ValidSyntaxFactory.MemberAccess(nameof(Convert), convertMethodName));
     }
 
     private MemberAccessExpressionSyntax GetConversionsMemberAccess(ITypeSymbol type)
@@ -563,13 +573,6 @@ internal class TypeConversionAnalyzer
             ValidSyntaxFactory.IdentifierName("Conversions"), 
             SyntaxFactory.GenericName(SyntaxFactory.Identifier("ToGenericParameter"), 
                 SyntaxFactory.TypeArgumentList(SyntaxFactory.SingletonSeparatedList<TypeSyntax>(ValidSyntaxFactory.IdentifierName(typeParameter.Name)))));
-    }
-
-    private ExpressionSyntax AddRoundInvocation(ExpressionSyntax csNode)
-    {
-        var memberAccess = GetMathRoundMemberAccess();
-        var arguments = SyntaxFactory.ArgumentList(SyntaxFactory.SingletonSeparatedList(SyntaxFactory.Argument(csNode)));
-        return SyntaxFactory.InvocationExpression(memberAccess, arguments);
     }
 
     /// <summary>

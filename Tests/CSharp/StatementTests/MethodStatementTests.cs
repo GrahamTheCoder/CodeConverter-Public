@@ -1923,8 +1923,8 @@ public partial class TestClass
     {
         set_Item(0, get_Item(0) + 2);
         set_Item(0, get_Item(0) * 2);
-        set_Item(0, (int)Math.Round(Math.Pow(get_Item(0), 2d)));
-        set_Item(0, (int)Math.Round(get_Item(0) / 2d));
+        set_Item(0, Convert.ToInt32(Math.Pow(get_Item(0), 2d)));
+        set_Item(0, Convert.ToInt32(get_Item(0) / 2d));
         set_Item(0, get_Item(0) - 2);
         set_Item(0, get_Item(0) / 2);
         set_Item(0, get_Item(0) << 2);
