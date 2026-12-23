@@ -1,0 +1,49 @@
+'''' shared_unknownish
+Public Class A
+ Private Shared x As Integer = 2
+ Public Shared F As Func(Of Integer) = Function() x
+ Public Shared Property P As Func(Of Integer) = Function() x + 1
+ Public Shared Property Q As New List(Of Integer)(P.Invoke()) From {x}
+ Public Shared a() As Integer = {x}, b(x) As Integer
+ Sub New(x As Integer)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(A.F.Invoke() & A.P.Invoke() & A.Q.Count & A.a(0) & A.b.Length)
+ End Sub
+End Class
+'''' ro_chain
+Public MustInherit Class A
+ Private x As Integer = 2
+ Public Overridable ReadOnly Property P As Integer = x + 1
+ Protected Sub New(p As Integer)
+  Console.WriteLine(Me.P & p)
+ End Sub
+End Class
+Public Class B
+ Inherits A
+ Private z As Integer = 5
+ Public Overrides ReadOnly Property P As Integer = z
+ Sub New()
+  MyBase.New(9)
+  Console.WriteLine(P)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim x = New B()
+ End Sub
+End Class
+'''' struct_shared
+Public Structure S
+ Public Shared Property P As String = 5
+ Public Shared Q As String = P
+End Structure
+Public Module Prog
+ Public Property M As Long = "7"
+ Public Property N As String = M
+ Public Sub Main()
+  Console.WriteLine(S.P & S.Q & M & N)
+ End Sub
+End Module

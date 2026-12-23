@@ -1,0 +1,374 @@
+'''' ctorparam_other_part
+Partial Public Class A
+ Private x As Integer = 2
+ Public Property Y As Integer = x + 1
+End Class
+Partial Public Class A
+ Public Sub New(Y As Integer)
+ End Sub
+End Class
+Public Module Prog
+ Public Sub Main()
+  Console.WriteLine(New A(9).Y)
+ End Sub
+End Module
+'''' ctorparam_keyword
+Public Class A
+ Private x As Integer = 2
+ Private [int] As Integer = x
+ Public Property [event] As Integer = [int] + 1
+ Public Sub New([event] As Integer, [int] As Integer)
+  Console.WriteLine(Me.event)
+ End Sub
+End Class
+Public Module Prog
+ Public Sub Main()
+  Dim a = New A(9, 8)
+ End Sub
+End Module
+'''' later_const
+Public Class A
+ Public Property X As Integer = Y + 1
+ Public Property Y As Integer = 5
+ Public Const C As Integer = 3
+ Public Shared S As Integer = 4
+ Private f As Integer = 7, g(2) As Integer
+ Public Overrides Function ToString() As String
+  Return X & Y & C & S & f & g.Length
+ End Function
+End Class
+Public Module Prog
+ Public Sub Main()
+  Console.WriteLine(New A())
+ End Sub
+End Module
+'''' later_const_other_part
+Partial Public Class A
+ Public Property X As Integer = Y + Z + 1
+ Public Sub New(s As String)
+ End Sub
+End Class
+Partial Public Class A
+ Public Property Y As Integer = 5
+ Private Z As Integer = 6
+ Private Const C As Integer = 3
+ Private Shared S As Integer = 4
+ Public Sub New()
+ End Sub
+ Public Overrides Function ToString() As String
+  Return X & "," & Y & "," & Z & C & S
+ End Function
+End Class
+Partial Public Class A
+ Private q As Integer = 5
+ Private r() As String = {"a"}
+ Function F() As Integer
+  Return q + r.Length
+ End Function
+End Class
+Public Module Prog
+ Public Sub Main()
+  Console.WriteLine(New A().ToString() & New A().F())
+  Console.WriteLine(New A("").ToString() & New A("").F())
+ End Sub
+End Module
+'''' earlier_const_other_part
+Partial Public Class A
+ Private early As Integer = 5
+ Public Property X As Integer = Y + early
+End Class
+Partial Public Class A
+ Public Property Y As Integer = 5
+ Public Sub New()
+  Console.WriteLine(X & Y & early)
+ End Sub
+End Class
+Public Module Prog
+ Public Sub Main()
+  Dim a = New A()
+ End Sub
+End Module
+'''' lambda_later
+Public Class A
+ Private X As Integer = Y + 1
+ Public Y As Integer = 5
+ Private F As Func(Of Integer, Integer) = Function(i) i + 1
+ Private ReadOnly G As Func(Of Integer) = Function()
+   Dim z = 4
+   Return z
+  End Function
+ Private ReadOnly H As Action = Sub() Console.WriteLine(Y)
+ Private Shared ReadOnly J As Func(Of Integer) = Function() 8
+ Sub Go()
+  H()
+  Console.WriteLine(X & F(2) & G() & J())
+ End Sub
+End Class
+Public Module Prog
+ Public Sub Main()
+  Call New A().Go()
+ End Sub
+End Module
+'''' lambda_later_partial
+Partial Public Class A
+ Private X As Integer = Y + 1
+ Public Y As Integer = 5
+ Private F As Func(Of Integer, Integer) = Function(i) i + 1
+ Private ReadOnly G As Func(Of Integer) = Function()
+   Dim z = 4
+   Return z
+  End Function
+ Private ReadOnly H As Action = Sub() Console.WriteLine(Y)
+ Sub Go()
+  H()
+  Console.WriteLine(X & F(2) & G())
+ End Sub
+End Class
+Partial Public Class A
+ Sub New()
+ End Sub
+End Class
+Public Module Prog
+ Public Sub Main()
+  Call New A().Go()
+ End Sub
+End Module
+'''' lambda_only_partial
+Partial Public Class A
+ Private F As Func(Of Integer, Integer) = Function(i) i + 1
+ Private ReadOnly G As Func(Of Integer) = Function()
+   Dim z = Me.F(3)
+   Return z
+  End Function
+ Sub Go()
+  Console.WriteLine(F(2) & G())
+ End Sub
+End Class
+Partial Public Class A
+ Sub New()
+ End Sub
+End Class
+Public Module Prog
+ Public Sub Main()
+  Call New A().Go()
+ End Sub
+End Module
+'''' withevents_later
+Public Class E
+ Public Event Ev()
+ Public Sub R()
+  RaiseEvent Ev()
+ End Sub
+End Class
+Public Class A
+ Private X As Integer = Y + 1
+ Private WithEvents Z As New E
+ Public Y As Integer = 5
+ Private Sub H() Handles Z.Ev
+  Console.WriteLine(X & Y)
+ End Sub
+ Sub Go()
+  Z.R()
+ End Sub
+End Class
+Public Module Prog
+ Public Sub Main()
+  Call New A().Go()
+ End Sub
+End Module
+'''' withevents_only_partial
+Public Class E
+ Public Event Ev()
+ Public Sub R()
+  RaiseEvent Ev()
+ End Sub
+End Class
+Partial Public Class A
+ Private WithEvents Z As New E
+ Public Y As Integer = 5
+ Private Sub H() Handles Z.Ev
+  Console.WriteLine(Y)
+ End Sub
+ Sub Go()
+  Z.R()
+ End Sub
+End Class
+Partial Public Class A
+ Sub New()
+ End Sub
+End Class
+Public Module Prog
+ Public Sub Main()
+  Call New A().Go()
+ End Sub
+End Module
+'''' ro_myclass
+Public Class A
+ Private x As Integer = 2
+ Public Overridable ReadOnly Property P As Integer = x + 1
+ Function F() As Integer
+  Return MyClass.P
+ End Function
+End Class
+Public Class B
+ Inherits A
+ Public Overrides ReadOnly Property P As Integer = 8
+End Class
+Public Module Prog
+ Public Sub Main()
+  Console.WriteLine(New B().F() & New B().P)
+ End Sub
+End Module
+'''' virtual_later
+Public Class A
+ Private x As Integer = y
+ Private y As Integer = 2
+ Public Overridable Property P As String = "n"
+ Public Overridable ReadOnly Property Q As String = "q"
+End Class
+Public Class B
+ Inherits A
+ Public Overrides Property P As String = "x"
+ Public Overrides ReadOnly Property Q As String = "r"
+ Function F() As String
+  Return MyBase.P & "," & MyBase.Q & P & Q
+ End Function
+End Class
+Public Module Prog
+ Public Sub Main()
+  Console.WriteLine(New B().F())
+ End Sub
+End Module
+'''' this_chain
+Public Class A
+ Private x As Integer = y + 1
+ Private y As Integer = 2
+ Sub New()
+  Me.New(4)
+ End Sub
+ Sub New(y As Integer)
+  Console.WriteLine(x & Me.y & y)
+ End Sub
+End Class
+Public Module Prog
+ Public Sub Main()
+  Dim a = New A(6)
+ End Sub
+End Module
+'''' interface_renamed_same_file
+Public Interface I
+ Property Name As String
+End Interface
+Partial Public Class A
+ Implements I
+ Private x As String = "x"
+ Public Property NAME As String = x Implements I.Name
+End Class
+Partial Public Class A
+ Sub New(Name As String)
+ End Sub
+End Class
+Public Module Prog
+ Public Sub Main()
+  Console.WriteLine(New A("w").NAME)
+ End Sub
+End Module
+'''' generic_partial
+Partial Public Class A(Of T As New)
+ Private x As Integer = y + 1
+ Private y As Integer = 2
+ Private v As New T
+ Private Class N
+  Public p As Integer = q
+  Public q As Integer = 3
+  Private WithEvents t As New System.Timers.Timer
+ End Class
+End Class
+Partial Public Class A(Of T As New)
+ Sub New()
+  Console.WriteLine(x & y & (v IsNot Nothing) & New N().p & New N().q)
+ End Sub
+End Class
+Public Module Prog
+ Public Sub Main()
+  Dim a = New A(Of Integer)()
+ End Sub
+End Module
+'''' override_const
+Public Class A
+ Private x As String = "x"
+ Public Overridable Property P As String = x
+ Public Overridable Property Q As String = x
+End Class
+Public Class B
+ Inherits A
+ Public Overrides Property P As String
+End Class
+Public Class C
+ Inherits B
+ Public Overrides Property P As String = "c"
+ Public Overrides Property Q As String = "d"
+End Class
+Public Module Prog
+ Public Sub Main()
+  Console.WriteLine(New C().P & New C().Q & New B().P & New B().Q & New A().P)
+ End Sub
+End Module
+'''' lambda_method
+Public Class A
+ Private x As Integer = 2
+ Private f = Function() x + 1
+ Private g = Function() 5
+ Private k = Sub() Console.WriteLine(x)
+ Private y As Integer = 4
+ Private n?() As Integer = {1}
+ Sub Go()
+  Console.WriteLine(y & (n Is Nothing))
+ End Sub
+End Class
+Public Module Prog
+ Public Sub Main()
+  Call New A().Go()
+ End Sub
+End Module
+'''' lambda_method_partial
+Partial Public Class A
+ Private x As Integer = 2
+ Private z As Integer = x
+ Private g = Function() 5
+ Private y As Integer = 4
+ Sub Go()
+  Console.WriteLine(y & z)
+ End Sub
+End Class
+Partial Public Class A
+ Sub New()
+ End Sub
+End Class
+Public Module Prog
+ Public Sub Main()
+  Call New A().Go()
+ End Sub
+End Module
+'''' override_loop
+Public Class A
+ Public Overridable Property P As Integer
+ Public Sub New()
+  P = 3
+ End Sub
+End Class
+Public Class B
+ Inherits A
+ Private log As String = ""
+ Private WithEvents t As New System.Timers.Timer(5)
+ Private iv As Double = t.Interval
+ Public Overrides Property P As Integer = 4
+ Sub Go()
+  Console.WriteLine(P & log & iv)
+ End Sub
+End Class
+Public Module Prog
+ Public Sub Main()
+  Call New B().Go()
+ End Sub
+End Module

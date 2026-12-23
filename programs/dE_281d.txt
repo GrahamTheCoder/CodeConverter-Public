@@ -1,0 +1,116 @@
+'''' ro_myclass
+Public Class A
+ Private x As Integer = 2
+ Public Overridable ReadOnly Property P As Integer = x + 1
+ Function F() As Integer
+  Return MyClass.P
+ End Function
+End Class
+Public Class B
+ Inherits A
+ Public Overrides ReadOnly Property P As Integer = 8
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New B().F() & New B().P)
+ End Sub
+End Class
+'''' keyword
+Public Class A
+ Private x As Integer = 2
+ Public Property [Event] As Integer = x + 1
+ Public Property Class1 As Integer = Me.Event
+ Sub New([event] As Integer, Class1 As Integer)
+  Console.WriteLine([event] & Me.Event & Class1 & Me.Class1)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a = New A(7, 8)
+ End Sub
+End Class
+'''' override_setter
+Class A
+ Public Overridable Property Name As String = "n"
+End Class
+Class D
+ Inherits A
+ Public Overrides Property Name As String = "x"
+ Function F() As String
+  Return MyBase.Name
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New D().F() Is Nothing)
+  Console.WriteLine(New D().Name)
+ End Sub
+End Class
+'''' multi_byref_field
+Public Class B
+ Private x As Integer = 2
+ Public Property V As Integer = 4
+ Private a As Integer = Inc(V), b As Integer = Inc(V)
+ Private c, d As New List(Of Integer) From {x}
+ Private Shared e As Integer = 3, f As String = e
+ Function Inc(ByRef i As Integer) As Integer
+  i += 1
+  Return i + x
+ End Function
+ Sub S()
+  Console.WriteLine(a & b & c.Count & (c Is d) & f & V)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Call New B().S()
+ End Sub
+End Class
+'''' renamed_backing
+Public Interface I
+ Property Name As String
+End Interface
+Public Class A
+ Implements I
+ Public Property NAME As String = "q" Implements I.Name
+ Sub S()
+  _NAME &= "y"
+  Console.WriteLine(NAME)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Call New A().S()
+ End Sub
+End Class
+'''' renamed_moved
+Public Interface I
+ Property Name As String
+End Interface
+Public Class A
+ Implements I
+ Private x As String = "x"
+ Public Property NAME As String = x Implements I.Name
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New A().NAME)
+ End Sub
+End Class
+'''' casing_myclass
+Public Class A
+ Public Overridable Property Prop As Integer
+End Class
+Public Class D
+ Inherits A
+ Public Overrides Property prop As Integer
+ Sub S()
+  _prop = 4
+  Console.WriteLine(MyClass.prop)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Call New D().S()
+ End Sub
+End Class
