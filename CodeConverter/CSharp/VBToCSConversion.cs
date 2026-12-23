@@ -68,9 +68,10 @@ public class VBToCSConversion : ILanguageConversion
         AddLangVersion(xmlDoc, xmlNs);
         RemoveInapplicableStartupObject(xmlDoc, xmlNs);
 
+        bool isTraceDefault = xmlDoc.Root.Attribute("Sdk") != null && !xmlDoc.Descendants(xmlNs + "DefineTrace").Any();
         var propertyGroups = xmlDoc.Descendants(xmlNs + "PropertyGroup");
         foreach (XElement propertyGroup in propertyGroups) {
-            TweakDefineConstants(propertyGroup, xmlNs);
+            TweakDefineConstants(propertyGroup, xmlNs, isTraceDefault);
             TweakOutputPath(propertyGroup, xmlNs);
         }
 
@@ -112,7 +113,10 @@ public class VBToCSConversion : ILanguageConversion
         bool IsLibrary() => _vbToCsProjectContentsConverter.SourceProject.CompilationOptions.OutputKind == OutputKind.DynamicallyLinkedLibrary;
     }
 
-    private static void TweakDefineConstants(XElement propertyGroup, XNamespace xmlNs)
+    /// <remarks>
+    /// VB keeps DEBUG and TRACE in their own properties, so setting DefineConstants doesn't lose them, and setting them doesn't lose other constants.
+    /// </remarks>
+    private static void TweakDefineConstants(XElement propertyGroup, XNamespace xmlNs, bool isTraceDefault)
     {
         var defineConstants = propertyGroup.Element(xmlNs + "DefineConstants");
 
@@ -124,8 +128,10 @@ public class VBToCSConversion : ILanguageConversion
         bool shouldDefineTrace = defineTrace?.Value == "true";
         defineTrace?.Remove();
 
+        const string inherited = "$(DefineConstants)";
         if (defineConstants == null && (shouldDefineDebug || shouldDefineTrace)) {
-            defineConstants = new XElement(xmlNs + "DefineConstants", "");
+            bool turnsOneOff = defineDebug?.Value is not (null or "true") || defineTrace?.Value is not (null or "true");
+            defineConstants = new XElement(xmlNs + "DefineConstants", turnsOneOff ? "" : inherited);
             propertyGroup.Add(defineConstants);
         }
 
@@ -137,7 +143,7 @@ public class VBToCSConversion : ILanguageConversion
             if (shouldDefineDebug && !values.Contains("DEBUG")) {
                 values.Insert(0, "DEBUG");
             }
-            if (shouldDefineTrace && !values.Contains("TRACE")) {
+            if ((shouldDefineTrace || isTraceDefault && !values.Contains(inherited)) && !values.Contains("TRACE")) {
                 values.Insert(0, "TRACE");
             }
 

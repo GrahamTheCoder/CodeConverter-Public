@@ -1,5 +1,6 @@
 ﻿using System.Xml.Linq;
 using System;
+using System.Linq;
 using ICSharpCode.CodeConverter.Common;
 using ICSharpCode.CodeConverter.CSharp;
 using Xunit;
@@ -68,6 +69,45 @@ public class ProjectFileTextEditorTests
 
         Assert.Contains("<DocumentationFile />", convertedProjFile);
     }
+
+    [Fact]
+    public void DefineConstantsKeepsWhatVisualBasicWouldInherit()
+    {
+        var convertedProjFile = new VBToCSConversion().PostTransformProjectFile(@"<Project Sdk=""Microsoft.NET.Sdk"">
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <DefineConstants>A</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition=""'$(Configuration)'=='Debug'"">
+    <DefineDebug>true</DefineDebug>
+  </PropertyGroup>
+  <PropertyGroup Condition=""'$(Configuration)'=='Special'"">
+    <DefineConstants>B</DefineConstants><!-- Replaces A, but not the TRACE which the SDK defines -->
+  </PropertyGroup>
+</Project>");
+
+        Assert.Equal(new[] { "TRACE;A", "DEBUG;$(DefineConstants)", "TRACE;B" }, GetDefineConstants(convertedProjFile));
+    }
+
+    [Fact]
+    public void DefineConstantsDoesNotInheritTraceWhenTurnedOff()
+    {
+        var convertedProjFile = new VBToCSConversion().PostTransformProjectFile(@"<Project Sdk=""Microsoft.NET.Sdk"">
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <DefineTrace>false</DefineTrace>
+    <DefineDebug>true</DefineDebug>
+  </PropertyGroup>
+  <PropertyGroup Condition=""'$(Configuration)'=='Special'"">
+    <DefineConstants>A</DefineConstants>
+  </PropertyGroup>
+</Project>");
+
+        Assert.Equal(new[] { "DEBUG", "A" }, GetDefineConstants(convertedProjFile));
+    }
+
+    private static string[] GetDefineConstants(string projFile) =>
+        XDocument.Parse(projFile).Descendants("DefineConstants").Select(e => e.Value).ToArray();
 
     private static string WithUpdatedDefaultItemExcludes(string inputProjFile, string extensionNotToExclude, string extensionToExclude)
     {
