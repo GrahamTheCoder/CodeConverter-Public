@@ -33,6 +33,7 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
     private VBasic.VisualBasicSyntaxVisitor<Task<SyntaxList<StatementSyntax>>> _statementVisitor;
     private readonly WriteBackPlacement _writeBackPlacement;
 
+    public PulledLocals PulledLocals { get; }
     public bool IsIterator { get; set; }
     public IdentifierNameSyntax ReturnVariable { get; set; }
     public bool HasReturnVariable => ReturnVariable != null;
@@ -83,7 +84,8 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
         _handledEventsAnalysis = typeContext.HandledEventsAnalysis;
         _perScopeState = typeContext.PerScopeState;
         _writeBackPlacement = new WriteBackPlacement(semanticModel, _generatedNames, typeContext, commonConversions);
-        _statementVisitor = new PerScopeStateVisitorDecorator(this, _perScopeState, semanticModel, _generatedNames);
+        PulledLocals = new PulledLocals(methodNode, semanticModel, commonConversions, localsToInlineInLoop, _generatedNames, _perScopeState.RenamedLocals);
+        _statementVisitor = new PerScopeStateVisitorDecorator(this, _perScopeState, semanticModel, _generatedNames, PulledLocals);
         CommentConvertingVisitor = new CommentConvertingMethodBodyVisitor(_statementVisitor);
         _localsToInlineInLoop = localsToInlineInLoop;
     }
@@ -161,12 +163,6 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
                     _perScopeState.HoistToTopLevel(new HoistedFieldFromVbStaticVariable(methodName, variable.Identifier.Text, parentAccessorKind, initializeValue, decl.Declaration.Type, isVbShared));
                 }
             } else {
-                var shouldPullVariablesBeforeLoop = _perScopeState.IsInsideLoop() && declarator.Initializer is null && declarator.AsClause is not VBSyntax.AsNewClauseSyntax;
-                if (shouldPullVariablesBeforeLoop) {
-                    localDeclarationStatementSyntaxs = HoistVariablesBeforeLoopWhenNeeded(variables)
-                        .Select(variableDecl => SyntaxFactory.LocalDeclarationStatement(modifiers, variableDecl));
-                }
-
                 declarations.AddRange(localDeclarationStatementSyntaxs);
             }
             var localFunctions = methods.Cast<LocalFunctionStatementSyntax>();
@@ -174,43 +170,6 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
         }
 
         return SyntaxFactory.List(declarations);
-    }
-
-    /// <summary>
-    /// Declares a local that was converted in a loop body before the outermost loop instead, as a VB local keeps its value from one iteration to the next.
-    /// Call it after the declaration has been converted, as the scope of the declaration itself has then been left.
-    /// </summary>
-    /// <returns>False when the declaration isn't in a loop, so the caller declares it where it is.</returns>
-    public bool TryHoistOutOfLoop(string name, TypeSyntax type)
-    {
-        if (!_perScopeState.IsWithinLoopBody()) return false;
-        _perScopeState.Hoist(new HoistedDefaultInitializedLoopVariable(name, SyntaxFactory.DefaultExpression(type), type, _perScopeState.IsWithinNestedLoopBody()));
-        return true;
-    }
-
-    private IEnumerable<VariableDeclarationSyntax> HoistVariablesBeforeLoopWhenNeeded(IEnumerable<CommonConversions.VariablesDeclaration> variablesDeclarations)
-    {
-        foreach (var variablesDecl in variablesDeclarations) {
-            var variablesToRemove = new List<CSSyntax.VariableDeclaratorSyntax>();
-            foreach (var (csVariable, vbVariable) in variablesDecl.Variables) {
-                var symbol = _semanticModel.GetDeclaredSymbol(vbVariable);
-                var assignedBeforeRead = _semanticModel.IsDefinitelyAssignedBeforeRead(symbol, vbVariable);
-                if (!assignedBeforeRead) {
-                    _perScopeState.Hoist(new HoistedDefaultInitializedLoopVariable(
-                        csVariable.Identifier.Text,
-                        // e.g. "b As Boolean" has no initializer but can turn into "var b = default(bool)"
-                        csVariable.Initializer?.Value,
-                        variablesDecl.Decl.Type,
-                        _perScopeState.IsInsideNestedLoop()));
-                    variablesToRemove.Add(csVariable);
-                }
-            }
-
-            var variablesToDeclareLocally = variablesDecl.Variables.Select(t => t.CsVar).Except(variablesToRemove).ToArray();
-            if(variablesToDeclareLocally.Any()) {
-                yield return variablesDecl.Decl.WithVariables(SyntaxFactory.SeparatedList(variablesToDeclareLocally));
-            }
-        }
     }
 
     public override async Task<SyntaxList<StatementSyntax>> VisitAddRemoveHandlerStatement(VBSyntax.AddRemoveHandlerStatementSyntax node)
@@ -1095,7 +1054,8 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
 
     private async Task<(IReadOnlyCollection<CommonConversions.VariablesDeclaration> Variables, IReadOnlyCollection<CSharpSyntaxNode> Methods)> SplitVariableDeclarationsAsync(VBSyntax.VariableDeclaratorSyntax v, bool preferExplicitType = false)
     {
-        return await CommonConversions.SplitVariableDeclarationsAsync(v, _localsToInlineInLoop, preferExplicitType);
+        var declaredElsewhere = new HashSet<ILocalSymbol>(_localsToInlineInLoop.Concat(PulledLocals.WithoutInitializer), SymbolEqualityComparer.IncludeNullability);
+        return await CommonConversions.SplitVariableDeclarationsAsync(v, declaredElsewhere, preferExplicitType);
     }
 
     /// <summary>

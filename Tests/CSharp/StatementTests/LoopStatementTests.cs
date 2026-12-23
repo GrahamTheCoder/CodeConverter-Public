@@ -1007,9 +1007,9 @@ internal partial class TestClass
 {
     private void TestMethod()
     {
-        int b = default;
-        int c = default;
-        long e = default;
+        var b = default(int);
+        var c = default(int);
+        var e = default(long);
         for (int i = 1; i <= 2; i++)
         {
             int a;
@@ -1218,6 +1218,63 @@ internal partial class TestClass
                 b = true;
             }
         }
+    }
+}");
+    }
+
+    [Fact]
+    public async Task SiblingBlocksInLoopKeepTheirOwnLocalsIssue916Async()
+    {
+        await TestConversionVisualBasicToCSharpAsync(@"For i = 1 To 2
+    If i = 1 Then
+        Dim Length As Integer
+        Length += 1
+    Else
+        Dim Length As Integer
+        ' Only the local is renamed
+        Length += ""a"".Length
+    End If
+Next", @"{
+    var Length = default(int);
+    var Length1 = default(int);
+    for (int i = 1; i <= 2; i++)
+    {
+        if (i == 1)
+        {
+            Length += 1;
+        }
+        else
+        {
+            // Only the local is renamed
+            Length1 += ""a"".Length;
+        }
+    }
+}");
+    }
+
+    [Fact]
+    public async Task LocalDeclaredBeforeLoopAvoidsNamesOfOtherLocalsAsync()
+    {
+        await TestConversionVisualBasicToCSharpAsync(@"Dim a1 = 1
+For i = 1 To 2
+    Dim a As Integer
+    a += 1
+    Console.WriteLine(NameOf(a)) ' Still writes a
+Next
+If a1 = 1 Then
+    Dim a = 5
+End If", @"{
+    int a1 = 1;
+    var a2 = default(int);
+    for (int i = 1; i <= 2; i++)
+    {
+        a2 += 1;
+        Console.WriteLine(""a""); // Still writes a
+    }
+
+    if (a1 == 1)
+    {
+        int a = 5;
     }
 }");
     }

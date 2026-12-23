@@ -254,8 +254,9 @@ internal partial class ExpressionNodeVisitor : VBasic.VisualBasicSyntaxVisitor<T
 
     public override async Task<CSharpSyntaxNode> VisitNameOfExpression(VBasic.Syntax.NameOfExpressionSyntax node)
     {
-        // A range variable's value may be substituted, so there may be no C# variable to name
-        if (node.Argument.DescendantNodesAndSelf().Any(n => n is VBasic.Syntax.IdentifierNameSyntax && _semanticModel.GetSymbolInfo(n).Symbol is IRangeVariableSymbol) &&
+        // A range variable's value may be substituted, so there may be no C# variable to name, and a local may be renamed
+        if (node.Argument.DescendantNodesAndSelf().Any(n => n is VBasic.Syntax.IdentifierNameSyntax && _semanticModel.GetSymbolInfo(n).Symbol is { } symbol &&
+                (symbol is IRangeVariableSymbol || _typeContext.PerScopeState.RenamedLocals.ContainsKey(symbol))) &&
             _semanticModel.GetConstantValue(node) is { HasValue: true, Value: string name }) {
             return CS.SyntaxFactory.LiteralExpression(CS.SyntaxKind.StringLiteralExpression, CS.SyntaxFactory.Literal(name));
         }

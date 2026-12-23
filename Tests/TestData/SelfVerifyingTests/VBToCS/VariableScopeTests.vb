@@ -54,6 +54,37 @@ Public Class VariableScopeTests
     End Sub
 
     <Fact>
+    Sub TestLambdaInLoopStartsWithNewLocals()
+        Dim results As New List(Of Integer)
+        For i = 1 To 2
+            Dim increment = Function()
+                                Dim n As Integer ' Lives as long as the call, not the loop
+                                n += 1
+                                Return n
+                            End Function
+            results.Add(increment())
+        Next
+        Assert.Equal({1, 1}, results)
+    End Sub
+
+    Class Doubled
+        Public Value As Integer
+        Public Shared Operator +(x As Doubled) As Integer
+            For i = 1 To 2
+                Dim total As Integer
+                total += x.Value
+                If i = 2 Then Return total
+            Next
+            Return 0
+        End Operator
+    End Class
+
+    <Fact>
+    Sub TestDeclarationInsideLoopInOperator()
+        Assert.Equal(6, +New Doubled With {.Value = 3})
+    End Sub
+
+    <Fact>
     Sub TestMultipleVariablesDefinedInOneDeclarationStatement()
         For i = 1 To 2
             Dim a = True, b As Boolean, c As Integer? = Nothing, d = 4, e As New Integer(), f As Integer?
