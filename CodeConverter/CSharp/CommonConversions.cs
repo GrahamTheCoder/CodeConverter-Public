@@ -344,6 +344,9 @@ internal class CommonConversions
 
     public static ExpressionSyntax Literal(object o, string textForUser = null, ITypeSymbol convertedType = null) => LiteralConversions.GetLiteralExpression(o, textForUser, convertedType);
 
+    /// <remarks>ValueText of an escaped identifier we've created still has its @</remarks>
+    public static SyntaxToken GetMyClassIdentifier(SyntaxToken csIdentifier) => SyntaxFactory.Identifier("MyClass" + csIdentifier.ValueText.TrimStart('@'));
+
     public bool IsAccessedThroughMyClass(ISymbol symbol)
     {
         if (symbol?.HasVirtualDispatch() != true) return false;

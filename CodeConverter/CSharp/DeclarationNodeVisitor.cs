@@ -728,8 +728,8 @@ internal class DeclarationNodeVisitor : VBasic.VisualBasicSyntaxVisitor<Task<CSh
         // If the method has virtual dispatch, and there is a MyClass.SomeMethod() call,
         // we need to emit a non-virtual method for it to call
         if (accessedThroughMyClass) {
-            var identifierName = "MyClass" + directlyConvertedCsIdentifier.ValueText;
-            var arrowClause = CS.SyntaxFactory.ArrowExpressionClause(CS.SyntaxFactory.InvocationExpression(ValidSyntaxFactory.IdentifierName(identifierName), parameterList.CreateDelegatingArgList()));
+            var myClassIdentifier = CommonConversions.GetMyClassIdentifier(directlyConvertedCsIdentifier);
+            var arrowClause = CS.SyntaxFactory.ArrowExpressionClause(CS.SyntaxFactory.InvocationExpression(ValidSyntaxFactory.IdentifierName(myClassIdentifier), parameterList.CreateDelegatingArgList()));
             var declModifiers = convertedModifiers;
 
             var originalNameDecl = CS.SyntaxFactory.MethodDeclaration(
@@ -748,7 +748,7 @@ internal class DeclarationNodeVisitor : VBasic.VisualBasicSyntaxVisitor<Task<CSh
 
             additionalDeclarations.Add(WithoutAsyncModifier(originalNameDecl));
             convertedModifiers = convertedModifiers.RemoveWhere(m => m.IsKind(CS.SyntaxKind.VirtualKeyword, CS.SyntaxKind.OverrideKeyword, CS.SyntaxKind.SealedKeyword));
-            directlyConvertedCsIdentifier = CS.SyntaxFactory.Identifier(identifierName);
+            directlyConvertedCsIdentifier = myClassIdentifier;
         }
 
         if (additionalDeclarations.Any()) {

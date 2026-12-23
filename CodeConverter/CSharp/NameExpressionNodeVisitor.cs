@@ -73,9 +73,7 @@ internal class NameExpressionNodeVisitor
             } else {
                 left = SyntaxFactory.ThisExpression();
                 if (nodeSymbol.HasVirtualDispatch()) {
-                    simpleNameSyntax =
-                        ValidSyntaxFactory.IdentifierName(
-                            $"MyClass{CommonConversions.ConvertIdentifier(node.Name.Identifier).ValueText}");
+                    simpleNameSyntax = ValidSyntaxFactory.IdentifierName(CommonConversions.GetMyClassIdentifier(CommonConversions.ConvertIdentifier(node.Name.Identifier)));
                 }
             }
         }

@@ -140,7 +140,7 @@ internal class AccessorDeclarationNodeConverter
         }
 
         if (accessedThroughMyClass) {
-            var myClassIdentifier = CS.SyntaxFactory.Identifier("MyClass" + directlyConvertedCsIdentifier.ValueText);
+            var myClassIdentifier = CommonConversions.GetMyClassIdentifier(directlyConvertedCsIdentifier);
             // A private accessor is only there for direct access to the backing field
             var delegatingAccessors = GetDelegatingAccessorList(myClassIdentifier, accessors).Where(a => !a.Modifiers.Any(CS.SyntaxKind.PrivateKeyword));
             additionalDeclarations.Add(CS.SyntaxFactory.PropertyDeclaration(attributes, modifiers, rawType, null, directlyConvertedCsIdentifier, CS.SyntaxFactory.AccessorList(CS.SyntaxFactory.List(delegatingAccessors))));

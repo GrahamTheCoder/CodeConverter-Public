@@ -253,7 +253,7 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
 
         // Assigning a ReadOnly auto-property (in the constructor) sets its backing field. Compound assignment isn't handled, since it reads the possibly overridden property.
         if (node.IsKind(VBasic.SyntaxKind.SimpleAssignmentStatement) && lOperation is IPropertyReferenceOperation { Property: { IsReadOnly: true } property } && CommonConversions.IsAccessedThroughMyClass(property)) {
-            lhs = ValidSyntaxFactory.IdentifierName("MyClass" + lhs.GetLastToken().ValueText);
+            lhs = ValidSyntaxFactory.IdentifierName(CommonConversions.GetMyClassIdentifier(lhs.GetLastToken()));
         }
 
         var (parameterizedPropertyAccessMethod, _) = await CommonConversions.GetParameterizedPropertyAccessMethodAsync(lOperation);
