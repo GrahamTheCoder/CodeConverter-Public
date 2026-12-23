@@ -113,6 +113,22 @@ namespace Root.Ns
     }
 
     [Fact]
+    public async Task ConvertedFileNamedLikeGeneratedCodeKeepsEventPropertyAsync()
+    {
+        WriteFile("Service.vb", @"Class Service
+    Event Tick()
+    Private WithEvents t As Service
+    Sub Start() Handles t.Tick
+        t = New Service
+    End Sub
+End Class");
+
+        await ConvertProjectAsync();
+
+        Assert.Contains("_t = value;", ReadFile("Service.cs"));
+    }
+
+    [Fact]
     public async Task ApplicationDefinitionIsExplicitAsync()
     {
         WriteFile("Application.xaml", "<Application />");
