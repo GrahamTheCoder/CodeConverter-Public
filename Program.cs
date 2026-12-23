@@ -21,6 +21,7 @@ static class P{
    var c=Run(CS.CSharpCompilation.Create("s"+Guid.NewGuid().ToString("N"),new[]{CS.CSharpSyntaxTree.ParseText(cs)},refs,new CS.CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,allowUnsafe:true)));
    if(v.StartsWith("COMPILE")){Console.WriteLine("BADINPUT VB: "+v);continue;}
    if(c.StartsWith("COMPILE")){Console.WriteLine("LOUD C#: "+c);continue;}
+   if(v.Contains("Sequence contains no matching element")){Console.WriteLine("NOT RUN: needs a class or module called Prog with a Main");continue;}
    if(v==c){Console.WriteLine("OK "+v.Split('\n').Length+" lines");continue;}
    Console.WriteLine("SILENT WRONG");var l=v.Split('\n');var r=c.Split('\n');
    for(int i=0;i<Math.Max(l.Length,r.Length);i++){var x=i<l.Length?l[i]:"-";var y=i<r.Length?r[i]:"-";if(x!=y)Console.WriteLine($"  DIFF vb[{x}] cs[{y}]");}
