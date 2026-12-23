@@ -144,7 +144,7 @@ End Class");
     [InlineData("utf-16", true)]
     public async Task OnlyDirectiveAttributesChangeAsync(string encodingName, bool hasByteOrderMark)
     {
-        const string rest = "\n<p Inherits='Root.page' title=\"CodeBehind='a.vb'\">é</p>\r\n";
+        const string rest = "\n<p Inherits='Root.page' title=\" CodeBehind='a.vb'\">é</p>\r\n";
         var encoding = Encoding.GetEncoding(encodingName);
         byte[] Encode(string s) => (hasByteOrderMark ? encoding.GetPreamble() : []).Concat(encoding.GetBytes(s)).ToArray();
 
