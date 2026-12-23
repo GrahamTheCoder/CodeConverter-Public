@@ -214,6 +214,11 @@ internal class TypeConversionAnalyzer
                 var enumUnderlyingType = ((INamedTypeSymbol) vbType).EnumUnderlyingType;
                 csNode = AddTypeConversion(vbNode, csNode, TypeConversionKind.NonDestructiveCast, addParenthesisIfNeeded, vbType, enumUnderlyingType);
                 return AddTypeConversion(vbNode, csNode, TypeConversionKind.Conversion, addParenthesisIfNeeded, enumUnderlyingType, vbConvertedType);
+            case TypeConversionKind.UserDefinedConversion:
+                var conversionOperator = ClassifyVbConversion(vbType, vbConvertedType).MethodSymbol;
+                var operand = AddExplicitConversion(vbNode, csNode, forceSourceType: vbType, forceTargetType: conversionOperator.Parameters.Single().Type);
+                var result = CreateCast(operand, conversionOperator.ReturnType);
+                return AddExplicitConversion(vbNode, result, forceSourceType: conversionOperator.ReturnType, forceTargetType: vbConvertedType);
             case TypeConversionKind.LiteralSuffix:
                 if (csNode is CSSyntax.LiteralExpressionSyntax && vbNode is VBSyntax.LiteralExpressionSyntax { Token: { Value: { } val, Text: { } text } } && LiteralConversions.GetLiteralExpression(val, text, vbConvertedType) is { } csLiteral) {
                     return csLiteral;
@@ -231,7 +236,7 @@ internal class TypeConversionAnalyzer
             case TypeConversionKind.NullableBool:
                 return csNode.EqualsTrue();
             case TypeConversionKind.StringToCharArray:
-                var memberAccessExpressionSyntax = SyntaxFactory.MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, csNode, ValidSyntaxFactory.IdentifierName(nameof(string.ToCharArray)));
+                var memberAccessExpressionSyntax = SyntaxFactory.MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, csNode.AddParensUnlessPrimary(), ValidSyntaxFactory.IdentifierName(nameof(string.ToCharArray)));
                 return SyntaxFactory.InvocationExpression(memberAccessExpressionSyntax,
                     SyntaxFactory.ArgumentList());
             case TypeConversionKind.DelegateConstructor:
@@ -299,6 +304,13 @@ internal class TypeConversionAnalyzer
             return GetCommonDelegateTypeOrNull(vbNode, vbConvertedType) is {} ? TypeConversionKind.DelegateConstructor : TypeConversionKind.Unknown;
         }
 
+        var vbConversion = ClassifyVbConversion(vbType, vbConvertedType);
+        if (vbConversion.MethodSymbol is { } conversionOperator && !vbType.IsNullable()) { // Otherwise VB may lift the conversion, giving Nothing for Nothing
+            return IsStandardConversionInCSharp(vbType, conversionOperator.Parameters.Single().Type) && IsStandardConversionInCSharp(conversionOperator.ReturnType, vbConvertedType)
+                ? AnalyzeVbConversion(alwaysExplicit, vbType, vbConvertedType, vbConversion)
+                : TypeConversionKind.UserDefinedConversion;
+        }
+
         if (vbType.IsEnumType()) {
             if (vbConvertedType.IsNumericType()) {
                 return TypeConversionKind.NonDestructiveCast;
@@ -322,18 +334,27 @@ internal class TypeConversionAnalyzer
             return TypeConversionKind.EnumConversionThenCast;
         }
 
-        var vbCompilation = (VBasic.VisualBasicCompilation) _semanticModel.Compilation;
-        var vbConversion = vbCompilation.ClassifyConversion(vbType, vbConvertedType);
         var csType = GetCSType(vbType, vbNode);
         var csConvertedType = GetCSType(vbConvertedType);
 
         if (csType != null && csConvertedType != null &&
-            TryAnalyzeCsConversion(vbCompilation, vbNode, csType, csConvertedType, vbConversion, vbConvertedType, vbType, isConst, forceSourceType != null, out TypeConversionKind analyzeConversion)) {
+            TryAnalyzeCsConversion(vbNode, csType, csConvertedType, vbConversion, vbConvertedType, vbType, isConst, forceSourceType != null, out TypeConversionKind analyzeConversion)) {
             return analyzeConversion;
         }
 
         return AnalyzeVbConversion(alwaysExplicit, vbType, vbConvertedType, vbConversion);
     }
+
+    private Conversion ClassifyVbConversion(ITypeSymbol from, ITypeSymbol to) => ((VBasic.VisualBasicCompilation)_semanticModel.Compilation).ClassifyConversion(from, to);
+
+    /// <summary>
+    /// VB converts to the operand type of a user-defined CType, and from its result type, with any conversion between the types (e.g. enum to Integer, or Integer to String),
+    /// whereas C# only does so with a standard conversion.
+    /// </summary>
+    private bool IsStandardConversionInCSharp(ITypeSymbol from, ITypeSymbol to) =>
+        GetCSType(from) is { } csFrom && GetCSType(to) is { } csTo
+            ? _csCompilation.ClassifyConversion(csFrom, csTo).IsImplicit
+            : ClassifyVbConversion(from, to).IsWidening;
 
     /// <remarks>
     /// An operator C# promotes to int is still an int here unless <see cref="CastPromotedOperatorResultIfNeeded"/> cast it back
@@ -399,7 +420,7 @@ internal class TypeConversionAnalyzer
         return csType;
     }
 
-    private bool TryAnalyzeCsConversion(VBasic.VisualBasicCompilation vbCompilation, VBSyntax.ExpressionSyntax vbNode, ITypeSymbol csType,
+    private bool TryAnalyzeCsConversion(VBSyntax.ExpressionSyntax vbNode, ITypeSymbol csType,
         ITypeSymbol csConvertedType, Conversion vbConversion, ITypeSymbol vbConvertedType, ITypeSymbol vbType, bool isConst, bool sourceForced,
         out TypeConversionKind typeConversionKind)
     {
@@ -409,7 +430,7 @@ internal class TypeConversionAnalyzer
         vbConvertedType.IsNullable(out var underlyingVbConvertedType);
         underlyingVbType ??= vbType;
         underlyingVbConvertedType ??= vbConvertedType;
-        var vbUnderlyingConversion = vbCompilation.ClassifyConversion(underlyingVbType, underlyingVbConvertedType);
+        var vbUnderlyingConversion = ClassifyVbConversion(underlyingVbType, underlyingVbConvertedType);
 
         csType.IsNullable(out var underlyingCsType);
         csConvertedType.IsNullable(out var underlyingCsConvertedType);
@@ -686,6 +707,7 @@ internal class TypeConversionAnalyzer
         Conversion,
         EnumConversionThenCast,
         EnumCastThenConversion,
+        UserDefinedConversion,
         NullableBool,
         StringToCharArray,
         DelegateConstructor,
