@@ -65,6 +65,7 @@ public class VBToCSConversion : ILanguageConversion
         ProjectFileTextEditor.WithUpdatedDefaultItemExcludes(xmlDoc, xmlNs, "cs", "vb");
         AddVisualBasicReference(xmlDoc, xmlNs);
         AddLangVersion(xmlDoc, xmlNs);
+        AddApplicationDefinition(xmlDoc, xmlNs);
 
         var propertyGroups = xmlDoc.Descendants(xmlNs + "PropertyGroup");
         foreach (XElement propertyGroup in propertyGroups) {
@@ -73,6 +74,17 @@ public class VBToCSConversion : ILanguageConversion
         }
 
         return xmlDoc.Declaration != null ? xmlDoc.Declaration + Environment.NewLine + xmlDoc : xmlDoc.ToString();
+    }
+
+    /// <summary>
+    /// The SDK's implicit application definition is Application.xaml in VB, but App.xaml in C#
+    /// </summary>
+    private void AddApplicationDefinition(XDocument xmlDoc, XNamespace xmlNs)
+    {
+        const string fileName = "Application.xaml";
+        if (xmlDoc.Root.Attribute("Sdk") == null || xmlDoc.Descendants(xmlNs + "ApplicationDefinition").Any() ||
+            !File.Exists(Path.Combine(_vbToCsProjectContentsConverter.SourceProject.GetDirectoryPath(), fileName))) return;
+        xmlDoc.Root.Add(new XElement(xmlNs + "ItemGroup", new XElement(xmlNs + "ApplicationDefinition", new XAttribute("Include", fileName))));
     }
 
     private static void AddVisualBasicReference(XDocument xmlDoc, XNamespace xmlNs)

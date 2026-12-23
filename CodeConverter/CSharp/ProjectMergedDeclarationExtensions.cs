@@ -22,6 +22,21 @@ internal static class ProjectMergedDeclarationExtensions
         return vbProject;
     }
 
+    /// <summary>
+    /// e.g. MainWindow.xaml for MainWindow.xaml.vb, except where it's linked from outside the project, since other projects may share it
+    /// </summary>
+    public static Project WithMarkupDocs(this Project vbProject)
+    {
+        string projDirSlash = vbProject.GetDirectoryPath() + Path.DirectorySeparatorChar;
+        foreach (var fullPath in vbProject.Documents.Select(GetMarkupPath).Where(p => p?.StartsWith(projDirSlash, StringComparison.Ordinal) == true && File.Exists(p))) {
+            using var stream = File.OpenRead(fullPath);
+            vbProject = vbProject.AddAdditionalDocument(Path.GetFileName(fullPath), SourceText.From(stream), filePath: fullPath).Project;
+        }
+        return vbProject;
+    }
+
+    public static string GetMarkupPath(this Document codeBehind) => Path.ChangeExtension(codeBehind.FilePath, null);
+
     private static IEnumerable<string> GetAllLocaleResxFilePaths(string projDir, string relativePath)
     {
         var filename = Path.GetFileName(relativePath);
