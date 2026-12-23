@@ -1194,14 +1194,7 @@ public partial class Foo : IFoo
     }
 
     int IFoo.DoFoo { get => DoFooRenamed; }
-
-    public virtual int DoFooRenamed  // Comment ends up out of order, but attached to correct method
-    {
-        get
-        {
-            return MyClassDoFooRenamed;
-        }
-    }
+    public virtual int DoFooRenamed { get => MyClassDoFooRenamed; }  // Comment ends up out of order, but attached to correct method
 
     public int MyClassDoBarRenamed
     {
@@ -1212,14 +1205,7 @@ public partial class Foo : IFoo
     }
 
     int IFoo.DoBar { set => DoBarRenamed = value; }
-
-    public virtual int DoBarRenamed  // Comment ends up out of order, but attached to correct method
-    {
-        set
-        {
-            MyClassDoBarRenamed = value;
-        }
-    }
+    public virtual int DoBarRenamed { set => MyClassDoBarRenamed = value; }  // Comment ends up out of order, but attached to correct method
 
     public void DoFooRenamedConsumer()
     {

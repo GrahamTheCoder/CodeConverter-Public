@@ -251,6 +251,11 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
         var lhs = await node.Left.AcceptAsync<ExpressionSyntax>(_expressionVisitor);
         var lOperation = _semanticModel.GetOperation(node.Left);
 
+        // Assigning a ReadOnly auto-property (in the constructor) sets its backing field. Compound assignment isn't handled, since it reads the possibly overridden property.
+        if (node.IsKind(VBasic.SyntaxKind.SimpleAssignmentStatement) && lOperation is IPropertyReferenceOperation { Property: { IsReadOnly: true } property } && CommonConversions.IsAccessedThroughMyClass(property)) {
+            lhs = ValidSyntaxFactory.IdentifierName(CommonConversions.GetMyClassIdentifier(lhs.GetLastToken()));
+        }
+
         var (parameterizedPropertyAccessMethod, _) = await CommonConversions.GetParameterizedPropertyAccessMethodAsync(lOperation);
 
         // If it's a simple assignment, we can return early as it's already handled by ConvertInvocationExpression
