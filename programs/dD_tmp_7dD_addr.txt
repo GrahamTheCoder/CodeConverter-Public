@@ -1,0 +1,34 @@
+'''' a_recv
+Public Class Prog
+ Private n As Integer
+ Sub M(b As Integer)
+  Console.WriteLine(n + b)
+ End Sub
+ Public Shared Sub Main()
+  Dim o As New Prog With {.n = 1}
+  Dim a As Action(Of Object) = AddressOf o.M
+  o = New Prog With {.n = 5}
+  a("1")
+ End Sub
+End Class
+'''' b_me
+Public Class Prog
+ Private n As Integer = 3
+ Sub M(b As Integer)
+  Console.WriteLine(n + b)
+ End Sub
+ Shared Sub G(Of T)(b As T)
+  Console.WriteLine(b.ToString() & GetType(T).Name)
+ End Sub
+ Sub R()
+  Dim a As Action(Of Object) = AddressOf Me.M
+  a("1")
+  a = AddressOf M
+  a("2")
+  a = AddressOf Prog.G(Of Integer)
+  a("3")
+ End Sub
+ Public Shared Sub Main()
+  Call New Prog().R()
+ End Sub
+End Class

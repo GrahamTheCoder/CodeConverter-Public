@@ -1,0 +1,170 @@
+'''' mem
+Public Class Prog
+Shared Sub Lg(x As Object)
+Console.WriteLine(x)
+End Sub
+Shared Function F(i As Integer) As Integer
+Return 6 \ i
+End Function
+Public a As Integer = 7
+Public a1 As Integer = 9
+Shared Sub Main()
+Dim p As New Prog
+On Error Resume Next
+For i = 0 To 2
+Dim a = F(i) + p.a
+Lg(a)
+Next
+For i = 0 To 2
+Dim a = F(i) + p.a
+Lg(a)
+Next
+End Sub
+End Class
+'''' selfref
+Public Class Prog
+Shared Sub Lg(x As Object)
+Console.WriteLine(x)
+End Sub
+Shared Function F(i As Integer) As Integer
+Return 6 \ i
+End Function
+Public a As Integer = 7
+Public a1 As Integer = 9
+Shared Sub Main()
+Dim p As New Prog
+On Error Resume Next
+For i = 0 To 2
+Dim a As Integer = F(i) + a
+Lg(a)
+Next
+For i = 0 To 2
+Dim a As Integer = F(i) + a
+Lg(a)
+Next
+End Sub
+End Class
+'''' multi
+Public Class Prog
+Shared Sub Lg(x As Object)
+Console.WriteLine(x)
+End Sub
+Shared Function F(i As Integer) As Integer
+Return 6 \ i
+End Function
+Public a As Integer = 7
+Public a1 As Integer = 9
+Shared Sub Main()
+Dim p As New Prog
+On Error Resume Next
+For i = 0 To 2
+Dim a = F(i), b = F(a) + p.a
+Lg(a)
+Lg(b)
+Next
+For i = 0 To 2
+Dim a = F(i), b = F(a) + p.a
+Lg(a)
+Lg(b)
+Next
+End Sub
+End Class
+'''' kw
+Public Class Prog
+Shared Sub Lg(x As Object)
+Console.WriteLine(x)
+End Sub
+Shared Function F(i As Integer) As Integer
+Return 6 \ i
+End Function
+Public a As Integer = 7
+Public a1 As Integer = 9
+Shared Sub Main()
+Dim p As New Prog
+On Error Resume Next
+For i = 0 To 2
+Dim [int] = F(i)
+Lg([int])
+Next
+For i = 0 To 2
+Dim [int] = F(i)
+Lg([int])
+Next
+End Sub
+End Class
+'''' arr
+Public Class Prog
+Shared Sub Lg(x As Object)
+Console.WriteLine(x)
+End Sub
+Shared Function F(i As Integer) As Integer
+Return 6 \ i
+End Function
+Public a As Integer = 7
+Public a1 As Integer = 9
+Shared Sub Main()
+Dim p As New Prog
+On Error Resume Next
+For i = 0 To 2
+Dim a(F(i)) As Integer
+a(0) += 1
+Lg(a.Length)
+Lg(a(0))
+Next
+For i = 0 To 2
+Dim a(F(i)) As Integer
+a(0) += 1
+Lg(a.Length)
+Lg(a(0))
+Next
+End Sub
+End Class
+'''' mixed
+Public Class Prog
+Shared Sub Lg(x As Object)
+Console.WriteLine(x)
+End Sub
+Shared Function F(i As Integer) As Integer
+Return 6 \ i
+End Function
+Public a As Integer = 7
+Public a1 As Integer = 9
+Shared Sub Main()
+Dim p As New Prog
+On Error Resume Next
+For i = 0 To 2
+Dim a As Integer
+a += F(i)
+Lg(a)
+Next
+For i = 0 To 2
+Dim a = F(i) + p.a1
+Lg(a)
+Next
+End Sub
+End Class
+'''' lam
+Public Class Prog
+Shared Sub Lg(x As Object)
+Console.WriteLine(x)
+End Sub
+Shared Function F(i As Integer) As Integer
+Return 6 \ i
+End Function
+Public a As Integer = 7
+Public a1 As Integer = 9
+Shared Sub Main()
+Dim p As New Prog
+On Error Resume Next
+For i = 0 To 2
+Dim a = F(i)
+Dim g = Function(q As Integer) a + q + p.a
+Lg(g(1))
+Next
+For i = 0 To 2
+Dim a = F(i)
+Dim g = Function(q As Integer) a + q + p.a
+Lg(g(1))
+Next
+End Sub
+End Class

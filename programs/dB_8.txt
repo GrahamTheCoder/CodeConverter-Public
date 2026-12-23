@@ -1,0 +1,13 @@
+'''' kw1
+Public Class Prog
+Shared Function F(i As Integer) As Integer
+Return 6 \ i
+End Function
+Shared Sub Main()
+On Error Resume Next
+For i = 0 To 2
+Dim [int] = F(i)
+Console.WriteLine([int])
+Next
+End Sub
+End Class

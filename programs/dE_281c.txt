@@ -1,0 +1,24 @@
+'''' partorder
+Partial Public Class A
+ Private x As Integer = G("x", 2)
+ Public Property P As Integer = G("P", x)
+End Class
+Partial Public Class A
+ Public Property Q As Integer = G("Q", P)
+ Private r As Integer = G("r", Q)
+ Sub New()
+  Console.WriteLine(r)
+ End Sub
+ Function G(s As String, v As Integer) As Integer
+  Console.WriteLine(s & v)
+  Return v + 1
+ End Function
+End Class
+Partial Public Class A
+ Private s As Integer = G("s", r)
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a = New A()
+ End Sub
+End Class

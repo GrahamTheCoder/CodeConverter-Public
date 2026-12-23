@@ -186,3 +186,67 @@ Public Class Prog
   Console.WriteLine(CDate(N).Year)
  End Sub
 End Class
+'''' cdate_sources
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As Date = #1/2/2020#
+  Dim o As Object = d
+  Dim s = "2020-01-05"
+  Dim n As Date? = d
+  Console.WriteLine(CDate(d).Day)
+  Console.WriteLine(CDate(o).Day)
+  Console.WriteLine(CDate(s).Day)
+  Console.WriteLine(CDate(n).Day)
+  Console.WriteLine(CDate("2020-01-07").Day)
+  Console.WriteLine(CDate(CObj("2020-01-07")).AddDays(1).Day)
+  Dim i As Date = CDate("2020" & "-01-08")
+  Dim e = CDate(If(True, s, "x")).Day
+  Console.WriteLine(i.Day & e)
+ End Sub
+End Class
+'''' cdate_throw
+Public Class Prog
+ Public Shared Sub Main()
+  Dim s As String = Nothing
+  Console.WriteLine(CDate(s))
+ End Sub
+End Class
+'''' cdate_nullable_null
+Public Class Prog
+ Public Shared Sub Main()
+  Dim n As Date? = Nothing
+  Console.WriteLine(CDate(n))
+ End Sub
+End Class
+'''' directcast
+Public Class Prog
+ Shared Sub P(o As Object)
+  Console.WriteLine(If(o Is Nothing, "null", o.GetType().Name))
+ End Sub
+ Public Shared Sub Main()
+  P(DirectCast(Nothing, Integer))
+  P(DirectCast(Nothing, Date))
+  P(DirectCast(Nothing, Integer?))
+  P(DirectCast(Nothing, String))
+  P(DirectCast((Nothing), DayOfWeek))
+  P(DirectCast(DirectCast(Nothing, Object), Integer))
+  Dim z = DirectCast(Nothing, Date)
+  Console.WriteLine(z.Year)
+ End Sub
+End Class
+'''' directcast_t
+Public Class Prog
+ Shared Function P(Of T)() As T
+  Return DirectCast(Nothing, T)
+ End Function
+ Public Shared Sub Main()
+  Console.WriteLine(P(Of Integer)())
+  Console.WriteLine(P(Of String)() Is Nothing)
+ End Sub
+End Class
+'''' cdate_strnothing
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(CDate(CStr(Nothing)))
+ End Sub
+End Class

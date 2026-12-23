@@ -1,0 +1,140 @@
+'''' plain_byref
+Public Class B
+ Public ReadOnly Property P As Integer
+ Public Sub New()
+  Inc(P)
+  Inc(Me.P)
+ End Sub
+ Shared Sub Inc(ByRef i As Integer)
+  i += 3
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New B().P)
+ End Sub
+End Class
+'''' abs
+Public MustInherit Class A
+ Public MustOverride ReadOnly Property P As Integer
+End Class
+Public Class B
+ Inherits A
+ Public Overrides ReadOnly Property P As Integer
+ Public Sub New(x As Integer)
+  P = x
+  Me.P += 1
+ End Sub
+ Public Function R() As Integer
+  Return MyClass.P
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New B(4).R())
+ End Sub
+End Class
+'''' abs_byref
+Public MustInherit Class A
+ Public MustOverride ReadOnly Property P As Integer
+End Class
+Public Class B
+ Inherits A
+ Public Overrides ReadOnly Property P As Integer
+ Public Sub New()
+  Inc(P)
+ End Sub
+ Shared Sub Inc(ByRef i As Integer)
+  i += 3
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New B().P)
+ End Sub
+End Class
+'''' abs_byref_mc
+Public MustInherit Class A
+ Public MustOverride ReadOnly Property P As Integer
+End Class
+Public Class B
+ Inherits A
+ Public Overrides ReadOnly Property P As Integer
+ Public Sub New()
+  Inc(P)
+ End Sub
+ Shared Sub Inc(ByRef i As Integer)
+  i += 3
+ End Sub
+ Public Function R() As Integer
+  Return MyClass.P
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New B().R())
+ End Sub
+End Class
+'''' mid
+Public MustInherit Class A
+ Public MustOverride ReadOnly Property P As String
+End Class
+Public Class B
+ Inherits A
+ Public Overrides ReadOnly Property P As String
+ Public Sub New()
+  P = "abc"
+  Mid(P, 1, 1) = "z"
+ End Sub
+ Public Function R() As String
+  Return MyClass.P
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New B().R())
+ End Sub
+End Class
+'''' further
+Public MustInherit Class A
+ Public MustOverride ReadOnly Property P As Integer
+End Class
+Public Class B
+ Inherits A
+ Public Overrides ReadOnly Property P As Integer
+ Public Sub New()
+  P = 1
+ End Sub
+ Public Function R() As Integer
+  Return MyClass.P
+ End Function
+End Class
+Public Class C
+ Inherits B
+ Public Overrides ReadOnly Property P As Integer
+ Public Sub New()
+  P = 2
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New C
+  Console.WriteLine(c.P & c.R())
+ End Sub
+End Class
+'''' initvirt
+Public Class A
+ Public Overridable Property P As String = "n"
+End Class
+Public Class B
+ Inherits A
+ Public Overrides Property P As String
+ Public Function R() As String
+  Return MyBase.P & P
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine("[" & New B().R())
+ End Sub
+End Class

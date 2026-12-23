@@ -1,0 +1,709 @@
+'''' bf_two
+Public Interface I
+ Property Name As String
+ Property Title As String
+ Function Fn(Optional a As Integer = 1, Optional b As Integer = 2) As Integer
+ Function Gen(Of T)(x As T) As T
+ Event Ev As EventHandler
+End Interface
+Public Class C
+ Implements I
+ Public Property NAME As String = "n" Implements I.Name, I.Title
+ Public Function FN(Optional A As Integer = 1, Optional b As Integer = 2) As Integer Implements I.Fn
+  Return A * 10 + b
+ End Function
+ Public Function GEN(Of T)(x As T) As T Implements I.Gen
+  Return x
+ End Function
+ Public Event Ev As EventHandler Implements I.Ev
+ Public Sub Go()
+  _NAME &= "y"
+  Me._name &= "z"
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New C
+  c.Go()
+  Console.WriteLine(c.Name & CType(c, I).Title)
+ End Sub
+End Class
+'''' nameof_two
+Public Interface I
+ Property Name As String
+ Property Title As String
+ Function Fn(Optional a As Integer = 1, Optional b As Integer = 2) As Integer
+ Function Gen(Of T)(x As T) As T
+ Event Ev As EventHandler
+End Interface
+Public Class C
+ Implements I
+ Public Property NAME As String = "n" Implements I.Name, I.Title
+ Public Function FN(Optional A As Integer = 1, Optional b As Integer = 2) As Integer Implements I.Fn
+  Return A * 10 + b
+ End Function
+ Public Function GEN(Of T)(x As T) As T Implements I.Gen
+  Return x
+ End Function
+ Public Event Ev As EventHandler Implements I.Ev
+ Public Sub Go()
+  Console.WriteLine(NameOf(NAME) & NameOf(name) & NameOf(Me.NAME) & NameOf(C.NAME))
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New C
+  c.Go()
+  Console.WriteLine( CType(c, I).Title)
+ End Sub
+End Class
+'''' bf_one
+Public Interface I
+ Property Name As String
+ Property Title As String
+ Function Fn(Optional a As Integer = 1, Optional b As Integer = 2) As Integer
+ Function Gen(Of T)(x As T) As T
+ Event Ev As EventHandler
+End Interface
+Public Class C
+ Implements I
+ Public Property NAME As String = "n" Implements I.Name
+ Private Property T As String Implements I.Title
+ Public Function FN(Optional A As Integer = 1, Optional b As Integer = 2) As Integer Implements I.Fn
+  Return A * 10 + b
+ End Function
+ Public Function GEN(Of T)(x As T) As T Implements I.Gen
+  Return x
+ End Function
+ Public Event Ev As EventHandler Implements I.Ev
+ Public Sub Go()
+  _NAME &= "y"
+  Me._name &= "z"
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New C
+  c.Go()
+  Console.WriteLine(c.Name & CType(c, I).Title)
+ End Sub
+End Class
+'''' nameof_one
+Public Interface I
+ Property Name As String
+ Property Title As String
+ Function Fn(Optional a As Integer = 1, Optional b As Integer = 2) As Integer
+ Function Gen(Of T)(x As T) As T
+ Event Ev As EventHandler
+End Interface
+Public Class C
+ Implements I
+ Public Property NAME As String = "n" Implements I.Name
+ Private Property T As String Implements I.Title
+ Public Function FN(Optional A As Integer = 1, Optional b As Integer = 2) As Integer Implements I.Fn
+  Return A * 10 + b
+ End Function
+ Public Function GEN(Of T)(x As T) As T Implements I.Gen
+  Return x
+ End Function
+ Public Event Ev As EventHandler Implements I.Ev
+ Public Sub Go()
+  Console.WriteLine(NameOf(NAME) & NameOf(name) & NameOf(Me.NAME) & NameOf(C.NAME))
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New C
+  c.Go()
+  Console.WriteLine( CType(c, I).Title)
+ End Sub
+End Class
+'''' bf_ov
+Public Interface I
+ Property Name As String
+ Property Title As String
+ Function Fn(Optional a As Integer = 1, Optional b As Integer = 2) As Integer
+ Function Gen(Of T)(x As T) As T
+ Event Ev As EventHandler
+End Interface
+Public Class C
+ Implements I
+ Public Overridable Property NAME As String = "n" Implements I.Name, I.Title
+ Public Function FN(Optional A As Integer = 1, Optional b As Integer = 2) As Integer Implements I.Fn
+  Return A * 10 + b
+ End Function
+ Public Function GEN(Of T)(x As T) As T Implements I.Gen
+  Return x
+ End Function
+ Public Event Ev As EventHandler Implements I.Ev
+ Public Sub Go()
+  _NAME &= "y"
+  Me._name &= "z"
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New C
+  c.Go()
+  Console.WriteLine(c.Name & CType(c, I).Title)
+ End Sub
+End Class
+'''' nameof_ov
+Public Interface I
+ Property Name As String
+ Property Title As String
+ Function Fn(Optional a As Integer = 1, Optional b As Integer = 2) As Integer
+ Function Gen(Of T)(x As T) As T
+ Event Ev As EventHandler
+End Interface
+Public Class C
+ Implements I
+ Public Overridable Property NAME As String = "n" Implements I.Name, I.Title
+ Public Function FN(Optional A As Integer = 1, Optional b As Integer = 2) As Integer Implements I.Fn
+  Return A * 10 + b
+ End Function
+ Public Function GEN(Of T)(x As T) As T Implements I.Gen
+  Return x
+ End Function
+ Public Event Ev As EventHandler Implements I.Ev
+ Public Sub Go()
+  Console.WriteLine(NameOf(NAME) & NameOf(name) & NameOf(Me.NAME) & NameOf(C.NAME))
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New C
+  c.Go()
+  Console.WriteLine( CType(c, I).Title)
+ End Sub
+End Class
+'''' bf_ovone
+Public Interface I
+ Property Name As String
+ Property Title As String
+ Function Fn(Optional a As Integer = 1, Optional b As Integer = 2) As Integer
+ Function Gen(Of T)(x As T) As T
+ Event Ev As EventHandler
+End Interface
+Public Class C
+ Implements I
+ Public Overridable Property NAME As String = "n" Implements I.Name
+ Private Property T As String Implements I.Title
+ Public Function FN(Optional A As Integer = 1, Optional b As Integer = 2) As Integer Implements I.Fn
+  Return A * 10 + b
+ End Function
+ Public Function GEN(Of T)(x As T) As T Implements I.Gen
+  Return x
+ End Function
+ Public Event Ev As EventHandler Implements I.Ev
+ Public Sub Go()
+  _NAME &= "y"
+  Me._name &= "z"
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New C
+  c.Go()
+  Console.WriteLine(c.Name & CType(c, I).Title)
+ End Sub
+End Class
+'''' nameof_ovone
+Public Interface I
+ Property Name As String
+ Property Title As String
+ Function Fn(Optional a As Integer = 1, Optional b As Integer = 2) As Integer
+ Function Gen(Of T)(x As T) As T
+ Event Ev As EventHandler
+End Interface
+Public Class C
+ Implements I
+ Public Overridable Property NAME As String = "n" Implements I.Name
+ Private Property T As String Implements I.Title
+ Public Function FN(Optional A As Integer = 1, Optional b As Integer = 2) As Integer Implements I.Fn
+  Return A * 10 + b
+ End Function
+ Public Function GEN(Of T)(x As T) As T Implements I.Gen
+  Return x
+ End Function
+ Public Event Ev As EventHandler Implements I.Ev
+ Public Sub Go()
+  Console.WriteLine(NameOf(NAME) & NameOf(name) & NameOf(Me.NAME) & NameOf(C.NAME))
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New C
+  c.Go()
+  Console.WriteLine( CType(c, I).Title)
+ End Sub
+End Class
+'''' nameof_meth
+Public Interface I
+ Property Name As String
+ Property Title As String
+ Function Fn(Optional a As Integer = 1, Optional b As Integer = 2) As Integer
+ Function Gen(Of T)(x As T) As T
+ Event Ev As EventHandler
+End Interface
+Public Class C
+ Implements I
+ Public Property NAME As String = "n" Implements I.Name, I.Title
+ Public Function FN(Optional A As Integer = 1, Optional b As Integer = 2) As Integer Implements I.Fn
+  Return A * 10 + b
+ End Function
+ Public Function GEN(Of T)(x As T) As T Implements I.Gen
+  Return x
+ End Function
+ Public Event Ev As EventHandler Implements I.Ev
+ Public Sub Go()
+  Console.WriteLine(NameOf(FN).ToLower() & NameOf(Me.fn).ToLower() & NameOf(GEN).ToLower() & NameOf(I.fn).ToLower())
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New C
+  c.Go()
+  Console.WriteLine(c.Name & CType(c, I).Title)
+ End Sub
+End Class
+'''' named
+Public Interface I
+ Property Name As String
+ Property Title As String
+ Function Fn(Optional a As Integer = 1, Optional b As Integer = 2) As Integer
+ Function Gen(Of T)(x As T) As T
+ Event Ev As EventHandler
+End Interface
+Public Class C
+ Implements I
+ Public Property NAME As String = "n" Implements I.Name, I.Title
+ Public Function FN(Optional A As Integer = 1, Optional b As Integer = 2) As Integer Implements I.Fn
+  Return A * 10 + b
+ End Function
+ Public Function GEN(Of T)(x As T) As T Implements I.Gen
+  Return x
+ End Function
+ Public Event Ev As EventHandler Implements I.Ev
+ Public Sub Go()
+  Console.WriteLine(FN(b:=4) + fn(a:=5) + Me.Fn(B:=1, a:=2))
+  Console.WriteLine(GEN(3) + gen(Of Integer)(4))
+  Dim d As Func(Of Integer, Integer) = AddressOf GEN
+  Console.WriteLine(d(5))
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New C
+  c.Go()
+  Console.WriteLine(c.Name & CType(c, I).Title)
+ End Sub
+End Class
+'''' event
+Public Interface I
+ Property Name As String
+ Property Title As String
+ Function Fn(Optional a As Integer = 1, Optional b As Integer = 2) As Integer
+ Function Gen(Of T)(x As T) As T
+ Event Ev As EventHandler
+End Interface
+Public Class C
+ Implements I
+ Public Property NAME As String = "n" Implements I.Name, I.Title
+ Public Function FN(Optional A As Integer = 1, Optional b As Integer = 2) As Integer Implements I.Fn
+  Return A * 10 + b
+ End Function
+ Public Function GEN(Of T)(x As T) As T Implements I.Gen
+  Return x
+ End Function
+ Public Event Ev As EventHandler Implements I.Ev
+ Public Sub Go()
+  AddHandler EV, Sub(s, e) Console.WriteLine("ev")
+  AddHandler Me.ev, Sub(s, e) Console.WriteLine("ev2")
+  RaiseEvent EV(Me, Nothing)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New C
+  c.Go()
+  Console.WriteLine(c.Name & CType(c, I).Title)
+ End Sub
+End Class
+'''' byref
+Public Interface I
+ Property Name As String
+ Property Title As String
+ Function Fn(Optional a As Integer = 1, Optional b As Integer = 2) As Integer
+ Function Gen(Of T)(x As T) As T
+ Event Ev As EventHandler
+End Interface
+Public Class C
+ Implements I
+ Public Property NAME As String = "n" Implements I.Name, I.Title
+ Public Function FN(Optional A As Integer = 1, Optional b As Integer = 2) As Integer Implements I.Fn
+  Return A * 10 + b
+ End Function
+ Public Function GEN(Of T)(x As T) As T Implements I.Gen
+  Return x
+ End Function
+ Public Event Ev As EventHandler Implements I.Ev
+ Public Sub Go()
+  Inc(NAME)
+  Inc(Me.name)
+  Inc(_NAME)
+ End Sub
+ Sub Inc(ByRef s As String)
+  s &= "!"
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New C
+  c.Go()
+  Console.WriteLine(c.Name & CType(c, I).Title)
+ End Sub
+End Class
+'''' byref2
+Public Interface I
+ Property Name As String
+ Property Title As String
+ Function Fn(Optional a As Integer = 1, Optional b As Integer = 2) As Integer
+ Function Gen(Of T)(x As T) As T
+ Event Ev As EventHandler
+End Interface
+Public Class C
+ Implements I
+ Public Property NAME As String = "n" Implements I.Name, I.Title
+ Public Function FN(Optional A As Integer = 1, Optional b As Integer = 2) As Integer Implements I.Fn
+  Return A * 10 + b
+ End Function
+ Public Function GEN(Of T)(x As T) As T Implements I.Gen
+  Return x
+ End Function
+ Public Event Ev As EventHandler Implements I.Ev
+ Public Sub Go()
+  Inc(NAME)
+  Inc(Me.name)
+ End Sub
+ Sub Inc(ByRef s As String)
+  s &= "!"
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New C
+  c.Go()
+  Console.WriteLine(c.Name & CType(c, I).Title)
+ End Sub
+End Class
+'''' init
+Public Interface I
+ Property Name As String
+ Property Title As String
+ Function Fn(Optional a As Integer = 1, Optional b As Integer = 2) As Integer
+ Function Gen(Of T)(x As T) As T
+ Event Ev As EventHandler
+End Interface
+Public Class C
+ Implements I
+ Public Property NAME As String = "n" Implements I.Name, I.Title
+ Public Function FN(Optional A As Integer = 1, Optional b As Integer = 2) As Integer Implements I.Fn
+  Return A * 10 + b
+ End Function
+ Public Function GEN(Of T)(x As T) As T Implements I.Gen
+  Return x
+ End Function
+ Public Event Ev As EventHandler Implements I.Ev
+ Public Sub Go()
+  Dim q As New C With {.NAME = "w"}
+  Dim z = New With {.name = q.NAME, Key NAME.Length}
+  Console.WriteLine(z.name & z.Length)
+  Dim l = From NAME2 In {1} Select NAME, NAME2
+  Console.WriteLine(l.First().NAME)
+  Dim t = (NAME, 3)
+  Console.WriteLine(t.NAME)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New C
+  c.Go()
+  Console.WriteLine(c.Name & CType(c, I).Title)
+ End Sub
+End Class
+'''' derived
+Public Interface I
+ Property Name As String
+ Property Title As String
+ Function Fn(Optional a As Integer = 1, Optional b As Integer = 2) As Integer
+ Function Gen(Of T)(x As T) As T
+ Event Ev As EventHandler
+End Interface
+Public Class C
+ Implements I
+ Public Overridable Property NAME As String = "n" Implements I.Name, I.Title
+ Public Function FN(Optional A As Integer = 1, Optional b As Integer = 2) As Integer Implements I.Fn
+  Return A * 10 + b
+ End Function
+ Public Function GEN(Of T)(x As T) As T Implements I.Gen
+  Return x
+ End Function
+ Public Event Ev As EventHandler Implements I.Ev
+ Public Sub Go()
+ End Sub
+End Class
+Public Class D
+ Inherits C
+ Public Overrides Property name As String = "d"
+ Public Sub Zed()
+  NAME &= MyBase.NAME & NameOf(NAME)
+  Console.WriteLine(Name.ToLower())
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  d.Zed()
+ End Sub
+End Class
+'''' shadow
+Public Interface I
+ Property Name As String
+ Property Title As String
+ Function Fn(Optional a As Integer = 1, Optional b As Integer = 2) As Integer
+ Function Gen(Of T)(x As T) As T
+ Event Ev As EventHandler
+End Interface
+Public Class C
+ Implements I
+ Public Property NAME As String = "n" Implements I.Name, I.Title
+ Public Function FN(Optional A As Integer = 1, Optional b As Integer = 2) As Integer Implements I.Fn
+  Return A * 10 + b
+ End Function
+ Public Function GEN(Of T)(x As T) As T Implements I.Gen
+  Return x
+ End Function
+ Public Event Ev As EventHandler Implements I.Ev
+ Public Sub Go()
+ End Sub
+End Class
+Public Class D
+ Inherits C
+ Public Shadows Property name As String = "d"
+ Public Sub Zed()
+  NAME &= MyBase.NAME
+  Console.WriteLine(Name)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  d.Zed()
+ End Sub
+End Class
+'''' local
+Public Interface I
+ Property Name As String
+ Property Title As String
+ Function Fn(Optional a As Integer = 1, Optional b As Integer = 2) As Integer
+ Function Gen(Of T)(x As T) As T
+ Event Ev As EventHandler
+End Interface
+Public Class C
+ Implements I
+ Public Property NAME As String = "n" Implements I.Name, I.Title
+ Public Function FN(Optional A As Integer = 1, Optional b As Integer = 2) As Integer Implements I.Fn
+  Return A * 10 + b
+ End Function
+ Public Function GEN(Of T)(x As T) As T Implements I.Gen
+  Return x
+ End Function
+ Public Event Ev As EventHandler Implements I.Ev
+ Public Sub Go()
+  Dim name = "loc"
+  Me.NAME = name
+  Console.WriteLine(NameOf(name) & Me.name)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New C
+  c.Go()
+  Console.WriteLine(c.Name & CType(c, I).Title)
+ End Sub
+End Class
+'''' nameof_misc
+Public Class C
+ Public Class Nest
+ End Class
+ Public Sub Over()
+ End Sub
+ Public Sub over(i As Integer)
+ End Sub
+ Public Sub G(Of T)()
+ End Sub
+ Public Property Q As Integer
+ Public Property Q2(i As Integer) As Integer
+  Get
+   Return i
+  End Get
+  Set
+  End Set
+ End Property
+ Default Public Property Item(i As Integer) As Integer
+  Get
+   Return i
+  End Get
+  Set
+  End Set
+ End Property
+ Public Sub Go(pPar As Integer)
+  Dim loc = 1
+  Console.WriteLine(NameOf(over) & NameOf(Me.OVER) & NameOf(G) & NameOf(q) & NameOf(PPAR) & NameOf(LOC) & NameOf(nest) & NameOf(System.STRING) & NameOf(List(Of Integer)) & NameOf(List(Of Integer).ADD) & NameOf(tostring) & NameOf(Integer.PARSE))
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Call New C().Go(1)
+ End Sub
+End Class
+'''' nameof_misc2
+Public Class C
+ Public Class Nest
+ End Class
+ Public Sub Over()
+ End Sub
+ Public Sub over(i As Integer)
+ End Sub
+ Public Sub G(Of T)()
+ End Sub
+ Public Property Q As Integer
+ Public Property Q2(i As Integer) As Integer
+  Get
+   Return i
+  End Get
+  Set
+  End Set
+ End Property
+ Default Public Property Item(i As Integer) As Integer
+  Get
+   Return i
+  End Get
+  Set
+  End Set
+ End Property
+ Public Sub Go(pPar As Integer)
+  Dim loc = 1
+  Console.WriteLine(NameOf(Item) & NameOf(Q2))
+  Console.WriteLine(NameOf(over) & NameOf(Me.OVER) & NameOf(G) & NameOf(q) & NameOf(PPAR) & NameOf(LOC) & NameOf(nest) & NameOf(System.STRING) & NameOf(List(Of Integer)) & NameOf(List(Of Integer).ADD) & NameOf(tostring) & NameOf(Integer.PARSE))
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Call New C().Go(1)
+ End Sub
+End Class
+'''' attr
+Public Interface I
+ Property Name As String
+ Property Other As String
+ ReadOnly Property NameZ As String
+End Interface
+<System.Diagnostics.DebuggerDisplay(NameOf(C.NAME))>
+Public Class C
+ Implements I
+ Public Property NAME As String Implements I.Name, I.Other
+ Public ReadOnly Property nameZ As String = NameOf(NAMEZ) Implements I.NameZ
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New C().NameZ.ToLower())
+ End Sub
+End Class
+'''' iter
+Public Interface I
+ Function It() As IEnumerable(Of Integer)
+ Function As1() As Threading.Tasks.Task(Of Integer)
+End Interface
+Public Class C
+ Implements I
+ Public Iterator Function IT() As IEnumerable(Of Integer) Implements I.It
+  Yield 1
+  Yield 2
+ End Function
+ Private Async Function AS1() As Threading.Tasks.Task(Of Integer) Implements I.As1
+  Await Threading.Tasks.Task.Yield()
+  Return it().Count()
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim i As I = New C
+  Console.WriteLine(i.It().Sum() + i.As1().Result)
+ End Sub
+End Class
+'''' roctor
+Public Interface I
+ ReadOnly Property Name As String
+ ReadOnly Property Other As String
+End Interface
+Public Class C
+ Implements I
+ Public ReadOnly Property NAME As String Implements I.Name, I.Other
+ Public Sub New()
+  NAME = "c"
+  _name &= "d"
+ End Sub
+ Public Sub M()
+  _NAME = "m"
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New C
+  Console.WriteLine(c.name)
+  c.M()
+  Console.WriteLine(CType(c, I).other)
+ End Sub
+End Class
+'''' partial
+Public Interface I
+ Property Name As String
+ Property Other As String
+End Interface
+Partial Public Class C
+ Implements I
+ Public Property NAME As String Implements I.Name, I.Other
+End Class
+Partial Public Class C
+ Public Sub M()
+  _NAME = NameOf(NAME).ToLower()
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New C
+  c.M()
+  Console.WriteLine(c.name)
+ End Sub
+End Class
+'''' struct
+Public Interface I
+ Property Name As String
+ Property Other As String
+End Interface
+Public Structure C
+ Implements I
+ Public Property NAME As String Implements I.Name, I.Other
+ Public Sub M()
+  _NAME = "s"
+ End Sub
+End Structure
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New C
+  c.M()
+  Console.WriteLine(c.name)
+ End Sub
+End Class

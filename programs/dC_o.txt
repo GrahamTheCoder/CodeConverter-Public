@@ -1,0 +1,373 @@
+##### base
+=== abs
+OK 2 lines
+=== abs_byref
+SILENT WRONG
+  DIFF vb[3] cs[0]
+=== abs_byref_mc
+SILENT WRONG
+  DIFF vb[3] cs[0]
+=== acc_fr
+OK 2 lines
+=== acc_get
+OK 2 lines
+=== acc_only
+OK 2 lines
+=== acc_pf
+OK 2 lines
+=== acc_prot
+OK 2 lines
+=== accv_fr
+OK 2 lines
+=== accv_pf
+OK 2 lines
+=== accv_prot
+OK 2 lines
+=== addressof
+OK 3 lines
+=== async
+OK 4 lines
+=== asyncT
+OK 5 lines
+=== asyncsub
+OK 3 lines
+=== asyncvirt
+SILENT WRONG
+  DIFF vb[b] cs[end]
+  DIFF vb[end] cs[]
+  DIFF vb[] cs[-]
+=== attr
+b
+OK 2 lines
+=== byref
+OK 2 lines
+=== further
+SILENT WRONG
+  DIFF vb[21] cs[22]
+=== gen
+LOUD C#: COMPILE ERROR
+CS0460: Constraints for override and explicit interface implementation methods are inherited from the base method, so they cannot be specified directly, except for either a 'class', or a 'struct' constraint.  >> public override int M<U>(U x, int y = 3) where U : class, object
+=== handles
+OK 3 lines
+=== iface
+OK 3 lines
+=== ifacefriend
+OK 3 lines
+=== inhauto
+LOUD C#: COMPILE ERROR
+CS1061: 'B' does not contain a definition for 'MyClassP' and no accessible extension method 'MyClassP' accepting a first argument of type 'B' could be found (are you missing a using directive or an assembly reference?)  >> this.MyClassP = 7;
+CS1061: 'B' does not contain a definition for 'MyClassP' and no accessible extension method 'MyClassP' accepting a first argument of type 'B' could be found (are you missing a using directive or an assembly reference?)  >> this.MyClassP += 1;
+CS1061: 'B' does not contain a definition for 'MyClassP' and no accessible extension method 'MyClassP' accepting a first argument of type 'B' could be found (are you missing a using directive or an assembly reference?)  >> Console.WriteLine(this.MyClassP);
+=== initvirt
+OK 2 lines
+=== iter
+OK 2 lines
+=== lambda
+LOUD C#: COMPILE ERROR
+CS1061: 'A' does not contain a definition for 'MyClassEquals' and no accessible extension method 'MyClassEquals' accepting a first argument of type 'A' could be found (are you missing a using directive or an assembly reference?)  >> string f() => ToString() + GetType().Name + this.MyClassEquals((object)null);
+=== mid
+SILENT WRONG
+  DIFF vb[zbc] cs[abc]
+=== overload_inh
+LOUD C#: COMPILE ERROR
+CS1503: Argument 1: cannot convert from 'int' to 'string'  >> return this.MyClassM(1) + MyClassM("");
+=== overloads
+OK 2 lines
+=== plain_byref
+SILENT WRONG
+  DIFF vb[6] cs[0]
+=== ro_byref
+LOUD C#: COMPILE ERROR
+CS8080: Auto-implemented properties must override all accessors of the overridden property.  >> public override int P { get; }
+=== ro_o_bf
+LOUD C#: COMPILE ERROR
+CS8080: Auto-implemented properties must override all accessors of the overridden property.  >> public override int P { get; }
+CS0272: The property or indexer 'B.P' cannot be used in this context because the set accessor is inaccessible  >> this.P = x;
+=== ro_o_bf_me
+LOUD C#: COMPILE ERROR
+CS8080: Auto-implemented properties must override all accessors of the overridden property.  >> public override int P { get; }
+CS0272: The property or indexer 'B.P' cannot be used in this context because the set accessor is inaccessible  >> this.P = x;
+=== ro_o_comp
+LOUD C#: COMPILE ERROR
+CS8080: Auto-implemented properties must override all accessors of the overridden property.  >> public override int P { get; }
+CS0272: The property or indexer 'B.P' cannot be used in this context because the set accessor is inaccessible  >> this.P = x;
+CS0272: The property or indexer 'B.P' cannot be used in this context because the set accessor is inaccessible  >> this.P += 2;
+CS0272: The property or indexer 'B.P' cannot be used in this context because the set accessor is inaccessible  >> this.P -= 1;
+=== ro_o_lam
+LOUD C#: COMPILE ERROR
+CS8080: Auto-implemented properties must override all accessors of the overridden property.  >> public override int P { get; }
+CS0272: The property or indexer 'B.P' cannot be used in this context because the set accessor is inaccessible  >> this.P = new[] { x }.Select(q => q + P).First();
+=== ro_o_mc
+LOUD C#: COMPILE ERROR
+CS8080: Auto-implemented properties must override all accessors of the overridden property.  >> public override int P { get; }
+CS0272: The property or indexer 'B.P' cannot be used in this context because the set accessor is inaccessible  >> this.P = x;
+=== ro_o_mc_me
+LOUD C#: COMPILE ERROR
+CS8080: Auto-implemented properties must override all accessors of the overridden property.  >> public override int P { get; }
+CS0272: The property or indexer 'B.P' cannot be used in this context because the set accessor is inaccessible  >> this.P = x;
+=== ro_o_mcasg
+BADINPUT VB: COMPILE ERROR
+BC30526: Property 'P' is 'ReadOnly'.  >> MyClass.P = x
+=== ro_o_none
+LOUD C#: COMPILE ERROR
+CS8080: Auto-implemented properties must override all accessors of the overridden property.  >> public override int P { get; }
+CS0272: The property or indexer 'B.P' cannot be used in this context because the set accessor is inaccessible  >> this.P = x;
+=== ro_o_none_me
+LOUD C#: COMPILE ERROR
+CS8080: Auto-implemented properties must override all accessors of the overridden property.  >> public override int P { get; }
+CS0272: The property or indexer 'B.P' cannot be used in this context because the set accessor is inaccessible  >> this.P = x;
+=== ro_o_with
+BADINPUT VB: COMPILE ERROR
+BC30526: Property 'P' is 'ReadOnly'.  >> .P = x
+=== ro_partial
+LOUD C#: COMPILE ERROR
+CS8080: Auto-implemented properties must override all accessors of the overridden property.  >> public override int P { get; }
+CS0272: The property or indexer 'B.P' cannot be used in this context because the set accessor is inaccessible  >> this.P = 4;
+=== ro_s_bf
+LOUD C#: COMPILE ERROR
+CS0546: 'B.P': cannot override because 'A.P' does not have an overridable set accessor  >> public sealed override int P { get; }
+CS8080: Auto-implemented properties must override all accessors of the overridden property.  >> public sealed override int P { get; }
+CS0272: The property or indexer 'B.P' cannot be used in this context because the set accessor is inaccessible  >> this.P = x;
+=== ro_s_bf_me
+LOUD C#: COMPILE ERROR
+CS0546: 'B.P': cannot override because 'A.P' does not have an overridable set accessor  >> public sealed override int P { get; }
+CS8080: Auto-implemented properties must override all accessors of the overridden property.  >> public sealed override int P { get; }
+CS0272: The property or indexer 'B.P' cannot be used in this context because the set accessor is inaccessible  >> this.P = x;
+=== ro_s_comp
+LOUD C#: COMPILE ERROR
+CS0546: 'B.P': cannot override because 'A.P' does not have an overridable set accessor  >> public sealed override int P { get; }
+CS8080: Auto-implemented properties must override all accessors of the overridden property.  >> public sealed override int P { get; }
+CS0272: The property or indexer 'B.P' cannot be used in this context because the set accessor is inaccessible  >> this.P = x;
+CS0272: The property or indexer 'B.P' cannot be used in this context because the set accessor is inaccessible  >> this.P += 2;
+CS0272: The property or indexer 'B.P' cannot be used in this context because the set accessor is inaccessible  >> this.P -= 1;
+=== ro_s_lam
+LOUD C#: COMPILE ERROR
+CS0546: 'B.P': cannot override because 'A.P' does not have an overridable set accessor  >> public sealed override int P { get; }
+CS8080: Auto-implemented properties must override all accessors of the overridden property.  >> public sealed override int P { get; }
+CS0272: The property or indexer 'B.P' cannot be used in this context because the set accessor is inaccessible  >> this.P = new[] { x }.Select(q => q + P).First();
+=== ro_s_mc
+LOUD C#: COMPILE ERROR
+CS0546: 'B.P': cannot override because 'A.P' does not have an overridable set accessor  >> public sealed override int P { get; }
+CS8080: Auto-implemented properties must override all accessors of the overridden property.  >> public sealed override int P { get; }
+CS0272: The property or indexer 'B.P' cannot be used in this context because the set accessor is inaccessible  >> this.P = x;
+=== ro_s_mc_me
+LOUD C#: COMPILE ERROR
+CS0546: 'B.P': cannot override because 'A.P' does not have an overridable set accessor  >> public sealed override int P { get; }
+CS8080: Auto-implemented properties must override all accessors of the overridden property.  >> public sealed override int P { get; }
+CS0272: The property or indexer 'B.P' cannot be used in this context because the set accessor is inaccessible  >> this.P = x;
+=== ro_s_mcasg
+BADINPUT VB: COMPILE ERROR
+BC30526: Property 'P' is 'ReadOnly'.  >> MyClass.P = x
+=== ro_s_none
+LOUD C#: COMPILE ERROR
+CS0546: 'B.P': cannot override because 'A.P' does not have an overridable set accessor  >> public sealed override int P { get; }
+CS8080: Auto-implemented properties must override all accessors of the overridden property.  >> public sealed override int P { get; }
+CS0272: The property or indexer 'B.P' cannot be used in this context because the set accessor is inaccessible  >> this.P = x;
+=== ro_s_none_me
+LOUD C#: COMPILE ERROR
+CS0546: 'B.P': cannot override because 'A.P' does not have an overridable set accessor  >> public sealed override int P { get; }
+CS8080: Auto-implemented properties must override all accessors of the overridden property.  >> public sealed override int P { get; }
+CS0272: The property or indexer 'B.P' cannot be used in this context because the set accessor is inaccessible  >> this.P = x;
+=== ro_s_with
+BADINPUT VB: COMPILE ERROR
+BC30526: Property 'P' is 'ReadOnly'.  >> .P = x
+=== ro_shadowparam
+LOUD C#: COMPILE ERROR
+CS8080: Auto-implemented properties must override all accessors of the overridden property.  >> public override int P { get; }
+CS0272: The property or indexer 'B.P' cannot be used in this context because the set accessor is inaccessible  >> this.P = x + p;
+=== ro_v_bf
+LOUD C#: COMPILE ERROR
+CS0200: Property or indexer 'B.P' cannot be assigned to -- it is read only  >> this.P = x;
+=== ro_v_bf_me
+LOUD C#: COMPILE ERROR
+CS0200: Property or indexer 'B.P' cannot be assigned to -- it is read only  >> this.P = x;
+=== ro_v_comp
+LOUD C#: COMPILE ERROR
+CS0200: Property or indexer 'B.P' cannot be assigned to -- it is read only  >> this.P = x;
+CS0200: Property or indexer 'B.P' cannot be assigned to -- it is read only  >> this.P += 2;
+CS0200: Property or indexer 'B.P' cannot be assigned to -- it is read only  >> this.P -= 1;
+=== ro_v_lam
+LOUD C#: COMPILE ERROR
+CS0200: Property or indexer 'B.P' cannot be assigned to -- it is read only  >> this.P = new[] { x }.Select(q => q + P).First();
+=== ro_v_mc
+LOUD C#: COMPILE ERROR
+CS0200: Property or indexer 'B.P' cannot be assigned to -- it is read only  >> this.P = x;
+=== ro_v_mc_me
+LOUD C#: COMPILE ERROR
+CS0200: Property or indexer 'B.P' cannot be assigned to -- it is read only  >> this.P = x;
+=== ro_v_mcasg
+BADINPUT VB: COMPILE ERROR
+BC30526: Property 'P' is 'ReadOnly'.  >> MyClass.P = x
+=== ro_v_none
+OK 2 lines
+=== ro_v_none_me
+OK 2 lines
+=== ro_v_with
+BADINPUT VB: COMPILE ERROR
+BC30526: Property 'P' is 'ReadOnly'.  >> .P = x
+=== sealed
+OK 3 lines
+=== shadow
+OK 2 lines
+=== shadows_ov
+OK 2 lines
+=== struct
+OK 3 lines
+##### i685
+=== abs
+LOUD C#: COMPILE ERROR
+CS0200: Property or indexer 'B.P' cannot be assigned to -- it is read only  >> this.P += 1;
+=== abs_byref
+SILENT WRONG
+  DIFF vb[3] cs[0]
+=== abs_byref_mc
+SILENT WRONG
+  DIFF vb[3] cs[0]
+=== acc_fr
+OK 2 lines
+=== acc_get
+OK 2 lines
+=== acc_only
+OK 2 lines
+=== acc_pf
+OK 2 lines
+=== acc_prot
+OK 2 lines
+=== accv_fr
+OK 2 lines
+=== accv_pf
+OK 2 lines
+=== accv_prot
+OK 2 lines
+=== addressof
+OK 3 lines
+=== async
+OK 4 lines
+=== asyncT
+OK 5 lines
+=== asyncsub
+OK 3 lines
+=== asyncvirt
+OK 4 lines
+=== attr
+OK 2 lines
+=== byref
+OK 2 lines
+=== further
+OK 2 lines
+=== gen
+LOUD C#: COMPILE ERROR
+CS0702: Constraint cannot be special class 'object'  >> public int MyClassM<U>(U x, int y = 3) where U : class, object
+CS0460: Constraints for override and explicit interface implementation methods are inherited from the base method, so they cannot be specified directly, except for either a 'class', or a 'struct' constraint.  >> public override int M<U>(U x, int y = 3) where U : class, object => MyClassM(x, y);
+=== handles
+OK 3 lines
+=== iface
+OK 3 lines
+=== ifacefriend
+OK 3 lines
+=== inhauto
+OK 2 lines
+=== initvirt
+OK 2 lines
+=== iter
+OK 2 lines
+=== lambda
+OK 2 lines
+=== mid
+SILENT WRONG
+  DIFF vb[zbc] cs[abc]
+=== overload_inh
+OK 2 lines
+=== overloads
+OK 2 lines
+=== plain_byref
+SILENT WRONG
+  DIFF vb[6] cs[0]
+=== ro_byref
+SILENT WRONG
+  DIFF vb[6] cs[0]
+=== ro_o_bf
+OK 2 lines
+=== ro_o_bf_me
+OK 2 lines
+=== ro_o_comp
+LOUD C#: COMPILE ERROR
+CS0200: Property or indexer 'B.P' cannot be assigned to -- it is read only  >> this.P += 2;
+CS0200: Property or indexer 'B.P' cannot be assigned to -- it is read only  >> this.P -= 1;
+=== ro_o_lam
+OK 2 lines
+=== ro_o_mc
+OK 2 lines
+=== ro_o_mc_me
+OK 2 lines
+=== ro_o_mcasg
+BADINPUT VB: COMPILE ERROR
+BC30526: Property 'P' is 'ReadOnly'.  >> MyClass.P = x
+=== ro_o_none
+OK 2 lines
+=== ro_o_none_me
+OK 2 lines
+=== ro_o_with
+BADINPUT VB: COMPILE ERROR
+BC30526: Property 'P' is 'ReadOnly'.  >> .P = x
+=== ro_partial
+OK 2 lines
+=== ro_s_bf
+OK 2 lines
+=== ro_s_bf_me
+OK 2 lines
+=== ro_s_comp
+LOUD C#: COMPILE ERROR
+CS0200: Property or indexer 'B.P' cannot be assigned to -- it is read only  >> this.P += 2;
+CS0200: Property or indexer 'B.P' cannot be assigned to -- it is read only  >> this.P -= 1;
+=== ro_s_lam
+OK 2 lines
+=== ro_s_mc
+OK 2 lines
+=== ro_s_mc_me
+OK 2 lines
+=== ro_s_mcasg
+BADINPUT VB: COMPILE ERROR
+BC30526: Property 'P' is 'ReadOnly'.  >> MyClass.P = x
+=== ro_s_none
+OK 2 lines
+=== ro_s_none_me
+OK 2 lines
+=== ro_s_with
+BADINPUT VB: COMPILE ERROR
+BC30526: Property 'P' is 'ReadOnly'.  >> .P = x
+=== ro_shadowparam
+OK 2 lines
+=== ro_v_bf
+OK 2 lines
+=== ro_v_bf_me
+OK 2 lines
+=== ro_v_comp
+LOUD C#: COMPILE ERROR
+CS0200: Property or indexer 'B.P' cannot be assigned to -- it is read only  >> this.P += 2;
+CS0200: Property or indexer 'B.P' cannot be assigned to -- it is read only  >> this.P -= 1;
+=== ro_v_lam
+OK 2 lines
+=== ro_v_mc
+OK 2 lines
+=== ro_v_mc_me
+OK 2 lines
+=== ro_v_mcasg
+BADINPUT VB: COMPILE ERROR
+BC30526: Property 'P' is 'ReadOnly'.  >> MyClass.P = x
+=== ro_v_none
+OK 2 lines
+=== ro_v_none_me
+OK 2 lines
+=== ro_v_with
+BADINPUT VB: COMPILE ERROR
+BC30526: Property 'P' is 'ReadOnly'.  >> .P = x
+=== sealed
+OK 3 lines
+=== shadow
+OK 2 lines
+=== shadows_ov
+OK 2 lines
+=== struct
+OK 3 lines
+(converted code: /tmp/claude-0/s/318811534940/scratchpad/r3/p/dC_n685/NAME.vb.TAG.cs)

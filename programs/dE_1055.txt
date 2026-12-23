@@ -1,0 +1,61 @@
+'''' issue
+Imports NS1
+
+Public Class TestNameSpaceSameNameAsClass
+    Public WithEvents ins As NS1.Ns1
+End Class
+
+Namespace Global.NS1
+    Public Class Ns1
+    End Class
+End Namespace
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t = New TestNameSpaceSameNameAsClass()
+  t.ins = New NS1.Ns1()
+  Console.WriteLine(t.ins.GetType().FullName)
+ End Sub
+End Class
+'''' handles
+Imports NS1
+Public Class T
+ Private WithEvents a, b As New NS1.Ns1
+ Private f As NS1.Ns1 = New NS1.Ns1()
+ Private l As New List(Of NS1.Ns1)
+ Sub H(x As NS1.Ns1) Handles a.E, b.E
+  Console.WriteLine("h")
+ End Sub
+ Function G() As NS1.Ns1
+  a.Go()
+  Return b
+ End Function
+End Class
+Namespace Global.NS1
+ Public Class Ns1
+  Public Event E(x As NS1.Ns1)
+  Sub Go()
+   RaiseEvent E(Me)
+  End Sub
+ End Class
+End Namespace
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t = New T()
+  t.G().Go()
+ End Sub
+End Class
+'''' samecase
+Imports NS1
+Public Class T
+ Public WithEvents ins As NS1.NS1
+ Public f As NS1.NS1
+End Class
+Namespace Global.NS1
+ Public Class NS1
+ End Class
+End Namespace
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New T().ins Is Nothing)
+ End Sub
+End Class

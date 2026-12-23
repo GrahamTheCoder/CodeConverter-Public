@@ -1,0 +1,143 @@
+'''' field_partial_asnew
+Public Class B
+ Public v As Integer
+ Sub New(i As Integer)
+  v = i
+ End Sub
+End Class
+Partial Public Class A
+ Private x As Integer = 2
+ Private b As New B(x)
+End Class
+Partial Public Class A
+ Sub New()
+  Console.WriteLine(b Is Nothing)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a = New A()
+ End Sub
+End Class
+'''' field_partial_both_ctors
+Partial Public Class A
+ Private x As Integer = 2
+ Private y As Integer = x + 1
+ Sub New(s As String)
+  Console.WriteLine(y)
+ End Sub
+End Class
+Partial Public Class A
+ Sub New()
+  Console.WriteLine(y)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a = New A()
+  a = New A("")
+ End Sub
+End Class
+'''' field_lambda_param_clash
+Public Class A
+ Private x As Integer = 2
+ Private f As Func(Of Integer, Integer) = Function(i) i + x
+ Sub New(i As Integer)
+  Console.WriteLine(f(i))
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a = New A(1)
+ End Sub
+End Class
+'''' prop_partial_virtual
+Partial Public Class A
+ Private x As Integer = 2
+ Public Overridable Property P As Integer = x + 1
+End Class
+Partial Public Class A
+ Sub New()
+  Console.WriteLine(P)
+ End Sub
+End Class
+Public Class B
+ Inherits A
+ Public Overrides Property P As Integer
+  Get
+   Return MyBase.P + 10
+  End Get
+  Set
+   Console.WriteLine("set")
+  End Set
+ End Property
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a = New A()
+  a = New B()
+  a.P = 3
+ End Sub
+End Class
+'''' prop_attr_comment
+Public Class A
+ Private x As Integer = 2
+ ' before
+ <ComponentModel.DefaultValue(3)>
+ Public Property P As Integer = x + 1 ' after
+ ''' <summary>doc</summary>
+ Public Property Q As Integer = 4 ' afterq
+ Public Property R = x
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a = New A()
+  Console.WriteLine(a.P & a.Q & a.R)
+ End Sub
+End Class
+'''' prop_shadowed_same_case
+Public Class A
+ Private x As Integer = 2
+ Public ReadOnly Property Name As String = "n" & x
+ Sub New(Name As String)
+  Console.WriteLine(Name & Me.Name)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a = New A("q")
+ End Sub
+End Class
+'''' prop_base_order
+Public Class Bas
+ Protected z As Integer
+ Sub New()
+  z = 5
+ End Sub
+End Class
+Public Class A
+ Inherits Bas
+ Public Property P As Integer = z + 1
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New A().P)
+ End Sub
+End Class
+'''' prop_generic_nested
+Public Class A(Of T)
+ Private x As T
+ Public Property P As Func(Of T) = Function() x
+ Public Class N
+  Private q As Integer = 3
+  Public Property P As Integer = Me.q
+  Public Property W As Integer = P + 1
+ End Class
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a = New A(Of Integer)
+  Dim n = New A(Of String).N()
+  Console.WriteLine(a.P.Invoke() & n.P & n.W)
+ End Sub
+End Class

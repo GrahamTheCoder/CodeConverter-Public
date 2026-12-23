@@ -1,0 +1,301 @@
+'''' inherited
+Public Class B
+ Public Overridable Function M(Optional i As Integer = 1) As String
+  Return "b" & i
+ End Function
+ Public Overridable ReadOnly Property P As String
+  Get
+   Return "bp"
+  End Get
+ End Property
+ Public Function Nv() As String
+  Return "nv"
+ End Function
+End Class
+Public Class D
+ Inherits B
+ Public Sub Raw()
+  Console.WriteLine(MyClass.M(2))
+  Console.WriteLine(MyClass.M())
+  Console.WriteLine(MyClass.P & MyClass.Nv())
+  Dim f As Func(Of Integer, String) = AddressOf MyClass.M
+  Console.WriteLine(f(3))
+  Dim g = Function() MyClass.P
+  Console.WriteLine(g())
+ End Sub
+End Class
+Public Class E
+ Inherits D
+ Public Overrides Function M(Optional i As Integer = 1) As String
+  Return "e" & i
+ End Function
+ Public Overrides ReadOnly Property P As String
+  Get
+   Return "ep"
+  End Get
+ End Property
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Call New E().Raw()
+  Console.WriteLine(New D().M())
+ End Sub
+End Class
+'''' overriding
+Public Class B
+ Public Overridable Function M(Optional i As Integer = 1) As String
+  Return "b" & i
+ End Function
+ Public Overridable ReadOnly Property P As String
+  Get
+   Return "bp"
+  End Get
+ End Property
+ Public Function Nv() As String
+  Return "nv"
+ End Function
+End Class
+Public Class D
+ Inherits B
+ Public Overrides Function M(Optional i As Integer = 1) As String
+  Return "d" & i & MyBase.M(i)
+ End Function
+ Public Overrides ReadOnly Property P As String
+  Get
+   Return "dp" & MyBase.P
+  End Get
+ End Property
+ Public Sub Raw()
+  Console.WriteLine(MyClass.M(2))
+  Console.WriteLine(MyClass.M())
+  Console.WriteLine(MyClass.P & MyClass.Nv())
+  Dim f As Func(Of Integer, String) = AddressOf MyClass.M
+  Console.WriteLine(f(3))
+  Dim g = Function() MyClass.P
+  Console.WriteLine(g())
+ End Sub
+End Class
+Public Class E
+ Inherits D
+ Public Overrides Function M(Optional i As Integer = 1) As String
+  Return "e" & i
+ End Function
+ Public Overrides ReadOnly Property P As String
+  Get
+   Return "ep"
+  End Get
+ End Property
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Call New E().Raw()
+  Console.WriteLine(New D().M())
+ End Sub
+End Class
+'''' virt_all
+Public Class D
+ Public Overridable Function M(Optional i As Integer = 1) As String
+  Return "b" & i
+ End Function
+ Public Overridable ReadOnly Property P As String
+  Get
+   Return "bp"
+  End Get
+ End Property
+ Public Function Nv() As String
+  Return "nv"
+ End Function
+ Public Sub Raw()
+  Console.WriteLine(MyClass.M(2))
+  Console.WriteLine(MyClass.M())
+  Console.WriteLine(MyClass.P & MyClass.Nv())
+  Dim f As Func(Of Integer, String) = AddressOf MyClass.M
+  Console.WriteLine(f(3))
+  Dim g = Function() MyClass.P
+  Console.WriteLine(g())
+ End Sub
+End Class
+Public Class E
+ Inherits D
+ Public Overrides Function M(Optional i As Integer = 1) As String
+  Return "e" & i
+ End Function
+ Public Overrides ReadOnly Property P As String
+  Get
+   Return "ep"
+  End Get
+ End Property
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Call New E().Raw()
+  Console.WriteLine(New D().M())
+ End Sub
+End Class
+'''' sealed
+Public Class B
+ Public Overridable Function M(Optional i As Integer = 1) As String
+  Return "b" & i
+ End Function
+ Public Overridable ReadOnly Property P As String
+  Get
+   Return "bp"
+  End Get
+ End Property
+ Public Function Nv() As String
+  Return "nv"
+ End Function
+End Class
+Public Class D
+ Inherits B
+ Public NotOverridable Overrides Function M(Optional i As Integer = 1) As String
+  Return "d" & i & MyBase.M(i)
+ End Function
+ Public NotOverridable Overrides ReadOnly Property P As String
+  Get
+   Return "dp" & MyBase.P
+  End Get
+ End Property
+ Public Sub Raw()
+  Console.WriteLine(MyClass.M(2))
+  Console.WriteLine(MyClass.M())
+  Console.WriteLine(MyClass.P & MyClass.Nv())
+  Dim f As Func(Of Integer, String) = AddressOf MyClass.M
+  Console.WriteLine(f(3))
+  Dim g = Function() MyClass.P
+  Console.WriteLine(g())
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Call New D().Raw()
+ End Sub
+End Class
+'''' ov_indexer
+Public Class B
+ Default Public Overridable ReadOnly Property Item(i As Integer) As Integer
+  Get
+   Return i
+  End Get
+ End Property
+End Class
+Public Class D
+ Inherits B
+ Default Public Overrides ReadOnly Property Item(i As Integer) As Integer
+  Get
+   Return i * 2
+  End Get
+ End Property
+ Public Function R() As Integer
+  Return MyClass.Item(3)
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New D().R())
+ End Sub
+End Class
+'''' virt_indexer
+Public Class D
+ Default Public Overridable ReadOnly Property Item(i As Integer) As Integer
+  Get
+   Return i
+  End Get
+ End Property
+ Public Function R() As Integer
+  Return MyClass.Item(3)
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New D().R())
+ End Sub
+End Class
+'''' ov_param
+Public Class B
+ Public Overridable ReadOnly Property Q(i As Integer) As Integer
+  Get
+   Return i
+  End Get
+ End Property
+End Class
+Public Class D
+ Inherits B
+ Public Overrides ReadOnly Property Q(i As Integer) As Integer
+  Get
+   Return i * 2
+  End Get
+ End Property
+ Public Function R() As Integer
+  Return MyClass.Q(3)
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New D().R())
+ End Sub
+End Class
+'''' gen
+Public Class B(Of T)
+ Public Overridable Function M(Of U)(x As T, y As U) As String
+  Return "b"
+ End Function
+End Class
+Public Class D(Of T)
+ Inherits B(Of T)
+ Public Overrides Function M(Of U)(x As T, y As U) As String
+  Return "d"
+ End Function
+ Public Function R(x As T) As String
+  Return MyClass.M(x, 3) & MyClass.M(Of Long)(x, 3)
+ End Function
+End Class
+Public Class E
+ Inherits D(Of Integer)
+ Public Overrides Function M(Of U)(x As Integer, y As U) As String
+  Return "e"
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New E().R(3))
+ End Sub
+End Class
+'''' overload
+Public Class D
+ Public Overridable Function M(x As Integer) As String
+  Return "i"
+ End Function
+ Public Overridable Function M(x As String) As String
+  Return "s"
+ End Function
+ Public Function M(x As String, y As Integer) As String
+  Return "si"
+ End Function
+ Public Function R() As String
+  Return MyClass.M(3) & MyClass.M("") & MyClass.M("", 3)
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New D().R())
+ End Sub
+End Class
+'''' tostr
+Public Class D
+ Public Function R() As String
+  Return MyClass.ToString()
+ End Function
+ Public Overrides Function GetHashCode() As Integer
+  Return 4
+ End Function
+ Public Function H() As Integer
+  Return MyClass.GetHashCode()
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New D().R())
+  Console.WriteLine(New D().H())
+ End Sub
+End Class

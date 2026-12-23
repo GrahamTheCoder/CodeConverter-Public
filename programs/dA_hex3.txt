@@ -1,0 +1,92 @@
+'''' abs
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(Math.Abs(CInt(&H8000S)))
+  Console.WriteLine(CLng(&HFFFFS).GetType().Name)
+  Console.WriteLine(CInt(&HFFFFS).GetType().Name)
+ End Sub
+End Class
+'''' box
+Public Class Prog
+ Shared Sub F(x As Long)
+  Console.WriteLine("L" & x)
+ End Sub
+ Shared Sub F(x As Integer)
+  Console.WriteLine("I" & x)
+ End Sub
+ Public Shared Sub Main()
+  Dim o As Object = CLng(&HFFFFFFFF)
+  Console.WriteLine(o.GetType().Name & o.ToString())
+  F(CLng(&HFFFFFFFF))
+  F(&HFFFFFFFF)
+  Console.WriteLine(CLng(&HFFFFFFFF).ToString())
+  Dim x = CLng(&HFFFFFFFF)
+  Console.WriteLine(x.GetType().Name)
+  Dim t = {CLng(&HFFFFFFFF), 1}
+  Console.WriteLine(t.GetType().Name)
+ End Sub
+End Class
+'''' add
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(CLng(&H80000000) + &H80000000)
+  Dim l As Long = &H80000000, i = 5
+  Console.WriteLine(l + &H80000000)
+  Console.WriteLine(l * &H80000000)
+  Console.WriteLine((&H80000000 + l) >> 1)
+ End Sub
+End Class
+'''' lam
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a As Long() = Enumerable.Range(0, 1).Select(Function(z) As Long
+   Return &HFFFFFFFF
+  End Function).ToArray()
+  Console.WriteLine(a(0))
+  Dim f As Func(Of Long) = Function() &HFFFFFFFF
+  Console.WriteLine(f())
+ End Sub
+End Class
+'''' narrow
+Public Class Prog
+ Public Shared Sub Main()
+  Dim i As Integer = &HFFFFFFFFFFFFFFFF
+  Dim s As Short = &HFFFFFFFF
+  Dim s2 As Short = CShort(&HFFFFFFFF)
+  Dim b As SByte = &HFFFFS
+  Console.WriteLine(i & s & s2 & b)
+  Console.WriteLine(CInt(&HFFFFFFFFFFFFFFFF).GetType().Name)
+ End Sub
+End Class
+'''' narrowconst
+Public Class Prog
+ Const C As Integer = &HFFFFFFFFFFFFFFFF
+ Const L As Long = CLng(&HFFFFFFFF)
+ Enum E As Long
+  A = CLng(&HFFFFFFFF)
+  B = &HFFFFFFFF
+ End Enum
+ Shared Sub P(Optional x As Long = &HFFFFFFFF, Optional o As Object = &HFFFFS)
+  Console.WriteLine(x & o.GetType().Name)
+ End Sub
+ Public Shared Sub Main()
+  P()
+  Console.WriteLine(C & L & E.A & CLng(E.B))
+  Select Case L
+   Case &HFFFFFFFF
+    Console.WriteLine("yes")
+  End Select
+  Dim z = 5L
+  Select Case z
+   Case CLng(&HFFFFFFFF)
+    Console.WriteLine("yes")
+   Case Is > &HFFFFFFFF
+    Console.WriteLine(">")
+  End Select
+  Dim d As Double = CDbl(&HFFFFFFFF), m As Decimal = CDec(&HFFFFFFFF), u As Object = CSng(&HFFFFS)
+  Console.WriteLine(d & m & u & u.GetType().Name & CStr(&HFFFFFFFF) & Hex(&HFFFFFFFF))
+  Console.WriteLine(CObj(-&HFFFFFFFF).GetType().Name)
+  Console.WriteLine(CBool(&HFFFFFFFF))
+  Console.WriteLine(z And Not &HFFFFFFF0)
+ End Sub
+End Class

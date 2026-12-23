@@ -1,0 +1,215 @@
+'''' byref_prop
+Public Class Prog
+ Property V As Integer = 4
+ Function Inc(ByRef i As Integer) As Integer
+  i += 1
+  Return i
+ End Function
+ Sub S()
+  Static a As Integer = Inc(V)
+  a += 10
+  Console.WriteLine(a & "," & V)
+ End Sub
+ Public Shared Sub Main()
+  Dim p As New Prog
+  p.S()
+  p.S()
+ End Sub
+End Class
+'''' now_value
+Public Class Prog
+ Shared C As Integer = 1
+ Shared Sub S()
+  Static a As Integer = C
+  a += 10
+  Console.WriteLine(a)
+ End Sub
+ Public Shared Sub Main()
+  C = 5
+  S()
+  S()
+ End Sub
+End Class
+'''' get_set
+Public Class Prog
+ Shared Function F(s As String) As Integer
+  Console.WriteLine(s)
+  Return 2
+ End Function
+ Shared Property P As Integer
+  Get
+   Static a As Integer = F("get")
+   a += 1
+   Return a
+  End Get
+  Set(value As Integer)
+   Static a As Integer = F("set" & value)
+   a += value
+   Console.WriteLine(a)
+  End Set
+ End Property
+ Public Shared Sub Main()
+  P = 4
+  P = 5
+  Console.WriteLine(P & P)
+ End Sub
+End Class
+'''' overloads
+Public Class Prog
+ Shared Function F(s As String) As Integer
+  Console.WriteLine(s)
+  Return 2
+ End Function
+ Shared Sub S(i As Integer)
+  Static a As Integer = F("1")
+  a += 1
+  Console.WriteLine(a)
+ End Sub
+ Shared Sub S(i As String)
+  Static a As Integer = F("2")
+  a += 10
+  Console.WriteLine(a)
+ End Sub
+ Public Shared Sub Main()
+  S(1)
+  S("")
+  S(1)
+  S("")
+ End Sub
+End Class
+'''' two_asnew
+Public Class T
+ Public n As Integer
+ Sub New()
+  Console.WriteLine("T")
+ End Sub
+End Class
+Public Class Prog
+ Shared Sub S()
+  Static a, b As New T
+  a.n += 1
+  Console.WriteLine(a.n & b.n & (a Is b))
+ End Sub
+ Public Shared Sub Main()
+  Console.WriteLine("m")
+  S()
+  S()
+ End Sub
+End Class
+'''' resume_next
+Public Class Prog
+ Shared Function F() As Integer
+  Throw New Exception("q")
+ End Function
+ Shared Sub S()
+  On Error Resume Next
+  Static a As Integer = F()
+  a += 1
+  Console.WriteLine(a)
+ End Sub
+ Public Shared Sub Main()
+  S()
+  S()
+ End Sub
+End Class
+'''' onerror_goto
+Public Class Prog
+ Shared Function F() As Integer
+  Throw New Exception("q")
+ End Function
+ Shared Sub S()
+  On Error GoTo Er
+  Static a As Integer = F()
+  a += 1
+  Console.WriteLine(a)
+  Exit Sub
+Er:
+  Console.WriteLine(Err.Description)
+ End Sub
+ Public Shared Sub Main()
+  S()
+  S()
+ End Sub
+End Class
+'''' same_name_member
+Public Class Q
+ Public a As Integer = 9
+End Class
+Public Class Prog
+ Shared Sub S(i As Integer)
+  Static a As Integer = i
+  Dim q As New Q
+  q.a += 1
+  Console.WriteLine(a & q.a)
+ End Sub
+ Public Shared Sub Main()
+  S(1)
+  S(2)
+ End Sub
+End Class
+'''' same_name_member_const
+Public Class Q
+ Public a As Integer = 9
+End Class
+Public Class Prog
+ Shared Sub S(i As Integer)
+  Static a As Integer = 4
+  Dim q As New Q
+  q.a += 1
+  Console.WriteLine(a & q.a)
+ End Sub
+ Public Shared Sub Main()
+  S(1)
+  S(2)
+ End Sub
+End Class
+'''' select_case
+Public Class Prog
+ Shared Sub S(i As Integer)
+  Select Case i
+   Case 1
+    Static a As Integer = i * 3
+    a += 1
+    Console.WriteLine(a)
+   Case Else
+    Static b As String = "b" & i
+    b &= "x"
+    Console.WriteLine(b)
+  End Select
+ End Sub
+ Public Shared Sub Main()
+  S(1)
+  S(2)
+  S(1)
+  S(3)
+ End Sub
+End Class
+'''' self_ref
+Public Class Prog
+ Shared Function F(ByRef i As Integer) As Integer
+  Return i + 1
+ End Function
+ Shared Sub S(i As Integer)
+  Static a As Integer = F(a)
+  Console.WriteLine(a)
+ End Sub
+ Public Shared Sub Main()
+  S(1)
+  S(2)
+ End Sub
+End Class
+'''' func_static_as_ret
+Public Class Prog
+ Shared Function F(i As Integer) As Object
+  Static cache As New Dictionary(Of Integer, String)
+  Static arr() As String = {"a", "b"}
+  Static dt As New Date(2020, 1, 1)
+  Static ob
+  If Not cache.ContainsKey(i) Then cache.Add(i, "v" & i)
+  Return cache.Count & arr(0) & dt.Year & (ob Is Nothing)
+ End Function
+ Public Shared Sub Main()
+  Console.WriteLine(F(1))
+  Console.WriteLine(F(2))
+ End Sub
+End Class

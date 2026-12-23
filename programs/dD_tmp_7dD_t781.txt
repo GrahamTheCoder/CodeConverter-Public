@@ -1,0 +1,27 @@
+'''' sv_lambda
+Public Class Prog
+ Public Shared Sub Main()
+  Dim _log = ""
+  Dim fromCast = CType(Sub(i As Integer) _log &= i + 1, Action(Of Object))
+  fromCast("1")
+  Dim handler As EventHandler
+  handler = Sub(sender As String, e As EventArgs) _log &= sender
+  handler("a", EventArgs.Empty)
+  Console.WriteLine(_log)
+ End Sub
+End Class
+'''' sv_addressof
+Public Class Prog
+ Private Shared _log As String
+ Private Shared Sub Log()
+  _log &= "none"
+ End Sub
+ Private Shared Sub Log(value As Integer)
+  _log &= value + 1
+ End Sub
+ Public Shared Sub Main()
+  Dim callback As Action(Of Object) = AddressOf Log
+  callback("1")
+  Console.WriteLine(_log)
+ End Sub
+End Class

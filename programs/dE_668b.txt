@@ -1,0 +1,22 @@
+'''' opt
+Public Class Prog
+ Shared Sub E(Optional y As Date = CDate(Nothing), Optional z As Integer = CInt(Nothing))
+  Console.WriteLine(y.Year & z)
+ End Sub
+ Public Shared Sub Main()
+  E()
+  Dim n As Date? = CDate(Nothing)
+  Dim q = If(CObj(Nothing), CDate(Nothing))
+  Dim t = (CDate(Nothing), 1)
+  Dim a = {CDate(Nothing), Date.MaxValue}
+  Dim l = Function() CDate(Nothing)
+  Console.WriteLine(n.HasValue & q.ToString() & t.Item1.Year & a(0).Year & l().Year)
+  Console.WriteLine("x" & CDate(Nothing))
+  Console.WriteLine(CDate(Nothing) & "x")
+  Select Case CDate(Nothing)
+   Case Date.MinValue
+    Console.WriteLine("min")
+  End Select
+  Console.WriteLine(TypeName(CDate(Nothing)))
+ End Sub
+End Class

@@ -1,0 +1,51 @@
+diff --git a/CodeConverter/CSharp/ExpressionNodeVisitor.cs b/CodeConverter/CSharp/ExpressionNodeVisitor.cs
+index 523e4af..b45042c 100644
+--- a/CodeConverter/CSharp/ExpressionNodeVisitor.cs
++++ b/CodeConverter/CSharp/ExpressionNodeVisitor.cs
+@@ -106,7 +106,9 @@ internal partial class ExpressionNodeVisitor : VBasic.VisualBasicSyntaxVisitor<T
+         return CS.SyntaxFactory.AwaitExpression(await node.Expression.AcceptAsync<ExpressionSyntax>(TriviaConvertingExpressionVisitor));
+     }
+ 
+-    public override async Task<CSharpSyntaxNode> VisitCTypeExpression(VBasic.Syntax.CTypeExpressionSyntax node)
++    public override Task<CSharpSyntaxNode> VisitCTypeExpression(VBasic.Syntax.CTypeExpressionSyntax node) => ConvertCTypeAsync(node);
++
++    private async Task<CSharpSyntaxNode> ConvertCTypeAsync(VBSyntax.CastExpressionSyntax node)
+     {
+         var csharpArg = await node.Expression.AcceptAsync<ExpressionSyntax>(TriviaConvertingExpressionVisitor);
+         var typeInfo = _semanticModel.GetTypeInfo(node.Type);
+@@ -116,6 +118,7 @@ internal partial class ExpressionNodeVisitor : VBasic.VisualBasicSyntaxVisitor<T
+ 
+     public override async Task<CSharpSyntaxNode> VisitDirectCastExpression(VBasic.Syntax.DirectCastExpressionSyntax node)
+     {
++        if (_semanticModel.GetConstantValue(node.Expression) is { HasValue: true, Value: null }) return await ConvertCTypeAsync(node);
+         return await ConvertCastExpressionAsync(node, castToOrNull: node.Type);
+     }
+ 
+@@ -125,14 +128,6 @@ internal partial class ExpressionNodeVisitor : VBasic.VisualBasicSyntaxVisitor<T
+         if (simplifiedOrNull != null) return simplifiedOrNull;
+ 
+         var expressionSyntax = await node.Expression.AcceptAsync<ExpressionSyntax>(TriviaConvertingExpressionVisitor);
+-        if (node.Keyword.IsKind(VBasic.SyntaxKind.CDateKeyword)) {
+-
+-            _extraUsingDirectives.Add("Microsoft.VisualBasic.CompilerServices");
+-            return CS.SyntaxFactory.InvocationExpression(CS.SyntaxFactory.ParseExpression("Conversions.ToDate"), CS.SyntaxFactory.ArgumentList(
+-                CS.SyntaxFactory.SingletonSeparatedList(
+-                    CS.SyntaxFactory.Argument(expressionSyntax))));
+-        }
+-
+         var withConversion = CommonConversions.TypeConversionAnalyzer.AddExplicitConversion(node.Expression, expressionSyntax, false, true, forceTargetType: _semanticModel.GetTypeInfo(node).Type);
+         return node.ParenthesizeIfPrecedenceCouldChange(withConversion); // Use context of outer node, rather than just its exprssion, as the above method call would do if allowed to add parenthesis
+     }
+diff --git a/CodeConverter/CSharp/TypeConversionAnalyzer.cs b/CodeConverter/CSharp/TypeConversionAnalyzer.cs
+index e526046..0750dc0 100644
+--- a/CodeConverter/CSharp/TypeConversionAnalyzer.cs
++++ b/CodeConverter/CSharp/TypeConversionAnalyzer.cs
+@@ -273,7 +273,7 @@ internal class TypeConversionAnalyzer
+     private ExpressionSyntax CreateCast(ExpressionSyntax csNode, ITypeSymbol vbConvertedType)
+     {
+         var typeName = GetTypeSyntax(vbConvertedType);
+-        if (csNode.SkipIntoParens().IsKind(SyntaxKind.DefaultLiteralExpression)) {
++        if (csNode.SkipIntoParens().IsKind(SyntaxKind.DefaultLiteralExpression) || csNode.SkipIntoParens().IsKind(SyntaxKind.NullLiteralExpression) && !vbConvertedType.IsReferenceType) {
+             return SyntaxFactory.DefaultExpression(typeName);
+         }
+         if (csNode.SkipIntoParens() is CastExpressionSyntax cast && cast.Type.IsEquivalentTo(typeName)) {

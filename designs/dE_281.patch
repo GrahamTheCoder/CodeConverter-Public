@@ -1,0 +1,240 @@
+diff --git a/CodeConverter/CSharp/AccessorDeclarationNodeConverter.cs b/CodeConverter/CSharp/AccessorDeclarationNodeConverter.cs
+index 07c42c1..a5efb4e 100644
+--- a/CodeConverter/CSharp/AccessorDeclarationNodeConverter.cs
++++ b/CodeConverter/CSharp/AccessorDeclarationNodeConverter.cs
+@@ -50,10 +50,11 @@ internal class AccessorDeclarationNodeConverter
+ 
+         var explicitInterfaceModifiers = modifiers.RemoveWhere(m => m.IsCsMemberVisibility() || m.IsKind(CS.SyntaxKind.VirtualKeyword, CS.SyntaxKind.AbstractKeyword) || m.IsKind(CS.SyntaxKind.OverrideKeyword, CS.SyntaxKind.NewKeyword));
+         var shouldConvertToMethods = ShouldConvertAsParameterizedProperty(node);
+-        var (initializer, vbType) = await GetVbReturnTypeAsync(node);
+-
++        var vbType = node.AsClause?.Type();
+         var rawType = await vbType.AcceptAsync<CSSyntax.TypeSyntax>(CommonConversions.TriviaConvertingExpressionVisitor)
+                       ?? CS.SyntaxFactory.PredefinedType(CS.SyntaxFactory.Token(CS.SyntaxKind.ObjectKeyword));
++        var initializer = await CommonConversions.ConvertPropertyInitializerAsync(node, rawType);
++        additionalDeclarations.AddRange(CommonConversions.TakeInitializerMethods());
+ 
+         CSSyntax.AccessorListSyntax accessors;
+         if (node.Parent is VBSyntax.PropertyBlockSyntax propertyBlock) {
+@@ -314,30 +315,6 @@ internal class AccessorDeclarationNodeConverter
+         });
+     }
+ 
+-    private async Task<(CSSyntax.EqualsValueClauseSyntax Initializer, VBSyntax.TypeSyntax VbType)> GetVbReturnTypeAsync(VBSyntax.PropertyStatementSyntax node)
+-    {
+-        var initializer = await node.Initializer.AcceptAsync<CSSyntax.EqualsValueClauseSyntax>(CommonConversions.TriviaConvertingExpressionVisitor);
+-        VBSyntax.TypeSyntax vbType;
+-        switch (node.AsClause)
+-        {
+-            case VBSyntax.SimpleAsClauseSyntax c:
+-                vbType = c.Type;
+-                break;
+-            case VBSyntax.AsNewClauseSyntax c:
+-                initializer = CS.SyntaxFactory.EqualsValueClause(
+-                    await c.NewExpression.AcceptAsync<CSSyntax.ExpressionSyntax>(CommonConversions.TriviaConvertingExpressionVisitor));
+-                vbType = VBasic.SyntaxExtensions.Type(c.NewExpression);
+-                break;
+-            case null:
+-                vbType = null;
+-                break;
+-            default:
+-                throw new NotImplementedException($"{node.AsClause.GetType().FullName} not implemented!");
+-        }
+-
+-        return (initializer, vbType);
+-    }
+-
+     private static SyntaxList<CSSyntax.AccessorDeclarationSyntax> GetDelegatingAccessorList(SyntaxToken csIdentifier, CSSyntax.AccessorListSyntax accessors)
+     {
+         var getArrowClause = ExpressionSyntaxExtensions.GetDelegatingClause(null, csIdentifier, false);
+diff --git a/CodeConverter/CSharp/CommonConversions.cs b/CodeConverter/CSharp/CommonConversions.cs
+index bc12f75..2e70192 100644
+--- a/CodeConverter/CSharp/CommonConversions.cs
++++ b/CodeConverter/CSharp/CommonConversions.cs
+@@ -81,7 +81,7 @@ internal class CommonConversions
+     private async Task<(IReadOnlyCollection<VariablesDeclaration> Variables, IReadOnlyCollection<CSharpSyntaxNode> Methods)> SplitVariableDeclarationsInCurrentScopeAsync(
+         VariableDeclaratorSyntax declarator, HashSet<ILocalSymbol> symbolsToSkip, bool preferExplicitType)
+     {
+-        var vbInitValue = GetInitializerToConvert(declarator);
++        var vbInitValue = GetInitializerToConvert(declarator.AsClause, declarator.Initializer);
+         var initializerOrMethodDecl = await vbInitValue.AcceptAsync<CSharpSyntaxNode>(TriviaConvertingExpressionVisitor);
+         var vbInitializerTypeInfo = vbInitValue != null ? SemanticModel.GetTypeInfo(vbInitValue) : default(TypeInfo?);
+         var vbInitializerType = vbInitValue != null ? vbInitializerTypeInfo.Value.Type : default(ITypeSymbol);
+@@ -160,21 +160,9 @@ internal class CommonConversions
+                 ? TypeConversionAnalyzer.AddExplicitConversion(vbInitValue, adjustedInitializerExpr, isConst: declaredConst)
+                 : adjustedInitializerExpr;
+ 
+-            if (isField && !declaredSymbol.IsStatic && !SemanticModel.IsDefinitelyStatic(vbName, vbInitValue)) {
+-                if (!_typeContext.Initializers.HasInstanceConstructorsOutsideThisPart) {
+-                    var lhs = SyntaxFactory.IdentifierName(ConvertIdentifier(vbName.Identifier, sourceTriviaMapKind: SourceTriviaMapKind.None));
+-                    var initializer = await WithHoistedNodesInMethodAsync(vbName, adjustedInitializerExpr, csTypeSyntax, isStatic: false);
+-                    _typeContext.Initializers.AdditionalInstanceInitializers.Add(new Assignment(lhs, CSSyntaxKind.SimpleAssignmentExpression, initializer.WithoutSourceMapping()));
+-                    equalsValueClauseSyntax = null;
+-                } else {
+-                    var returnBlock = await _typeContext.PerScopeState.CreateReturnBlockAsync(vbName, adjustedInitializerExpr, csTypeSyntax, SemanticModel);
+-                    _typeContext.PerScopeState.HoistToParent(new HoistedFunction(GetInitialValueFunctionName(vbName), csTypeSyntax, returnBlock, SyntaxFactory.ParameterList(), isStatic: false));
+-                    equalsValueClauseSyntax = null;
+-                }
+-            } else {
+-                var initializer = isField ? await WithHoistedNodesInMethodAsync(vbName, convertedInitializer, csTypeSyntax, isStatic: true) : convertedInitializer;
+-                equalsValueClauseSyntax = SyntaxFactory.EqualsValueClause(initializer);
+-            }
++            equalsValueClauseSyntax = isField
++                ? await ConvertMemberInitializerAsync(declaredSymbol, vbName, vbName.Identifier, convertedInitializer, csTypeSyntax, SemanticModel.IsDefinitelyStatic(vbName, vbInitValue))
++                : SyntaxFactory.EqualsValueClause(convertedInitializer);
+         }
+         else if (isField || declaredSymbol != null && SemanticModel.IsDefinitelyAssignedBeforeRead(declaredSymbol, vbName))
+         {
+@@ -189,18 +177,59 @@ internal class CommonConversions
+         return equalsValueClauseSyntax;
+     }
+ 
++    public async Task<CSSyntax.EqualsValueClauseSyntax> ConvertPropertyInitializerAsync(VBSyntax.PropertyStatementSyntax node, TypeSyntax type)
++    {
++        if (GetInitializerToConvert(node.AsClause, node.Initializer) is not { } vbValue) return null;
++        _typeContext.PerScopeState.PushScope();
++        try {
++            var value = TypeConversionAnalyzer.AddExplicitConversion(vbValue, await vbValue.AcceptAsync<ExpressionSyntax>(TriviaConvertingExpressionVisitor));
++            return await ConvertMemberInitializerAsync(SemanticModel.GetDeclaredSymbol(node), node, node.Identifier, value, type, SemanticModel.IsDefinitelyStatic(null, vbValue));
++        } finally {
++            _typeContext.PerScopeState.PopScope();
++        }
++    }
++
++    /// <summary>Callers reference these by their final name, so it's the prefix rather than a placeholder</summary>
++    public IReadOnlyCollection<CSSyntax.MemberDeclarationSyntax> TakeInitializerMethods() =>
++        _typeContext.PerScopeState.TakeParameterlessFunctions().Select(f => f.AsInstanceMethod(f.Prefix)).ToArray();
++
++    /// <summary>
++    /// VB runs initializers at the start of the constructor, so they can use the instance. In C# one that does has to be moved there.
++    /// </summary>
++    /// <returns>The initializer to leave on the declaration, or null if it has moved</returns>
++    public async Task<CSSyntax.EqualsValueClauseSyntax> ConvertMemberInitializerAsync(ISymbol member, VisualBasicSyntaxNode vbNode, SyntaxToken vbName, ExpressionSyntax value, TypeSyntax type, bool isDefinitelyStatic)
++    {
++        if (isDefinitelyStatic) return SyntaxFactory.EqualsValueClause(await WithHoistedNodesInMethodAsync(vbNode, vbName, value, type, isStatic: true));
++
++        var constructorParameterNames = member.ContainingType.InstanceConstructors.SelectMany(c => c.Parameters).Select(p => p.Name).ToArray();
++        if (_typeContext.Initializers.HasInstanceConstructorsOutsideThisPart ||
++            value.DescendantNodesAndSelf().OfType<CSSyntax.IdentifierNameSyntax>().Any(id => constructorParameterNames.Contains(id.Identifier.ValueText))) {
++            var returnBlock = await _typeContext.PerScopeState.CreateReturnBlockAsync(vbNode, value, type, SemanticModel);
++            _typeContext.PerScopeState.HoistToParent(new HoistedFunction(GetInitialValueFunctionName(vbName), type, returnBlock, SyntaxFactory.ParameterList(), isStatic: false));
++            value = SyntaxFactory.InvocationExpression(ValidSyntaxFactory.IdentifierName(GetInitialValueFunctionName(vbName)));
++        } else {
++            value = await WithHoistedNodesInMethodAsync(vbNode, vbName, value, type, isStatic: false);
++        }
++        var name = SyntaxFactory.IdentifierName(ConvertIdentifier(vbName, sourceTriviaMapKind: SourceTriviaMapKind.None));
++        ExpressionSyntax lhs = constructorParameterNames.Contains(name.Identifier.ValueText)
++            ? SyntaxFactory.MemberAccessExpression(CSSyntaxKind.SimpleMemberAccessExpression, SyntaxFactory.ThisExpression(), name)
++            : name;
++        _typeContext.Initializers.AdditionalInstanceInitializers.Add(new Assignment(lhs, CSSyntaxKind.SimpleAssignmentExpression, value.WithoutSourceMapping()));
++        return null;
++    }
++
+     /// <summary>
+     /// Temporaries for ByRef arguments (and their write-backs) need statements, which a field initializer can't contain.
+     /// A method keeps them together with the initializer whether it stays on the field or moves to the constructor.
+     /// It must be static to be called from a field initializer, and an instance method to read instance members from the constructor.
+     /// </summary>
+-    private async Task<ExpressionSyntax> WithHoistedNodesInMethodAsync(VBSyntax.ModifiedIdentifierSyntax vbName, ExpressionSyntax initializer, TypeSyntax type, bool isStatic)
++    private async Task<ExpressionSyntax> WithHoistedNodesInMethodAsync(VisualBasicSyntaxNode vbNode, SyntaxToken vbName, ExpressionSyntax initializer, TypeSyntax type, bool isStatic)
+     {
+         if (!_typeContext.PerScopeState.HasHoistedNodes) return initializer;
+ 
+-        var body = await _typeContext.PerScopeState.CreateReturnBlockAsync(vbName, initializer, type, SemanticModel);
+-        var baseMethodName = GetInitializerMethodName(initializer, ConvertIdentifier(vbName.Identifier).ValueText);
+-        var methodName = NameGenerator.CS.GetUniqueVariableNameInScope(SemanticModel, new HashSet<string>(), vbName, baseMethodName);
++        var body = await _typeContext.PerScopeState.CreateReturnBlockAsync(vbNode, initializer, type, SemanticModel);
++        var baseMethodName = GetInitializerMethodName(initializer, ConvertIdentifier(vbName).ValueText);
++        var methodName = NameGenerator.CS.GetUniqueVariableNameInScope(SemanticModel, new HashSet<string>(), vbNode, baseMethodName);
+         _typeContext.PerScopeState.HoistToParent(new HoistedFunction(methodName, type, body, SyntaxFactory.ParameterList(), isStatic));
+         return SyntaxFactory.InvocationExpression(ValidSyntaxFactory.IdentifierName(methodName));
+     }
+@@ -217,9 +246,9 @@ internal class CommonConversions
+     /// In CS we need to lift non-static initializers to the constructor. But for partial classes these can be in different files.
+     /// Rather than re-architect to allow communication between files, we create an initializer function, and call it from the other part, and just hope the name doesn't clash.
+     /// </remarks>
+-    public static string GetInitialValueFunctionName(VBSyntax.ModifiedIdentifierSyntax vbName)
++    public static string GetInitialValueFunctionName(SyntaxToken vbName)
+     {
+-        return "initial" + vbName.Identifier.ValueText.ToPascalCase();
++        return "initial" + vbName.ValueText.ToPascalCase();
+     }
+ 
+     private CSSyntax.VariableDeclarationSyntax CreateVariableDeclaration(bool preferExplicitType,
+@@ -307,13 +336,8 @@ internal class CommonConversions
+         });
+     }
+ 
+-    private static VBSyntax.ExpressionSyntax GetInitializerToConvert(VariableDeclaratorSyntax declarator)
+-    {
+-        return declarator.AsClause?.TypeSwitch(
+-            (VBSyntax.SimpleAsClauseSyntax _) => declarator.Initializer?.Value,
+-            (VBSyntax.AsNewClauseSyntax c) => c.NewExpression
+-        ) ?? declarator.Initializer?.Value;
+-    }
++    public static VBSyntax.ExpressionSyntax GetInitializerToConvert(VBSyntax.AsClauseSyntax asClause, VBSyntax.EqualsValueSyntax initializer) =>
++        asClause is VBSyntax.AsNewClauseSyntax asNew ? asNew.NewExpression : initializer?.Value;
+ 
+     private async Task<CSharpSyntaxNode> GetInitializerFromNameAndTypeAsync(ITypeSymbol typeSymbol,
+         VBSyntax.ModifiedIdentifierSyntax name, CSharpSyntaxNode initializer)
+diff --git a/CodeConverter/CSharp/DeclarationNodeVisitor.cs b/CodeConverter/CSharp/DeclarationNodeVisitor.cs
+index a8b1099..7143b45 100644
+--- a/CodeConverter/CSharp/DeclarationNodeVisitor.cs
++++ b/CodeConverter/CSharp/DeclarationNodeVisitor.cs
+@@ -257,11 +257,9 @@ internal class DeclarationNodeVisitor : VBasic.VisualBasicSyntaxVisitor<Task<CSh
+         IEnumerable<MemberDeclarationSyntax> WithAdditionalMembers(IEnumerable<MemberDeclarationSyntax> convertedMembers)
+         {
+             var otherPartsOfType = GetAllPartsOfType(namedTypeSymbol).ToArray();
+-            var constructorFieldInitializersFromOtherParts = otherPartsOfType
+-                .Where(t => (!Equals(t.Type.SyntaxTree.FilePath, _semanticModel.SyntaxTree.FilePath) ||
+-                             !t.Type.Span.Equals(parentType.Span)))
+-                .SelectMany(r => GetFieldsIdentifiersWithInitializer(r.Type, r.SemanticModel));
+-            additionalInitializers.AdditionalInstanceInitializers.AddRange(constructorFieldInitializersFromOtherParts);
++            var partIndex = Array.FindIndex(otherPartsOfType, t => t.Type.Span == parentType.Span && t.Type.SyntaxTree.FilePath == _semanticModel.SyntaxTree.FilePath);
++            additionalInitializers.AdditionalInstanceInitializers.InsertRange(0, otherPartsOfType.Take(partIndex).SelectMany(p => GetMovedInitializers(p.Type, p.SemanticModel)));
++            additionalInitializers.AdditionalInstanceInitializers.AddRange(otherPartsOfType.Skip(partIndex + 1).SelectMany(p => GetMovedInitializers(p.Type, p.SemanticModel)));
+             if (additionalInitializers.DesignerGeneratedInitializeComponentOrNull is {}) {
+                 // Constructor event handlers not required since they'll be inside InitializeComponent - see other use of IsDesignerGeneratedTypeWithInitializeComponent
+                 if (additionalInitializers.IsBestPartToAddTypeInit) convertedMembers = convertedMembers.Concat(methodsWithHandles.CreateDelegatingMethodsRequiredByInitializeComponent());
+@@ -285,18 +283,20 @@ internal class DeclarationNodeVisitor : VBasic.VisualBasicSyntaxVisitor<Task<CSh
+             .Select(t => (Type: t, SemanticModel: _vbCompilation.GetSemanticModel(t.SyntaxTree)));
+     }
+ 
+-    private IEnumerable<Assignment> GetFieldsIdentifiersWithInitializer(VBSyntax.TypeBlockSyntax tbs, SemanticModel semanticModel)
++    private IEnumerable<Assignment> GetMovedInitializers(VBSyntax.TypeBlockSyntax tbs, SemanticModel semanticModel)
+     {
+-        return tbs.Members.OfType<VBSyntax.FieldDeclarationSyntax>()
+-            .SelectMany(f => f.Declarators.SelectMany(d => d.Names.Select(n => (n, d.Initializer))))
+-            .Where(f => !semanticModel.IsDefinitelyStatic(f.n, f.Initializer?.Value))
+-            .Select(CreateInitializer);
++        return tbs.Members.SelectMany(m => m switch {
++            VBSyntax.FieldDeclarationSyntax f => f.Declarators.SelectMany(d => d.Names
++                .Where(n => !semanticModel.IsDefinitelyStatic(n, CommonConversions.GetInitializerToConvert(d.AsClause, d.Initializer))).Select(n => n.Identifier)),
++            VBSyntax.PropertyStatementSyntax p when !semanticModel.IsDefinitelyStatic(null, CommonConversions.GetInitializerToConvert(p.AsClause, p.Initializer)) => new[] { p.Identifier },
++            _ => Array.Empty<SyntaxToken>()
++        }).Select(CreateInitializer);
+     }
+ 
+-    private Assignment CreateInitializer((VBSyntax.ModifiedIdentifierSyntax n, VBSyntax.EqualsValueSyntax Initializer) f)
++    private Assignment CreateInitializer(SyntaxToken vbName)
+     {
+-        var csId = CommonConversions.ConvertIdentifier(f.n.Identifier);
+-        string initializerFunctionName = CommonConversions.GetInitialValueFunctionName(f.n);
++        var csId = CommonConversions.ConvertIdentifier(vbName);
++        string initializerFunctionName = CommonConversions.GetInitialValueFunctionName(vbName);
+         var invocation = CS.SyntaxFactory.InvocationExpression(ValidSyntaxFactory.IdentifierName((initializerFunctionName)), CS.SyntaxFactory.ArgumentList());
+         return new Assignment(ValidSyntaxFactory.IdentifierName(csId), CS.SyntaxKind.SimpleAssignmentExpression, invocation);
+     }
+diff --git a/CodeConverter/CSharp/SemanticModelExtensions.cs b/CodeConverter/CSharp/SemanticModelExtensions.cs
+index 1230e28..bbb084b 100644
+--- a/CodeConverter/CSharp/SemanticModelExtensions.cs
++++ b/CodeConverter/CSharp/SemanticModelExtensions.cs
+@@ -43,7 +43,7 @@ internal static class SemanticModelExtensions
+     /// </summary>
+     public static bool IsDefinitelyStatic(this SemanticModel semanticModel, VBSyntax.ModifiedIdentifierSyntax vbName, VBSyntax.ExpressionSyntax vbInitValue)
+     {
+-        var arrayBoundExpressions = vbName.ArrayBounds != null ? vbName.ArrayBounds.Arguments.Select(a => a.GetExpression()) : Enumerable.Empty<VBSyntax.ExpressionSyntax>();
++        var arrayBoundExpressions = vbName?.ArrayBounds != null ? vbName.ArrayBounds.Arguments.Select(a => a.GetExpression()) : Enumerable.Empty<VBSyntax.ExpressionSyntax>();
+         var expressions = vbInitValue.Yield().Concat(arrayBoundExpressions).Where(x => x != null).ToArray();
+         return expressions.All(e => semanticModel.IsDefinitelyStatic(e));
+     }

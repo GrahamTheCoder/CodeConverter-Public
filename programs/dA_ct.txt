@@ -1,0 +1,104 @@
+'''' selwj
+Option Compare Text
+Public Class Prog
+ Shared Sub T(s As String)
+  Dim wj = ChrW(&H2060) & ""
+  Select Case s
+   Case wj
+    Console.WriteLine("wj")
+   Case Else
+    Console.WriteLine("else")
+  End Select
+  Select Case s
+   Case wj & ""
+    Console.WriteLine("wj")
+   Case ""
+    Console.WriteLine("empty")
+   Case Nothing
+    Console.WriteLine("nothing")
+   Case Else
+    Console.WriteLine("else")
+  End Select
+  Select Case s
+   Case "a", "B"
+    Console.WriteLine("ab")
+   Case Nothing
+    Console.WriteLine("nothing")
+   Case Else
+    Console.WriteLine("else")
+  End Select
+ End Sub
+ Public Shared Sub Main()
+  For Each s In {Nothing, "", ChrW(&H2060) & "", "A", "b", "C", "y"}
+   T(s)
+  Next
+ End Sub
+End Class
+'''' charempty
+Option Compare Text
+Public Class Prog
+ Public Shared Sub Main()
+  For Each c In {ChrW(&H2060), ChrW(0), "a"c}
+   Console.WriteLine((c = "") & (c = String.Empty) & (c <> "") & ("" = c) & (c = Nothing))
+  Next
+  Dim n As Char? = Nothing
+  Console.WriteLine(n Is Nothing)
+ End Sub
+End Class
+'''' selobjstr
+Option Compare Text
+Public Class Prog
+ Shared Sub T(s As String, k As String)
+  Select Case s
+   Case k
+    Console.WriteLine("k")
+   Case Else
+    Console.WriteLine("else")
+  End Select
+ End Sub
+ Public Shared Sub Main()
+  T(Nothing, Nothing)
+  T(Nothing, "")
+  T("", Nothing)
+  T("a", Nothing)
+  T(Nothing, "c")
+  T("d", "D")
+ End Sub
+End Class
+'''' selchars
+Option Compare Text
+Public Class Prog
+ Shared Function F() As String
+  Console.WriteLine("once")
+  Return Nothing
+ End Function
+ Public Shared Sub Main()
+  Dim cs As Char() = {"a"c, "b"c}
+  Select Case cs
+   Case "AB"
+    Console.WriteLine("ab")
+   Case Else
+    Console.WriteLine("else")
+  End Select
+  Select Case "x"c
+   Case "X"
+    Console.WriteLine("x")
+   Case Else
+    Console.WriteLine("else")
+  End Select
+  Select Case F()
+   Case "a"
+    Console.WriteLine("a")
+   Case "", "b"
+    Console.WriteLine("empty")
+  End Select
+  Select Case Nothing & F()
+   Case Nothing
+    Console.WriteLine("n")
+  End Select
+  Select Case "A"
+   Case "a"
+    Console.WriteLine("lit")
+  End Select
+ End Sub
+End Class
