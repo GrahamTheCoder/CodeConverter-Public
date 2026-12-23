@@ -535,12 +535,12 @@ internal class TypeConversionAnalyzer
 
     /// <summary>
     /// Convert rounds half to even and throws on overflow like VB, whereas casting the result of Math.Round gives an arbitrary value.
-    /// In an expression tree the cast is kept, since EF6 and EF Core's Sqlite provider can't translate Convert.
+    /// The cast is kept if the project has VB's overflow checks turned off, and in an expression tree, since EF6 and EF Core's Sqlite provider can't translate Convert.
     /// </summary>
     private MemberAccessExpressionSyntax GetRoundMethod(VBSyntax.ExpressionSyntax vbNode, ITypeSymbol targetType)
     {
         _extraUsingDirectives.Add(nameof(System));
-        if (_vbNullableExpressionsConverter.IsWithinExpressionTree) return (MemberAccessExpressionSyntax)ValidSyntaxFactory.MemberAccess(nameof(Math), nameof(Math.Round));
+        if (!_semanticModel.Compilation.Options.CheckOverflow || _vbNullableExpressionsConverter.IsWithinExpressionTree) return (MemberAccessExpressionSyntax)ValidSyntaxFactory.MemberAccess(nameof(Math), nameof(Math.Round));
         var convertMethodName = $"To{SmallIntegerOperatorPromotion.GetUnderlyingNumericType(targetType).Name}";
         // e.g. by an implementation of IValueConverter.Convert
         var isConvertHidden = _semanticModel.LookupSymbols(vbNode.SpanStart, name: nameof(Convert)).Any(s => s.ToDisplayString() != typeof(Convert).FullName);

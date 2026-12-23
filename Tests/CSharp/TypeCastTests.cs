@@ -1702,11 +1702,11 @@ public partial class C
     public async Task FractionalToIntegralWhereMemberHidesConvertClassAsync()
     {
         await TestConversionVisualBasicToCSharpAsync(
-            @"Public Function Convert(d As Double?) As Integer?
+            @"Public Function Convert(d As Double) As Integer
     Return d
-End Function", @"public int? Convert(double? d)
+End Function", @"public int Convert(double d)
 {
-    return d.HasValue ? System.Convert.ToInt32(d.Value) : null;
+    return System.Convert.ToInt32(d);
 }");
     }
 
