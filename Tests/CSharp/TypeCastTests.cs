@@ -191,6 +191,14 @@ public partial class AShape
     }
 
     [Fact]
+    public async Task Issue1212_EnumToTypeConvertedFromIntegerAsync()
+    {
+        await TestConversionVisualBasicToCSharpAsync(
+            @"Dim number As System.Numerics.BigInteger = DayOfWeek.Friday",
+            @"System.Numerics.BigInteger number = (System.Numerics.BigInteger)(int)DayOfWeek.Friday;", expectSurroundingBlock: true);
+    }
+
+    [Fact]
     public async Task CTypeFractionalAndBooleanToIntegralsAsync()
     {
         await TestConversionVisualBasicToCSharpAsync(

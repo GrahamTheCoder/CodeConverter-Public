@@ -2351,6 +2351,30 @@ Public Class CastTests
         Assert.Equal("Second", enumString)
     End Sub
 
+    <Fact>
+    Sub TestConversionsAroundUserDefinedCType()
+        Dim money As Money = 0.6 ' Rounds to an Integer before converting to Money
+        Assert.Equal(1, money.Amount)
+
+        Dim text As String = money ' Converts to an Integer, then to a String
+        Assert.Equal("1", text)
+
+        Dim enumValue As TestEnum = money
+        Assert.Equal(TestEnum.Second, enumValue)
+    End Sub
+
+    Private Structure Money
+        Public Amount As Integer
+
+        Public Shared Widening Operator CType(amount As Integer) As Money
+            Return New Money With {.Amount = amount}
+        End Operator
+
+        Public Shared Widening Operator CType(money As Money) As Integer
+            Return money.Amount
+        End Operator
+    End Structure
+
     Private Function CTypeToDouble(input As Object) As Decimal?
         Return CType(input, Double?)
     End Function
