@@ -53,6 +53,7 @@ public class VBToCSConversion : ILanguageConversion
             (@"\.vb""", @".cs"""),
             (@"\.vb<", @".cs<"),
             (@"<\s*Generator\s*>\s*VbMyResourcesResXFileCodeGenerator\s*</\s*Generator\s*>", @"<Generator>ResXFileCodeGenerator</Generator>"),
+            (@"<\s*Generator\s*>\s*MyApplicationCodeGenerator\s*</\s*Generator\s*>", ""), // Only exists for VB
             (@"(<\s*CustomToolNamespace\s*>)(.*</\s*CustomToolNamespace\s*>)", @$"$1{rootNamespaceDot}$2"), // <CustomToolNamespace>My.Resources</CustomToolNamespace>
         };
     }
