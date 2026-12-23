@@ -1,4 +1,4 @@
-﻿Option Compare Text 'Copy paste of StringEqualityTests.vb with just this line added at the top
+﻿Option Compare Text 'Copy paste of StringEqualityTests.vb with this line and the first test added
 
 Imports System
 Imports System.Linq
@@ -6,6 +6,14 @@ Imports Xunit
 
 
 Public Class StringEqualityTests
+
+    <Fact> 'https://github.com/icsharpcode/CodeConverter/issues/1089
+    Public Sub InvisibleCharactersEqualAnEmptyStringButNotNothing()
+        Dim wordJoiner = ChrW(&H2060) & ""
+        Assert.True(wordJoiner = "")
+        Assert.False(wordJoiner = Nothing)
+        Assert.False(wordJoiner = nullString)
+    End Sub
 
     <Fact>
     Public Sub TestStringComparison()
