@@ -1296,7 +1296,7 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
                                                                          vbEquality.VbCoerceToNonNullString(vbExpr, csSwitchExpr, switchExprTypeInfo, true, s.Value, originalExpressionSyntax, caseTypeInfo, false).rhs != originalExpressionSyntax);
 
                     // CSharp requires an explicit cast from the base type (e.g. int) in most cases switching on an enum
-                    var isBooleanCase = caseTypeInfo.Type?.SpecialType == SpecialType.System_Boolean;
+                    var isBooleanCase = !isObjectComparison && caseTypeInfo.Type?.SpecialType == SpecialType.System_Boolean;
                     bool enumRelated = IsEnumOrNullableEnum(switchExprTypeInfo.ConvertedType) || IsEnumOrNullableEnum(caseTypeInfo.Type);
                     bool convertingEnum = IsEnumOrNullableEnum(switchExprTypeInfo.ConvertedType) ^ IsEnumOrNullableEnum(caseTypeInfo.Type);
                     var csExpressionToUse = !isObjectComparison && !isBooleanCase && (convertingEnum || !enumRelated && correctTypeExpressionSyntax.IsConst)

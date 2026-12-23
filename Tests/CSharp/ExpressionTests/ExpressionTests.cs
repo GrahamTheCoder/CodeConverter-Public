@@ -2528,6 +2528,8 @@ public partial class Test
                 j = 3
             Case > 4
                 j = 4
+            Case True ' Only matches when o equals True
+                j = 5
             Case Else
                 j = -1
         End Select
@@ -2554,6 +2556,9 @@ public partial class SelectObjectCaseIntegerTest
                 break;
             case var case3 when Operators.ConditionalCompareObjectGreater(case3, 4, false):
                 j = 4;
+                break;
+            case var case4 when Operators.ConditionalCompareObjectEqual(case4, true, false): // Only matches when o equals True
+                j = 5;
                 break;
             default:
                 j = -1;
