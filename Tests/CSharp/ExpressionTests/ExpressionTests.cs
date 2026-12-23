@@ -2276,7 +2276,8 @@ internal static partial class Module1
                     activity = 4
             End Select
     End Sub
-End Class", @"
+End Class", @"using Microsoft.VisualBasic.CompilerServices; // Install-Package Microsoft.VisualBasic
+
 public partial class EnumTest
 {
     public enum UserInterface
@@ -2291,7 +2292,7 @@ public partial class EnumTest
         int activity = 0;
         switch (ui)
         {
-            case object _ when ui is null:
+            case var @case when @case == (UserInterface?)Conversions.ToInteger(ui is null):
                 activity = 1;
                 break;
             case UserInterface.Spectrum:
@@ -2531,6 +2532,42 @@ public partial class Test
     }
 
     [Fact]
+    public async Task SelectCaseComputedBooleanAsync()
+    {
+        await TestConversionVisualBasicToCSharpAsync(@"Dim n = 3
+Select Case n > 5
+    Case n = 3 ' Doesn't match, since n > 5 is False
+        n = 0
+End Select", @"{
+    int n = 3;
+    switch (n > 5)
+    {
+        case var @case when @case == (n == 3): // Doesn't match, since n > 5 is False
+            n = 0;
+            break;
+    }
+}");
+    }
+
+    [Fact]
+    public async Task SelectCaseEnumWithNullableIntegerAsync()
+    {
+        await TestConversionVisualBasicToCSharpAsync(@"Dim n As Integer? = Nothing
+Select Case DayOfWeek.Monday
+    Case n
+        n = 0
+End Select", @"{
+    int? n = default;
+    switch (DayOfWeek.Monday)
+    {
+        case var @case when @case == (DayOfWeek?)n:
+            n = 0;
+            break;
+    }
+}");
+    }
+
+    [Fact]
     public async Task SelectCaseObjectCaseIntegerAsync()
     {
         await TestConversionVisualBasicToCSharpAsync(
@@ -2548,6 +2585,8 @@ public partial class Test
                 j = 3
             Case > 4
                 j = 4
+            Case True ' Only matches when o equals True
+                j = 5
             Case Else
                 j = -1
         End Select
@@ -2574,6 +2613,9 @@ public partial class SelectObjectCaseIntegerTest
                 break;
             case var case3 when Operators.ConditionalCompareObjectGreater(case3, 4, false):
                 j = 4;
+                break;
+            case var case4 when Operators.ConditionalCompareObjectEqual(case4, true, false): // Only matches when o equals True
+                j = 5;
                 break;
             default:
                 j = -1;
