@@ -2356,8 +2356,9 @@ Public Class CastTests
         Dim money As Money = 0.6 ' Rounds to an Integer before converting to Money
         Assert.Equal(1, money.Amount)
 
-        Dim text As String = money ' Converts to an Integer, then to a String
-        Assert.Equal("1", text)
+        Dim amount As Decimal = 2.5D
+        Dim complex As System.Numerics.Complex = amount ' C# has no implicit Decimal to Double conversion
+        Assert.Equal(2.5, complex.Real)
 
         Dim enumValue As TestEnum = money
         Assert.Equal(TestEnum.Second, enumValue)

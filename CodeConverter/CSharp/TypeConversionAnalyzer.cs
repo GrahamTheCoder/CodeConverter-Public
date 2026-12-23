@@ -234,7 +234,7 @@ internal class TypeConversionAnalyzer
             case TypeConversionKind.NullableBool:
                 return csNode.EqualsTrue();
             case TypeConversionKind.StringToCharArray:
-                var memberAccessExpressionSyntax = SyntaxFactory.MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, csNode, ValidSyntaxFactory.IdentifierName(nameof(string.ToCharArray)));
+                var memberAccessExpressionSyntax = SyntaxFactory.MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, csNode.AddParensUnlessPrimary(), ValidSyntaxFactory.IdentifierName(nameof(string.ToCharArray)));
                 return SyntaxFactory.InvocationExpression(memberAccessExpressionSyntax,
                     SyntaxFactory.ArgumentList());
             case TypeConversionKind.DelegateConstructor:
@@ -350,7 +350,9 @@ internal class TypeConversionAnalyzer
     /// whereas C# only does so with a standard conversion.
     /// </summary>
     private bool IsStandardConversionInCSharp(ITypeSymbol from, ITypeSymbol to) =>
-        ClassifyVbConversion(from, to) is { IsWidening: true, IsString: false } && !from.IsEnumType();
+        GetCSType(from) is { } csFrom && GetCSType(to) is { } csTo
+            ? _csCompilation.ClassifyConversion(csFrom, csTo).IsImplicit
+            : ClassifyVbConversion(from, to).IsWidening;
 
     /// <remarks>
     /// An operator C# promotes to int is still an int here unless <see cref="CastPromotedOperatorResultIfNeeded"/> cast it back
