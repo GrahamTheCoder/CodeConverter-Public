@@ -84,7 +84,8 @@ public class VBToCSConversion : ILanguageConversion
         const string fileName = "Application.xaml";
         if (xmlDoc.Root.Attribute("Sdk") == null || xmlDoc.Descendants(xmlNs + "ApplicationDefinition").Any() ||
             !File.Exists(Path.Combine(_vbToCsProjectContentsConverter.SourceProject.GetDirectoryPath(), fileName))) return;
-        xmlDoc.Root.Add(new XElement(xmlNs + "ItemGroup", new XElement(xmlNs + "ApplicationDefinition", new XAttribute("Include", fileName))));
+        xmlDoc.Root.Add(new XElement(xmlNs + "ItemGroup", new XElement(xmlNs + "ApplicationDefinition",
+            new XAttribute("Include", fileName), new XAttribute("Condition", "'$(EnableDefaultApplicationDefinition)' != 'false'"))));
     }
 
     private static void AddVisualBasicReference(XDocument xmlDoc, XNamespace xmlNs)

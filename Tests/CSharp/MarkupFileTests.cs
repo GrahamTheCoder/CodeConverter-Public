@@ -129,13 +129,13 @@ End Class");
     }
 
     [Fact]
-    public async Task ApplicationDefinitionIsExplicitAsync()
+    public async Task ApplicationDefinitionIsExplicitUnlessDisabledAsync()
     {
         WriteFile("Application.xaml", "<Application />");
 
         await ConvertProjectAsync();
 
-        Assert.Contains(@"<ApplicationDefinition Include=""Application.xaml"" />", ReadFile("Project.csproj"));
+        Assert.Contains(@"<ApplicationDefinition Include=""Application.xaml"" Condition=""'$(EnableDefaultApplicationDefinition)' != 'false'"" />", ReadFile("Project.csproj"));
     }
 
     [Theory]
