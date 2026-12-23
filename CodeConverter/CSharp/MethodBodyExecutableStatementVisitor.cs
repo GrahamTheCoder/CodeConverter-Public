@@ -1415,9 +1415,6 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
         return false;
     }
 
-    private static bool IsEnumOrNullableEnum(ITypeSymbol convertedType) =>
-        convertedType?.IsEnumType() == true || convertedType?.GetNullableUnderlyingType()?.IsEnumType() == true;
-
     /// <summary>
     /// When the switch expression is an enum, C# does not support &lt;= comparisons directly on enum values.
     /// Cast both sides to the enum's underlying integer type so the comparison compiles.
