@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using ICSharpCode.CodeConverter.CommandLine;
 using ICSharpCode.CodeConverter.Common;
 using ICSharpCode.CodeConverter.CSharp;
+using ICSharpCode.CodeConverter.Tests.TestRunners;
 using ICSharpCode.CodeConverter.Util;
 using Microsoft.CodeAnalysis;
 using Xunit;
@@ -13,7 +14,7 @@ using Xunit;
 namespace ICSharpCode.CodeConverter.Tests.CSharp;
 
 /// <summary>
-/// Markup is overwritten in place, so everything but the converted attribute values must be preserved byte for byte
+/// Converts a project in place in a temporary directory, since markup is overwritten
 /// </summary>
 public sealed class MarkupFileTests : IDisposable
 {
@@ -21,42 +22,160 @@ public sealed class MarkupFileTests : IDisposable
 
     public void Dispose() => _dir.Delete(true);
 
+    [Fact]
+    public async Task XamlAndItsCodeBehindAsync()
+    {
+        WriteFile("Page.xaml", @"<Page x:Class=""ns.page"" x:ClassModifier=""Friend""><Ticker x:Name=""T1"" x:FieldModifier=""Private"" /></Page>");
+        WriteFile("obj/Page.g.i.vb", @"Namespace Ns
+    <Microsoft.VisualBasic.CompilerServices.DesignerGenerated> Partial Class Page
+        Friend WithEvents T1 As Ticker
+        Sub InitializeComponent()
+            Me.T1 = New Ticker
+        End Sub
+    End Class
+    <Microsoft.VisualBasic.CompilerServices.DesignerGenerated> Partial Class ExplicitConstructor
+        Friend WithEvents T2 As Ticker
+        Sub InitializeComponent()
+            Me.T2 = New Ticker
+        End Sub
+    End Class
+End Namespace
+Class Ticker
+    Event Tick()
+    Sub Start()
+    End Sub
+End Class
+Namespace Global.Microsoft.VisualBasic.CompilerServices ' Not public in the test's references
+    Class DesignerGeneratedAttribute
+        Inherits System.Attribute
+    End Class
+End Namespace");
+        WriteFile("Page.xaml.vb", @"Namespace Ns
+    Class Page
+        Sub Page() Handles T1.Tick
+        End Sub
+    End Class
+    Class Derived
+        Inherits Page
+        Sub OnTick() Handles T1.Tick
+        End Sub
+    End Class
+    Class ExplicitConstructor
+        Sub New()
+            InitializeComponent()
+            T2.Start() ' May raise the event, so must come after the subscription
+        End Sub
+        Sub OnTick() Handles T2.Tick
+        End Sub
+    End Class
+End Namespace");
+
+        await ConvertProjectAsync();
+
+        Assert.Equal(@"<Page x:Class=""Root.Ns.PageType"" x:ClassModifier=""internal""><Ticker x:Name=""T1"" x:FieldModifier=""private"" /></Page>", ReadFile("Page.xaml"));
+        OurAssert.EqualIgnoringNewlines(@"
+namespace Root.Ns
+{
+    internal partial class PageType
+    {
+        public PageType()
+        {
+            InitializeComponent();
+            T1.Tick += Page;
+        }
+        public void Page()
+        {
+        }
+    }
+    class Derived : PageType
+    {
+        public Derived()
+        {
+            T1.Tick += OnTick;
+        }
+        public void OnTick()
+        {
+        }
+    }
+    internal partial class ExplicitConstructor
+    {
+        public ExplicitConstructor()
+        {
+            this.InitializeComponent();
+            T2.Tick += OnTick;
+            this.T2.Start(); // May raise the event, so must come after the subscription
+        }
+        public void OnTick()
+        {
+        }
+    }
+}", ReadFile("Page.xaml.cs"));
+    }
+
+    [Fact]
+    public async Task ApplicationDefinitionIsExplicitAsync()
+    {
+        WriteFile("Application.xaml", "<Application />");
+
+        await ConvertProjectAsync();
+
+        Assert.Contains(@"<ApplicationDefinition Include=""Application.xaml"" />", ReadFile("Project.csproj"));
+    }
+
     [Theory]
     [InlineData("utf-8", false)]
     [InlineData("utf-8", true)]
     [InlineData("utf-16", true)]
     public async Task EncodingAndLineEndingsArePreservedAsync(string encodingName, bool hasByteOrderMark)
     {
-        byte[] Encode(string s) => (hasByteOrderMark ? Encoding.GetEncoding(encodingName).GetPreamble() : []).Concat(Encoding.GetEncoding(encodingName).GetBytes(s)).ToArray();
+        const string rest = "\n<p>é</p>\r\n";
+        var encoding = Encoding.GetEncoding(encodingName);
+        byte[] Encode(string s) => (hasByteOrderMark ? encoding.GetPreamble() : []).Concat(encoding.GetBytes(s)).ToArray();
 
-        var once = await ConvertMarkupAsync(Encode("<%@ Page Inherits='page' %>\n<p>é</p>\r\n"));
-        var twice = await ConvertMarkupAsync(once);
+        var once = await ConvertMarkupAsync("Page.aspx", Encode("<%@ Page CodeBehind='Page.aspx.vb'\n Inherits='Root.page' %>" + rest));
+        var twice = await ConvertMarkupAsync("Page.aspx", once);
 
-        Assert.Equal(Encode("<%@ Page Inherits='Page' %>\n<p>é</p>\r\n"), once);
+        Assert.Equal(Encode("<%@ Page CodeBehind='Page.aspx.cs'\n Inherits='Root.Page' %>" + rest), once);
         Assert.Equal(once, twice);
     }
 
-    [Fact]
-    public async Task UndecodableFileIsLeftAloneAsync()
+    [Theory]
+    [InlineData("Page.aspx", "iso-8859-1")] // Not decodable as UTF-8
+    public async Task OtherFilesAreLeftAloneAsync(string fileName, string encodingName)
     {
-        var windows1252 = Encoding.Latin1.GetBytes("<%@ Page Inherits='page' %><p>é</p>");
-        Assert.Equal(windows1252, await ConvertMarkupAsync(windows1252));
+        var original = Encoding.GetEncoding(encodingName).GetBytes("<%@ Page Inherits='Root.page' %>é");
+        Assert.Equal(original, await ConvertMarkupAsync(fileName, original));
     }
 
-    private async Task<byte[]> ConvertMarkupAsync(byte[] markup)
+    private async Task<byte[]> ConvertMarkupAsync(string fileName, byte[] markup)
     {
-        string PathTo(string fileName) => Path.Combine(_dir.FullName, fileName);
-        await File.WriteAllBytesAsync(PathTo("Page.aspx"), markup);
-        await File.WriteAllTextAsync(PathTo("Web.vbproj"), "<Project />");
+        File.WriteAllBytes(PathTo(fileName), markup);
+        WriteFile(fileName + ".vb", "Class Page\r\nEnd Class");
+        await ConvertProjectAsync();
+        return File.ReadAllBytes(PathTo(fileName));
+    }
 
+    private async Task ConvertProjectAsync()
+    {
+        WriteFile("Project.vbproj", @"<Project Sdk=""Microsoft.NET.Sdk"" />");
         var workspace = await ThreadSafeWorkspaceHelper.CreateAdhocWorkspace.GetValueAsync();
-        var project = workspace.AddSolution(SolutionInfo.Create(SolutionId.CreateNewId(), VersionStamp.Default, PathTo("Web.sln")))
-            .AddProject(ProjectInfo.Create(ProjectId.CreateNewId(), VersionStamp.Default, "Web", "Web", LanguageNames.VisualBasic, PathTo("Web.vbproj")))
-            .Projects.Single()
-            .AddDocument("Page.aspx.vb", "Class Page\r\nEnd Class", filePath: PathTo("Page.aspx.vb")).Project;
+        var project = workspace.AddSolution(SolutionInfo.Create(SolutionId.CreateNewId(), VersionStamp.Default, PathTo("Solution.sln")))
+            .AddProject(ProjectInfo.Create(ProjectId.CreateNewId(), VersionStamp.Default, "Project", "Project", LanguageNames.VisualBasic, PathTo("Project.vbproj"),
+                compilationOptions: VisualBasicCompiler.CreateCompilationOptions("Root"), metadataReferences: DefaultReferences.NetStandard2))
+            .Projects.Single();
+        foreach (var path in Directory.GetFiles(_dir.FullName, "*.vb", SearchOption.AllDirectories)) {
+            project = project.AddDocument(Path.GetFileName(path), File.ReadAllText(path), filePath: path).Project;
+        }
         var results = SolutionConverter.CreateFor<VBToCSConversion>([project]).ConvertAsync();
-        await ConversionResultWriter.WriteConvertedAsync(results, PathTo("Web.sln"), _dir, false, false, new Progress<string>(), default);
+        await ConversionResultWriter.WriteConvertedAsync(results, PathTo("Solution.sln"), _dir, false, false, new Progress<string>(), default);
+    }
 
-        return await File.ReadAllBytesAsync(PathTo("Page.aspx"));
+    private string PathTo(string relativePath) => Path.Combine(_dir.FullName, relativePath);
+    private string ReadFile(string relativePath) => File.ReadAllText(PathTo(relativePath));
+
+    private void WriteFile(string relativePath, string contents)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(PathTo(relativePath)));
+        File.WriteAllText(PathTo(relativePath), contents);
     }
 }

@@ -24,8 +24,6 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Prefix.VbLibrary", "Prefix.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WinFormsAppVb", "WinFormsAppVb\WinFormsAppVb.csproj", "{8B61DE53-8DCF-03CB-3928-841A18C4BF1E}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WpfAppVb", "WpfAppVb\WpfAppVb.csproj", "{3F1BED60-9EED-03FA-1E57-94743646FD07}"
-EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VisualBasicConsoleApp", "VisualBasicConsoleApp\VisualBasicConsoleApp.csproj", "{705CCDE1-E790-0587-3FB4-662796892C34}"
 EndProject
 Global
@@ -66,10 +64,6 @@ Global
 		{8B61DE53-8DCF-03CB-3928-841A18C4BF1E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{8B61DE53-8DCF-03CB-3928-841A18C4BF1E}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{8B61DE53-8DCF-03CB-3928-841A18C4BF1E}.Release|Any CPU.Build.0 = Release|Any CPU
-		{3F1BED60-9EED-03FA-1E57-94743646FD07}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{3F1BED60-9EED-03FA-1E57-94743646FD07}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{3F1BED60-9EED-03FA-1E57-94743646FD07}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{3F1BED60-9EED-03FA-1E57-94743646FD07}.Release|Any CPU.Build.0 = Release|Any CPU
 		{705CCDE1-E790-0587-3FB4-662796892C34}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{705CCDE1-E790-0587-3FB4-662796892C34}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{705CCDE1-E790-0587-3FB4-662796892C34}.Release|Any CPU.ActiveCfg = Release|Any CPU
