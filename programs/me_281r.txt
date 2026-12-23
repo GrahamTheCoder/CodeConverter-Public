@@ -1,0 +1,36 @@
+'''' tick
+Public Class Counter
+  Shared n As Integer
+  Shared Function Tick() As Integer
+    n += 1 : Return n
+  End Function
+End Class
+Public MustInherit Class A
+  Public MustOverride Property X As Integer
+End Class
+Public Class B
+  Inherits A
+  Public Overrides Property X As Integer = Counter.Tick()
+  Public Property Y As Integer = Counter.Tick()
+End Class
+Module Prog
+  Sub Main()
+    Dim b As New B()
+    System.Console.WriteLine(b.X & b.Y)
+  End Sub
+End Module
+'''' fw
+Public Class A
+  Public ｘ As Integer = 2
+  Public ｙ As Integer = ｘ
+  Public Overridable ReadOnly Property ｐ As Integer = ｘ + 1
+  Public Function R() As Integer
+    Return MyClass.ｐ
+  End Function
+End Class
+Module Prog
+  Sub Main()
+    Dim a As New A()
+    System.Console.WriteLine(a.ｙ & a.R())
+  End Sub
+End Module
