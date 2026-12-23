@@ -71,6 +71,20 @@ public partial class Class1
     }
 
     [Fact]
+    public async Task DirectCastNothingAsync()
+    {
+        await TestConversionVisualBasicToCSharpAsync(
+            @"Sub M()
+    Dim d = DirectCast(Nothing, Date)
+    Dim g = DirectCast(CObj(Nothing), Guid) ' Must throw
+End Sub", @"public void M()
+{
+    DateTime d = default;
+    Guid g = (Guid)default(object); // Must throw
+}");
+    }
+
+    [Fact]
     public async Task CastObjectToStringAsync()
     {
         await TestConversionVisualBasicToCSharpAsync(

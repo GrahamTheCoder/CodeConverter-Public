@@ -116,7 +116,16 @@ internal partial class ExpressionNodeVisitor : VBasic.VisualBasicSyntaxVisitor<T
 
     public override async Task<CSharpSyntaxNode> VisitDirectCastExpression(VBasic.Syntax.DirectCastExpressionSyntax node)
     {
-        return await ConvertCastExpressionAsync(node, castToOrNull: node.Type);
+        // VB folds Nothing to the default of a type that has constants. For any other structure this isn't a constant, and throws
+        if (_semanticModel.GetConstantValue(node.Expression) is { HasValue: true, Value: null } && _semanticModel.GetConstantValue(node) is { HasValue: true, Value: not null }) {
+            return CS.SyntaxFactory.DefaultExpression(await node.Type.AcceptAsync<TypeSyntax>(TriviaConvertingExpressionVisitor));
+        }
+
+        var simplifiedOrNull = await CommonConversions.WithRemovedRedundantConversionOrNullAsync(node, node.Expression);
+        if (simplifiedOrNull != null) return simplifiedOrNull;
+        var expressionSyntax = await node.Expression.AcceptAsync<ExpressionSyntax>(TriviaConvertingExpressionVisitor);
+        if (_semanticModel.GetOperation(node) is IConversionOperation { Conversion.IsIdentity: true }) return expressionSyntax;
+        return node.ParenthesizeIfPrecedenceCouldChange(await CastAsync(expressionSyntax, node.Type));
     }
 
     public override async Task<CSharpSyntaxNode> VisitPredefinedCastExpression(VBasic.Syntax.PredefinedCastExpressionSyntax node)
@@ -664,39 +673,9 @@ internal partial class ExpressionNodeVisitor : VBasic.VisualBasicSyntaxVisitor<T
         return CS.SyntaxFactory.TypeArgumentList(CS.SyntaxFactory.SeparatedList<TypeSyntax>(args));
     }
 
-    private async Task<CSharpSyntaxNode> ConvertCastExpressionAsync(VBSyntax.CastExpressionSyntax node,
-        ExpressionSyntax convertMethodOrNull = null, VBSyntax.TypeSyntax castToOrNull = null)
-    {
-        var simplifiedOrNull = await CommonConversions.WithRemovedRedundantConversionOrNullAsync(node, node.Expression);
-        if (simplifiedOrNull != null) return simplifiedOrNull;
-        var expressionSyntax = await node.Expression.AcceptAsync<ExpressionSyntax>(TriviaConvertingExpressionVisitor);
-        if (_semanticModel.GetOperation(node) is not IConversionOperation { Conversion.IsIdentity: true }) {
-            if (convertMethodOrNull != null) {
-                expressionSyntax = Invoke(convertMethodOrNull, expressionSyntax);
-            }
-
-            if (castToOrNull != null) {
-                expressionSyntax = await CastAsync(expressionSyntax, castToOrNull);
-                expressionSyntax = node.ParenthesizeIfPrecedenceCouldChange(expressionSyntax);
-            }
-        }
-
-        return expressionSyntax;
-    }
-
     private async Task<CastExpressionSyntax> CastAsync(ExpressionSyntax expressionSyntax, VBSyntax.TypeSyntax typeSyntax)
     {
         return ValidSyntaxFactory.CastExpression(await typeSyntax.AcceptAsync<TypeSyntax>(TriviaConvertingExpressionVisitor), expressionSyntax);
-    }
-
-    private static InvocationExpressionSyntax Invoke(ExpressionSyntax toInvoke, ExpressionSyntax argExpression)
-    {
-        return
-            CS.SyntaxFactory.InvocationExpression(toInvoke,
-                CS.SyntaxFactory.ArgumentList(
-                    CS.SyntaxFactory.SingletonSeparatedList(
-                        CS.SyntaxFactory.Argument(argExpression)))
-            );
     }
 
     private SyntaxToken ConvertIdentifier(SyntaxToken identifierIdentifier, bool isAttribute = false) =>
