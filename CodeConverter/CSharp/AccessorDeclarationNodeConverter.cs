@@ -124,7 +124,7 @@ internal class AccessorDeclarationNodeConverter
 
         if (hasExplicitInterfaceImplementation) {
 
-            var delegatingAccessorList = GetDelegatingAccessorList(directlyConvertedCsIdentifier, accessors);
+            var delegatingAccessorList = CS.SyntaxFactory.List(GetDelegatingAccessorList(directlyConvertedCsIdentifier, accessors).Select(a => a.WithModifiers(default)));
             foreach (var additionalInterface in additionalInterfaceImplements) {
                 var explicitInterfaceAccessors = new SyntaxList<CSSyntax.AccessorDeclarationSyntax>();
                 if (additionalInterface.IsReadOnly)
@@ -348,9 +348,10 @@ internal class AccessorDeclarationNodeConverter
 
         var delegatingAccessors = accessors.Accessors.Select(a => {
             var attributes = a.AttributeLists;
+            var modifiers = a.Modifiers;
 
             var delegatingAccessor = CS.SyntaxFactory.AccessorDeclaration(a.Kind(),
-                attributes, default, getSetDict[a.Kind()]).WithSemicolonToken(SemicolonToken);
+                attributes, modifiers, getSetDict[a.Kind()]).WithSemicolonToken(SemicolonToken);
 
             return delegatingAccessor;
         });
