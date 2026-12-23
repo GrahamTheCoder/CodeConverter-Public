@@ -1,0 +1,27 @@
+'''' s951
+Public Class Prog
+ Public Shared Sub Main()
+  Dim n = 3
+  Dim o As Object = False
+  Select Case o
+   Case n > 2
+    Console.WriteLine("matched")
+   Case Else
+    Console.WriteLine("else")
+  End Select
+ End Sub
+End Class
+'''' s754
+Public Class Prog
+ Public Shared Sub Main()
+  Dim l As Long = &HFFFFFFFF
+  Console.WriteLine(l)
+ End Sub
+End Class
+'''' s754i
+Public Class Prog
+ Public Shared Sub Main()
+  Dim i As Integer = &HFFFFS
+  Console.WriteLine(i)
+ End Sub
+End Class

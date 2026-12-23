@@ -1,0 +1,361 @@
+'''' conv_field
+Public Class A
+ Private n As Integer = 65
+ Private s As String = n
+ Private l As Long = n
+ Private b As Byte = n
+ Private o As Object = n
+ Function F() As String
+  Return s & l & b & o.ToString()
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New A().F())
+ End Sub
+End Class
+'''' conv_prop
+Public Class A
+ Private n As Integer = 65
+ Public Property S As String = n
+ Public Property B As Byte = n
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New A().S & New A().B)
+ End Sub
+End Class
+'''' conv_prop_static
+Public Class A
+ Private Shared n As Integer = 65
+ Public Property S As String = n
+ Public Property B As Byte = n
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New A().S & New A().B)
+ End Sub
+End Class
+'''' prop_order
+Public Class A
+ Private x As Integer = G("x", 1)
+ Public Property P As Integer = G("P", x)
+ Private y As Integer = G("y", P)
+ Public Property Q As Integer = G("Q", y)
+ Private z As Integer = G("z", 5)
+ Function G(s As String, v As Integer) As Integer
+  Console.WriteLine(s & v)
+  Return v + 1
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a As New A
+  Console.WriteLine(a.Q)
+ End Sub
+End Class
+'''' prop_order_shared_mix
+Public Class A
+ Private x As Integer = G("x", 1)
+ Public Property P As Integer = G("P", x)
+ Private z As Integer = G("z", 5)
+ Shared Function G(s As String, v As Integer) As Integer
+  Console.WriteLine(s & v)
+  Return v + 1
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a As New A
+  Console.WriteLine(a.P)
+ End Sub
+End Class
+'''' prop_asnew
+Public Class B
+ Public v As Integer
+ Public Property W As Integer
+ Sub New(i As Integer)
+  v = i
+ End Sub
+End Class
+Public Class A
+ Private x As Integer = 2
+ Public Property P As New B(x) With {.W = x + 1}
+ Public Property L As New List(Of Integer) From {x, 3}
+ Public Property K As New B(4) With {.W = 7}
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a As New A
+  Console.WriteLine(a.P.v & a.P.W & a.L.Count & a.K.W)
+ End Sub
+End Class
+'''' prop_chain
+Public Class A
+ Private x As Integer = 2
+ Public Property P As Integer = x + 1
+ Sub New()
+  Console.WriteLine(P)
+  P = 9
+ End Sub
+ Sub New(i As Integer)
+  Me.New()
+  Console.WriteLine(P)
+ End Sub
+ Sub New(s As String)
+  Console.WriteLine(P & s)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a As New A(1)
+  a = New A("s")
+ End Sub
+End Class
+'''' prop_partial_ctor_other
+Partial Public Class A
+ Private x As Integer = 2
+ Public Property P As Integer = x + 1
+End Class
+Partial Public Class A
+ Public Property Q As Integer = x + 5
+ Sub New()
+  Console.WriteLine(P & Q)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a As New A()
+ End Sub
+End Class
+'''' prop_partial_noctor
+Partial Public Class A
+ Private x As Integer = 2
+ Public Property P As Integer = x + 1
+End Class
+Partial Public Class A
+ Public Property Q As Integer = x + 5
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a As New A()
+  Console.WriteLine(a.P & a.Q)
+ End Sub
+End Class
+'''' field_partial_ctor_other
+Partial Public Class A
+ Private x As Integer = 2
+ Private P As Integer = x + 1
+End Class
+Partial Public Class A
+ Private Q As Integer = x + 5
+ Sub New()
+  Console.WriteLine(P & Q)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a As New A()
+ End Sub
+End Class
+'''' prop_virtual
+Public Class A
+ Private x As Integer = 2
+ Public Overridable Property P As Integer = x + 1
+ Function BaseP() As Integer
+  Return MyClass.P
+ End Function
+End Class
+Public Class B
+ Inherits A
+ Public Overrides Property P As Integer
+  Get
+   Console.WriteLine("get")
+   Return 1
+  End Get
+  Set
+   Console.WriteLine("set")
+  End Set
+ End Property
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a As New B()
+  Console.WriteLine(a.P)
+  Console.WriteLine(a.BaseP())
+ End Sub
+End Class
+'''' prop_virtual_nomyclass
+Public Class A
+ Private x As Integer = 2
+ Public Overridable Property P As Integer = x + 1
+End Class
+Public Class B
+ Inherits A
+ Public Overrides Property P As Integer
+  Get
+   Return MyBase.P
+  End Get
+  Set
+   Console.WriteLine("set")
+  End Set
+ End Property
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a As New B()
+  Console.WriteLine(a.P)
+ End Sub
+End Class
+'''' prop_overrides_ro
+Public MustInherit Class A
+ Public MustOverride ReadOnly Property P As Integer
+End Class
+Public Class B
+ Inherits A
+ Private x As Integer = 2
+ Public Overrides ReadOnly Property P As Integer = x + 1
+ Public ReadOnly Property R As Integer = x + 2
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a As New B()
+  Console.WriteLine(a.P & a.R)
+ End Sub
+End Class
+'''' prop_iface
+Public Interface I
+ Property P As Integer
+ Property Q As Integer
+End Interface
+Public Class B
+ Implements I
+ Private x As Integer = 2
+ Public Property P As Integer = x + 1 Implements I.P
+ Private Property Q2 As Integer = x + 7 Implements I.Q
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a As I = New B()
+  Console.WriteLine(a.P & a.Q)
+ End Sub
+End Class
+'''' prop_lambda
+Public Class B
+ Private x As Integer = 2
+ Public Property F As Func(Of Integer) = Function() x + 1
+ Public Property G As Action = AddressOf H
+ Public Property E As Action = Sub() Console.WriteLine("e")
+ Sub H()
+  Console.WriteLine("h" & x)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a = New B()
+  a.E()()
+  a.G()()
+  Console.WriteLine(a.F()())
+ End Sub
+End Class
+'''' prop_byref
+Public Class B
+ Private x As Integer = 2
+ Public Property V As Integer = 4
+ Public Property P As Integer = Inc(V)
+ Function Inc(ByRef i As Integer) As Integer
+  i += 1
+  Return i + x
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a = New B()
+  Console.WriteLine(a.P & a.V)
+ End Sub
+End Class
+'''' prop_byref_static
+Public Class B
+ Public Shared Property V As Integer = 4
+ Public Property P As Integer = Inc(V)
+ Shared Function Inc(ByRef i As Integer) As Integer
+  i += 1
+  Return i
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a = New B()
+  Console.WriteLine(a.P & a.V)
+ End Sub
+End Class
+'''' prop_static
+Public Class A
+ Shared x As Integer = 2
+ Public Shared Property P As Integer = x + 1
+ Public Property Q As Integer = P + 1
+End Class
+Public Module M
+ Public Property Z As Integer = 3
+ Public Property Y As Integer = Z + 1
+End Module
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(A.P & New A().Q & Y)
+ End Sub
+End Class
+'''' prop_clash
+Public Class A
+ Private x As Integer = 2
+ Public Property P As Integer = x + 1
+ Sub New(p As Integer, x As Integer)
+  Console.WriteLine(p & Me.P & Me.x & x)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim q = New A(5, 6)
+ End Sub
+End Class
+'''' field_clash
+Public Class A
+ Private x As Integer = 2
+ Private y As Integer = x + 1
+ Sub New(y As Integer, x As Integer)
+  Console.WriteLine(y & Me.y & Me.x & x)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim q = New A(5, 6)
+ End Sub
+End Class
+'''' prop_withevents
+Public Class T
+ Public Event E()
+ Public n As Integer
+ Sub New(i As Integer)
+  n = i
+ End Sub
+ Sub Go()
+  RaiseEvent E()
+ End Sub
+End Class
+Public Class A
+ Private x As Integer = 2
+ Public Property P As Integer = x + 1
+ Private WithEvents t As New T(P)
+ Public Property Q As Integer = t.n + 1
+ Sub Hand() Handles t.E
+  Console.WriteLine("e" & Q)
+ End Sub
+ Sub Go()
+  t.Go()
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim q = New A()
+  q.Go()
+ End Sub
+End Class

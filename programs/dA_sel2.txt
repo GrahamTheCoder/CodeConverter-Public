@@ -1,0 +1,134 @@
+'''' mixcase
+Public Class Prog
+ Public Shared Sub Main()
+  Dim n = 3
+  Dim nb As Boolean? = Nothing
+  For Each o As Object In New Object() {True, False, 0, 5, -1, "True", Nothing}
+   Select Case o
+    Case n > 5
+     Console.WriteLine("F")
+    Case 5, n = 3
+     Console.WriteLine("T5")
+    Case Else
+     Console.WriteLine("Else")
+   End Select
+   Select Case o
+    Case Not (n = 3), TypeOf o Is String
+     Console.WriteLine("nt")
+    Case Else
+     Console.WriteLine("Else")
+   End Select
+  Next
+ End Sub
+End Class
+'''' resume
+Public Class Prog
+ Shared Function B(o As Object) As Boolean
+  Return CInt(o) > 2
+ End Function
+ Public Shared Sub Main()
+  On Error Resume Next
+  Dim o As Object = False
+  Select Case o
+   Case B("3")
+    Console.WriteLine("T")
+   Case B("1")
+    Console.WriteLine("F")
+   Case Else
+    Console.WriteLine("Else")
+  End Select
+ End Sub
+End Class
+'''' trueswitch
+Public Class Prog
+ Public Shared Sub Main()
+  Dim n = 3
+  Select Case True
+   Case n > 5
+    Console.WriteLine("a")
+   Case n > 2
+    Console.WriteLine("b")
+  End Select
+ End Sub
+End Class
+'''' falseswitch
+Public Class Prog
+ Public Shared Sub Main()
+  Dim n = 3
+  Select Case False
+   Case n > 2
+    Console.WriteLine("a")
+   Case n > 5
+    Console.WriteLine("b")
+  End Select
+ End Sub
+End Class
+'''' intswitch
+Public Class Prog
+ Public Shared Sub Main()
+  Dim n = 3
+  Select Case n
+   Case n > 2
+    Console.WriteLine("a")
+   Case Else
+    Console.WriteLine("b")
+  End Select
+ End Sub
+End Class
+'''' objcasefortrue
+Public Class Prog
+ Public Shared Sub Main()
+  Dim n As Object = 3
+  Select Case True
+   Case n > 2
+    Console.WriteLine("a")
+   Case Else
+    Console.WriteLine("b")
+  End Select
+ End Sub
+End Class
+'''' boolvar
+Public Class Prog
+ Public Shared Sub Main()
+  Dim n = 3
+  Dim o As Object = "False"
+  For Each b In {True, False}
+   Select Case b
+    Case n > 5
+     Console.WriteLine("a")
+    Case n = 3
+     Console.WriteLine("b")
+   End Select
+   Select Case b
+    Case o
+     Console.WriteLine("o")
+    Case Not o
+     Console.WriteLine("no")
+   End Select
+   Select Case b
+    Case n
+     Console.WriteLine("n")
+    Case Else
+     Console.WriteLine("else")
+   End Select
+   Select Case b
+    Case True
+     Console.WriteLine("t")
+    Case False
+     Console.WriteLine("f")
+   End Select
+  Next
+ End Sub
+End Class
+'''' trueobj
+Public Class Prog
+ Public Shared Sub Main()
+  Dim n = 3, o As Object = True, nb As Boolean? = Nothing
+  Select Case True
+   Case n = 1, n = 2
+    Console.WriteLine("a")
+   Case o
+    Console.WriteLine("o")
+  End Select
+ End Sub
+End Class

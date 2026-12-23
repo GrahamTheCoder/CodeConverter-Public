@@ -1,0 +1,21 @@
+'''' a
+Option Compare Text
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a As Char() = {ChrW(&H2060)}
+  Dim n As Char() = Nothing, b = "b".ToCharArray()
+  Console.WriteLine($"{a = ""}{a = Nothing}{n = Nothing}{b = Nothing}{a = n}{n = ""}")
+ End Sub
+End Class
+'''' strpub
+Public Class Prog
+ Public Shared Sub Main()
+  Dim flag = False, n = 3
+  Select Case flag
+   Case n = 3
+    Console.WriteLine("three")
+   Case Else
+    Console.WriteLine("else")
+  End Select
+ End Sub
+End Class

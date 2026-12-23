@@ -1,0 +1,186 @@
+'''' a_ctype_omit
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t = CType(Sub() Console.WriteLine("z"), Action(Of Integer))
+  t(3)
+  Dim u = DirectCast(Sub() Console.WriteLine("z"), Action(Of Integer))
+  u(3)
+ End Sub
+End Class
+'''' b_addrof_silent
+Public Class Prog
+ Shared Sub F(a As Action(Of Object))
+  a(True)
+ End Sub
+ Public Shared Sub Main()
+  F(AddressOf M)
+ End Sub
+ Shared Sub M(Optional b As Boolean = False)
+  Console.WriteLine(b)
+ End Sub
+End Class
+'''' c_addrof_overload
+Public Class Prog
+ Shared Sub F(a As Action(Of Object))
+  a(True)
+ End Sub
+ Public Shared Sub Main()
+  F(AddressOf M)
+ End Sub
+ Shared Sub M(b As Boolean)
+  Console.WriteLine(b)
+ End Sub
+ Shared Sub M()
+  Console.WriteLine("none")
+ End Sub
+End Class
+'''' d_byref_temp
+Public Class Prog
+ Public Property P As Integer = 1
+ Shared Sub R(ByRef x As Integer)
+  x += 1
+ End Sub
+ Shared Sub F(a As Action(Of Object))
+  a(3)
+ End Sub
+ Public Shared Sub Main()
+  Dim o As New Prog
+  R(o.P)
+  F(Sub(x As Integer)
+     R(o.P)
+     R(x)
+     Console.WriteLine(x + o.P)
+    End Sub)
+  F(Sub(x As Integer) R(x))
+  F(Sub(x As Integer) R(o.P))
+  Console.WriteLine(o.P)
+ End Sub
+End Class
+'''' e_nestedlam
+Public Class Prog
+ Shared Function F(a As Func(Of Object, Func(Of Object, Integer))) As Integer
+  Return a("3")("4")
+ End Function
+ Public Shared Sub Main()
+  Console.WriteLine(F(Function(x As Integer) Function(y As Integer) x * y))
+  Dim q = Function(x As Integer) x + 1
+  Console.WriteLine(q(1))
+  Dim h As Func(Of Object, Integer) = q
+  Console.WriteLine(h("5"))
+ End Sub
+End Class
+'''' f_exit
+Public Class Prog
+ Shared Function F(a As Func(Of Object, Integer)) As Integer
+  Return a("3")
+ End Function
+ Public Shared Sub Main()
+  Console.WriteLine(F(Function(x As Integer)
+    If x > 2 Then Return x
+    Return 0
+   End Function))
+  Console.WriteLine(F(Function(x As Integer) If(x > 2, 1, 0)))
+  ' comment
+  Console.WriteLine(F(Function(x As Integer) x)) ' trailing
+ End Sub
+End Class
+'''' g_generic
+Public Class Prog
+ Shared Sub F(Of T)(v As T, a As Action(Of T))
+  a(v)
+ End Sub
+ Shared Sub G(Of T)(v As T)
+  Dim a As Action(Of Object) = Sub(x As T) Console.WriteLine(x)
+  a(v)
+  Dim b As Action(Of T) = Sub(x As Object) Console.WriteLine(x)
+  b(v)
+ End Sub
+ Public Shared Sub Main()
+  F(Of Object)("3", Sub(x As Integer) Console.WriteLine(x + 1))
+  G(5)
+  G("s")
+ End Sub
+End Class
+'''' h_onerr
+Public Class Prog
+ Shared Event Ev As EventHandler
+ Public Shared Sub Main()
+  Dim n As Action(Of Object) = Nothing
+  n = If(True, Sub(x As Integer) Console.WriteLine(x), n)
+  n(4)
+  Dim arr As Action(Of Object)() = {Sub(x As Integer) Console.WriteLine(x), Sub() Console.WriteLine("e")}
+  For Each a In arr
+   a("6")
+  Next
+ End Sub
+End Class
+'''' i_addrof_more
+Public Class C
+ Public Event E As EventHandler
+ Public Event K As EventHandler
+ Public Sub R()
+  RaiseEvent E(Me, EventArgs.Empty)
+  RaiseEvent K(Me, EventArgs.Empty)
+ End Sub
+End Class
+Public Class Prog
+ Shared Function H(i As Integer, s As String) As Integer
+  Return i + s.Length
+ End Function
+ Shared Function B(i As Integer) As Integer
+  Return i * 2
+ End Function
+ Shared Sub OnE(s As C, e As EventArgs)
+  Console.WriteLine("E" & s.GetType().Name)
+ End Sub
+ Shared Sub OnW(s As Object, e As Object)
+  Console.WriteLine("W" & s.GetType().Name)
+ End Sub
+ Public Shared Sub Main()
+  Dim f As Func(Of Object, Object, Object) = AddressOf H
+  Console.WriteLine(f("3", 12))
+  Dim g As Func(Of Integer, Object) = AddressOf B
+  Console.WriteLine(g(4))
+  Dim w As Func(Of Integer, Long) = AddressOf B
+  Console.WriteLine(w(4))
+  Dim z As Action(Of Integer) = AddressOf B
+  z(1)
+  Dim i = 5
+  Dim c As New C
+  AddHandler c.E, AddressOf OnE
+  AddHandler c.K, AddressOf OnW
+  c.R()
+  Dim n As New Action(Of Object)(AddressOf OnO)
+  n("5")
+ End Sub
+ Shared Sub OnO(i As Integer)
+  Console.WriteLine(i)
+ End Sub
+End Class
+'''' j_handles
+Public Class C
+ Public Event E As EventHandler
+ Public Sub R()
+  RaiseEvent E(Me, EventArgs.Empty)
+ End Sub
+End Class
+Public Class Prog
+ WithEvents x As New C
+ Sub OnE(s As C, e As EventArgs) Handles x.E
+  Console.WriteLine("E" & s.GetType().Name)
+ End Sub
+ Public Shared Sub Main()
+  Dim p As New Prog
+  p.x.R()
+ End Sub
+End Class
+'''' k_paren
+Public Class Prog
+ Shared Sub F(a As Action(Of Object))
+  a("3")
+ End Sub
+ Public Shared Sub Main()
+  F((Sub(x As Integer) Console.WriteLine(x + 1)))
+  F(CType((Sub(x As Integer) Console.WriteLine(x + 1)), Action(Of Object)))
+ End Sub
+End Class

@@ -1,0 +1,186 @@
+'''' case_multi
+Interface IFoo
+ Property Prop As Integer
+End Interface
+Interface IBar
+ Property Q As Integer
+End Interface
+Class Foo
+ Implements IFoo, IBar
+ Private v As Integer
+ Property PROP As Integer Implements IFoo.Prop, IBar.Q
+  Get
+   Return v
+  End Get
+  Set
+   v = value
+  End Set
+ End Property
+ Function Go() As Integer
+  prop += 1
+  Return Me.PROP
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New Foo().Go())
+ End Sub
+End Class
+'''' case_private
+Interface IFoo
+ Property Prop As Integer
+End Interface
+Class Foo
+ Implements IFoo
+ Private v As Integer
+ Private Property PROP As Integer Implements IFoo.Prop
+  Get
+   Return v
+  End Get
+  Set
+   v = value
+  End Set
+ End Property
+ Function Go() As Integer
+  prop += 1
+  Return Me.PROP
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New Foo().Go())
+ End Sub
+End Class
+'''' case_method
+Interface IFoo
+ Sub M()
+End Interface
+Interface IBar
+ Sub Q()
+End Interface
+Class Foo
+ Implements IFoo, IBar
+ Public Sub m() Implements IFoo.M, IBar.Q
+  Console.WriteLine(1)
+ End Sub
+ Friend Sub n()
+  M()
+ End Sub
+End Class
+Class Foo2
+ Implements IFoo
+ Private Sub m() Implements IFoo.M
+  Console.WriteLine(1)
+ End Sub
+ Friend Sub n()
+  M()
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Call New Foo().n()
+  Call New Foo2().n()
+ End Sub
+End Class
+'''' sealed_friend
+Interface IFoo
+ Property Prop As Integer
+End Interface
+Class B
+ Protected v As Integer
+ Overridable Property Prop As Integer
+  Get
+   Return v
+  End Get
+  Friend Set
+   v = value
+  End Set
+ End Property
+End Class
+Class Foo
+ Inherits B
+ Implements IFoo
+ NotOverridable Overrides Property Prop As Integer Implements IFoo.Prop
+  Get
+   Return v
+  End Get
+  Friend Set
+   v = value
+  End Set
+ End Property
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim f As IFoo = New Foo
+  f.Prop = 4
+  Console.WriteLine(f.Prop)
+ End Sub
+End Class
+'''' sealed_method
+Interface IFoo
+ Sub M()
+End Interface
+Class B
+ Overridable Sub K()
+ End Sub
+End Class
+Class Foo
+ Inherits B
+ Implements IFoo
+ Public NotOverridable Overrides Sub K() Implements IFoo.M
+  Console.WriteLine(1)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim f As IFoo = New Foo
+  f.M()
+ End Sub
+End Class
+'''' ov_protset
+Interface IFoo
+ Property Prop As Integer
+End Interface
+MustInherit Class Foo
+ Implements IFoo
+ Private v As Integer
+ Public Overridable Property Prop As Integer Implements IFoo.Prop
+  Get
+   Return v
+  End Get
+  Protected Set
+   v = value
+  End Set
+ End Property
+End Class
+Class Bar
+ Inherits Foo
+ Public Overrides Property Prop As Integer
+  Get
+   Return MyBase.Prop * 2
+  End Get
+  Protected Set
+   MyBase.Prop = value + 1
+  End Set
+ End Property
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim f As IFoo = New Bar
+  f.Prop = 4
+  Console.WriteLine(f.Prop)
+ End Sub
+End Class
+'''' propinit
+Public Class T
+ Private Function F() As Integer
+  Return 4
+ End Function
+ Public Property W As Integer = F()
+ Public Property W2 As Integer = Me.F()
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New T().W)
+ End Sub
+End Class

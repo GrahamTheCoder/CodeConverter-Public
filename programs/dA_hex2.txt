@@ -1,0 +1,139 @@
+'''' widen
+Public Class Prog
+ Shared Function L(x As Long, Optional z As Long = &HFFFFFFFF) As Long
+  Return x + z
+ End Function
+ Shared Function G(Of T)(x As T) As String
+  Return GetType(T).Name & x.ToString()
+ End Function
+ Shared Function Ov(x As Long) As String
+  Return "L"
+ End Function
+ Shared Function Ov(x As Integer) As String
+  Return "I"
+ End Function
+ Shared Function Ov(x As Short) As String
+  Return "S"
+ End Function
+ Shared Fld As Long = &HFFFFFFFF
+ Shared Function Ret() As Long
+  Return &H80000000
+ End Function
+ Public Shared Sub Main()
+  Dim lng = 5L
+  Dim a As Long = &HFFFFFFFF
+  Console.WriteLine(a & Fld & Ret() & L(&HFFFFFFFF))
+  Console.WriteLine(lng Or &H80000000)
+  Console.WriteLine((lng << 33) And &HFFFFFFFF)
+  Console.WriteLine((lng << 33) And &HFFFFFFFFL)
+  Console.WriteLine(G(Of Long)(&HFFFFFFFF) & G(&HFFFFFFFF) & G(&HFFFFS))
+  Console.WriteLine(Ov(&HFFFFFFFF) & Ov(&HFFFFS) & Ov(CLng(&HFFFFFFFF)) & Ov(&HFFFFFFFFL))
+  Dim arr = {&HFFFFFFFF, 5L}
+  Console.WriteLine(arr(0) & arr.GetType().Name)
+  Dim ar2 As Long() = {&HFFFFFFFF, &H80000000}
+  Console.WriteLine(ar2(0) & ar2(1))
+  Dim o As Object = CLng(&HFFFFFFFF)
+  Console.WriteLine(o.GetType().Name & o.ToString())
+  o = CObj(&H8000S)
+  Console.WriteLine(o.GetType().Name & o.ToString())
+  Console.WriteLine(If(lng = 5, &HFFFFFFFF, 6L))
+  a += &HFFFFFFFF
+  a = a Xor &H80000000
+  Console.WriteLine(a)
+  If a = &HFFFFFFFF Then Console.WriteLine("eq")
+  Dim u As UInteger = 7UI
+  Console.WriteLine(u And &HFFFFFFFF)
+  Console.WriteLine(u Or &H80000000)
+  Dim f As Func(Of Long) = Function() &HFFFFFFFF
+  Console.WriteLine(f())
+  Select Case a
+   Case &HFFFFFFFF, &H80000000
+    Console.WriteLine("c")
+   Case &H90000000 To &HA0000000
+    Console.WriteLine("d")
+   Case Else
+    Console.WriteLine("e")
+  End Select
+  For i As Long = &HFFFFFFFE To 1
+   Console.Write(i)
+  Next
+  Dim t As (Long, Integer) = (&HFFFFFFFF, &HFFFFFFFF)
+  Console.WriteLine(t.Item1 & t.Item2)
+  Dim s As New Dictionary(Of Long, String) From {{&HFFFFFFFF, "x"}}
+  Console.WriteLine(s(-1))
+ End Sub
+End Class
+'''' shorts
+Public Class Prog
+ Shared Fs As Short = &H8000S
+ Shared Sub P(Optional x As Short = &HFFFFS)
+  Console.WriteLine(x)
+ End Sub
+ Public Shared Sub Main()
+  Dim s As Short = &HFFFFS
+  Dim i As Integer = &HFFFFS
+  Dim l As Long = &HFFFFS
+  Dim v = &H8000S
+  Dim p5 As Short = &H7FFFS
+  P()
+  P(&HFFF0S)
+  Console.WriteLine($"{s} {i} {l} {v} {p5} {Fs} {v.GetType()}")
+  Console.WriteLine(s And &HFF00S)
+  Console.WriteLine((s And &HFF00S).GetType().Name)
+  Console.WriteLine(i And &HFF00S)
+  s = &HFFFFFFFF
+  Dim sb As SByte = &HFFFFFFFF
+  Console.WriteLine(s & sb)
+  Dim ns As Short? = &HFFFFS
+  Dim d As Double = &HFFFFS
+  Dim o As Object = &HFFFFS
+  Console.WriteLine(ns & " " & d & o.GetType().Name & o.ToString() & &HFFFFS)
+  Dim a() As Short = {&HFFFFS, 1S}
+  Console.WriteLine(a(0))
+  s += &HFFFFS
+  Console.WriteLine(s)
+  Dim ob As Short = &O177777S
+  Dim ol As Long = &O37777777777
+  Console.WriteLine(ob & ol)
+ End Sub
+End Class
+'''' bins
+Public Class Prog
+ Public Shared Sub Main()
+  Dim s As Short = &B1111111111111111S
+  Dim i As Integer = &B1111_1111_1111_1111_1111_1111_1111_0000
+  Dim l As Long = &B1111_1111_1111_1111_1111_1111_1111_0000
+  Dim x = &B101
+  Dim ul As ULong = &B1UL
+  Console.WriteLine($"{s} {i} {l} {x} {ul} {l Or i}")
+ End Sub
+End Class
+'''' enumattr
+<Flags>
+Public Enum E
+ A = &H80000000
+ B = &HFFFFFFFF
+ C = &H80000000 Or 1
+End Enum
+Public Enum S As Short
+ A = &H8000S
+ B = &HFFFFS
+End Enum
+Public Class Prog
+ Public Const K As Long = &H80000000 Or 1
+ Public Const M As Integer = &H80000000 Or &HFF
+ Public Shared Sub Main()
+  Console.WriteLine(CLng(E.A) & " " & CLng(E.B) & " " & E.C & CInt(S.A) & CInt(S.B) & K & M)
+  Dim z As E = &H80000000
+  Console.WriteLine(z.ToString())
+  Dim fromLong As Integer = CInt(&HFFFFFFFFFFFFFFFF)
+  Console.WriteLine(fromLong)
+ End Sub
+End Class
+'''' neg
+Public Class Prog
+ Public Shared Sub Main()
+  Dim fromLong As Integer = &HFFFFFFFFFFFFFFFF
+  Console.WriteLine(fromLong)
+ End Sub
+End Class

@@ -1,0 +1,33 @@
+'''' mix
+Public Class Prog
+ Public Shared Sub Main()
+  Dim v = <xml>&lt;&quot;\
+ b&#10;c \n &amp; &apos;</xml>
+  Console.WriteLine(v.Value.Replace(vbLf, "[LF]"))
+  Dim sql = <![CDATA[a &lt; b]]>.Value
+  Console.WriteLine(sql)
+  Dim w = <a x='&#39;&#34;' y="C:\t"><%= "&lt;" %></a>
+  Console.WriteLine(w.@x & w.@y & w.Value)
+  Dim e = <a><b>&#x9;</b> &gt; </a>
+  Console.WriteLine(e.Value)
+  Dim z = <a x=""></a>
+  Console.WriteLine(z.ToString())
+ End Sub
+End Class
+'''' nsq
+Imports <xmlns:x='a"b&lt;c'>
+Public Class Prog
+ Public Shared Sub Main()
+  Dim v = <x:xml>1</x:xml>
+  Console.WriteLine(v.Name.NamespaceName)
+ End Sub
+End Class
+'''' crlf
+Public Class Prog
+ Public Shared Sub Main()
+  Dim v = <xml a="x
+y">p
+q &lt; "</xml>
+  Console.WriteLine(v.Value.Replace(vbCr, "[CR]").Replace(vbLf, "[LF]") & v.@a.Replace(vbCr, "[CR]").Replace(vbLf, "[LF]"))
+ End Sub
+End Class

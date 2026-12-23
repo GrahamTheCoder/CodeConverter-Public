@@ -1,0 +1,74 @@
+'''' silent
+Imports System.Threading.Tasks
+Interface IFoo
+ Function Save() As Task
+ Function Two() As Task
+End Interface
+Class Foo
+ Implements IFoo
+ Private Async Function Save() As Task Implements IFoo.Save
+  Await Task.Delay(50)
+  Console.WriteLine("saved")
+ End Function
+ Public Async Function Three() As Task Implements IFoo.Two
+  Await Task.Yield()
+  Throw New InvalidOperationException("x")
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim f As IFoo = New Foo
+  f.Save().Wait()
+  Console.WriteLine("after")
+  Try
+   f.Two().Wait()
+   Console.WriteLine("no")
+  Catch e As Exception
+   Console.WriteLine("threw")
+  End Try
+ End Sub
+End Class
+'''' loud
+Imports System.Threading.Tasks
+Interface IFoo
+ Function Save() As Task(Of Integer)
+End Interface
+Class Foo
+ Implements IFoo
+ Private Async Function Save() As Task(Of Integer) Implements IFoo.Save
+  Await Task.Delay(5)
+  Return 4
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim f As IFoo = New Foo
+  Console.WriteLine(f.Save().Result)
+ End Sub
+End Class
+'''' iterasync_sealed
+Interface IFoo
+ Function It() As IEnumerable(Of Integer)
+ Function K() As Integer
+End Interface
+Class B
+ Overridable Function K1() As Integer
+  Return 1
+ End Function
+End Class
+Class Foo
+ Inherits B
+ Implements IFoo
+ Private Iterator Function It() As IEnumerable(Of Integer) Implements IFoo.It
+  Yield 1
+ End Function
+ NotOverridable Overrides Function K1() As Integer Implements IFoo.K
+  Return 2
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim f As IFoo = New Foo
+  Console.WriteLine(f.It().Count() + f.K())
+ End Sub
+End Class

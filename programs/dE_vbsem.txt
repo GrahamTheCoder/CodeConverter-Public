@@ -1,0 +1,24 @@
+'''' thread
+Imports System.Threading
+Public Class Prog
+ Shared n As Integer
+ Shared Function F() As Integer
+  Interlocked.Increment(n)
+  Thread.Sleep(200)
+  Return 7
+ End Function
+ Shared Sub S()
+  Static a As Integer = F()
+  If a <> 7 Then Console.WriteLine("unset")
+ End Sub
+ Public Shared Sub Main()
+  Dim ts = Enumerable.Range(1, 8).Select(Function(i) New Thread(AddressOf S)).ToList()
+  For Each t In ts
+   t.Start()
+  Next
+  For Each t In ts
+   t.Join()
+  Next
+  Console.WriteLine(n)
+ End Sub
+End Class

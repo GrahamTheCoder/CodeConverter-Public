@@ -1,0 +1,123 @@
+'''' inferred_for
+Public Class Prog
+
+Public Shared Sub Main()
+For i = 1 To 2
+Dim a As Integer
+a += 1
+Console.WriteLine(a)
+Next
+For a = 5 To 6
+Console.WriteLine(a)
+Next
+End Sub
+End Class
+'''' catch_same
+Public Class Prog
+
+Public Shared Sub Main()
+For i = 1 To 2
+Dim a As Integer
+a += 1
+Console.WriteLine(a)
+Next
+Try
+Throw New Exception("q")
+Catch a As Exception
+Console.WriteLine(a.Message)
+End Try
+End Sub
+End Class
+'''' single_line_lambda_in_loop
+Public Class Prog
+
+Public Shared Sub Main()
+For i = 1 To 2
+Dim a As Integer
+Dim f = Sub() a += 1
+f()
+f()
+Console.WriteLine(a)
+Next
+For i = 1 To 2
+Dim a As Integer
+Dim f = Function() a + 1
+a = f()
+Console.WriteLine(a)
+Next
+End Sub
+End Class
+'''' field_lambda
+Public Class Prog
+Shared F As Action = Sub()
+For i = 1 To 2
+Dim x As Integer
+x += 1
+Console.WriteLine(x)
+Next
+End Sub
+Public Shared Sub Main()
+F()
+F()
+End Sub
+End Class
+'''' nameof2
+Public Class Prog
+
+Public Shared Sub Main()
+For i = 1 To 2
+Dim a As Integer
+a += 1
+Console.WriteLine(NameOf(a) & a)
+Next
+For i = 1 To 2
+Dim a As Integer
+a += 1
+Console.WriteLine(NameOf(a) & NameOf(a.CompareTo) & a)
+Next
+End Sub
+End Class
+'''' static_in
+Public Class Prog
+Shared Sub M()
+For i = 1 To 2
+Static a As Integer
+a += 1
+Console.WriteLine(a)
+Next
+End Sub
+Public Shared Sub Main()
+M()
+M()
+End Sub
+End Class
+'''' g_vbnolabel
+Public Class Prog
+
+Public Shared Sub Main()
+Dim k = 0
+GoTo B
+A:
+k += 1
+B:
+Dim n As Integer
+n += 1
+Console.WriteLine(n)
+If k < 2 Then GoTo A
+End Sub
+End Class
+'''' onexit
+Public Class Prog
+
+Public Shared Sub Main()
+Dim k = 0
+Do
+L:
+k += 1
+Dim n As Integer
+n += 1
+If n = 1 Then GoTo L
+Console.WriteLine(n)
+Loop While k < 5
+End Sub
+End Class

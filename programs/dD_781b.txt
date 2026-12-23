@@ -1,0 +1,141 @@
+'''' a_two
+Public Class Prog
+ Shared Sub F(a As Action(Of Object, Object))
+  a(2.5, "3")
+ End Sub
+ Public Shared Sub Main()
+  F(Sub(x As Integer, y As Integer) Console.WriteLine(x + y))
+ End Sub
+End Class
+'''' b_two_same
+Public Class Prog
+ Shared Sub F(a As Action(Of Object, Integer))
+  a(2.5, 1)
+ End Sub
+ Public Shared Sub Main()
+  F(Sub(x As Integer, y As Integer) Console.WriteLine(x))
+ End Sub
+End Class
+'''' c_two_widen
+Public Class Prog
+ Public Shared Sub Main()
+  Dim f As Func(Of Integer, Integer, Double) = Function(x As Double, y As Double) x / y
+  Console.WriteLine(f(5, 2))
+  Dim g As Func(Of Integer, Integer, Long) = Function(x As Long, y As Long) x * y
+  Console.WriteLine(g(2000000000, 2000000000))
+ End Sub
+End Class
+'''' d_handler_msg
+Public Class C
+ Public Event E As EventHandler
+ Public Sub R()
+  RaiseEvent E(Me, EventArgs.Empty)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New C
+  AddHandler c.E, Sub(s As Object, e As Object) Console.WriteLine("E" & s.GetType().Name)
+  AddHandler c.E, Sub(s As Object, e As Object)
+      Console.WriteLine("F" & s.GetType().Name)
+    End Sub
+  AddHandler c.E, Sub() Console.WriteLine("G")
+  c.R()
+ End Sub
+End Class
+'''' e_assign
+Public Class Prog
+ Delegate Sub D(o As Object)
+ Shared Function G() As Action(Of Object)
+  Return Sub(a As Integer) Console.WriteLine(a)
+ End Function
+ Public Shared Sub Main()
+  Dim x As Action(Of Object)
+  x = Sub(a As Integer) Console.WriteLine(a)
+  x("1")
+  G()("2")
+  Dim t = CType(Sub(a As Integer) Console.WriteLine(a), Action(Of Object))
+  t("3")
+  Dim d As D
+  d = Sub(a As Integer) Console.WriteLine(a)
+  d("4")
+  t = DirectCast(Sub(a As Integer) Console.WriteLine(a), Action(Of Object))
+  t(5)
+ End Sub
+End Class
+'''' e2_ctype_only
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t = CType(Sub(a As Integer) Console.WriteLine(a), Action(Of Object))
+  t(3)
+ End Sub
+End Class
+'''' f_assign_same
+Public Class Prog
+ Delegate Sub D(o As Object)
+ Shared Function G() As Action(Of Object)
+  Return Sub(a) Console.WriteLine(a)
+ End Function
+ Public Shared Sub Main()
+  Dim x As Action(Of Object)
+  x = Sub(a As Object) Console.WriteLine(a)
+  x("1")
+  G()("2")
+  Dim t = CType(Sub(a As Object) Console.WriteLine(a), Action(Of Object))
+  t("3")
+  Dim d As D
+  d = Sub(a) Console.WriteLine(a)
+  d("4")
+  Dim q As Func(Of Object)
+  q = Function() 1
+  Console.WriteLine(q())
+ End Sub
+End Class
+'''' g_byref
+Public Class Prog
+ Delegate Sub D(ByRef x As Integer)
+ Public Shared Sub Main()
+  Dim d As D = Sub(x As Integer) Console.WriteLine(x)
+  Dim i = 3
+  d(i)
+ End Sub
+End Class
+'''' h_names
+Public Class Prog
+ Shared Sub F(a As Action(Of Object))
+  a(1)
+ End Sub
+ Public Shared Sub Main()
+  Dim argA = 5
+  F(Sub(a As Integer)
+     F(Sub(b As Integer) F(Sub(argB As Integer) Console.WriteLine(a + b + argB + argA)))
+    End Sub)
+  F(Sub(a As Integer) Console.WriteLine(a))
+  F(Sub([class] As Integer) Console.WriteLine([class]))
+ End Sub
+End Class
+'''' i_void
+Public Class Prog
+ Shared c As Integer
+ Shared Function Inc(i As Integer) As Integer
+  c += i
+  Return c
+ End Function
+ Shared Sub F(a As Action(Of Object))
+  a("1")
+ End Sub
+ Public Shared Sub Main()
+  F(Function(x As Integer) Inc(x))
+  F(Sub(x As Integer) c += x)
+  F(Sub(x As Integer) If x = 1 Then c += 1 Else c += 5)
+  Console.WriteLine(c)
+ End Sub
+End Class
+'''' j_tree2
+Imports System.Linq.Expressions
+Public Class Prog
+ Public Shared Sub Main()
+  Dim e As Expression(Of Func(Of Object, Object, Integer)) = Function(x As Integer, y As Integer) x + y
+  Console.WriteLine(e.Compile()(3, "4"))
+ End Sub
+End Class

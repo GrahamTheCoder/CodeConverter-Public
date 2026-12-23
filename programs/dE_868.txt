@@ -1,0 +1,364 @@
+'''' prop_issue
+Public Class V
+ Public Readonly Property Example As Long 
+  Get
+   Static S As Long = LongRunning
+   Return S -1 
+  End Get
+ End Property
+ Public Shared Function LongRunning As Long 
+  Console.WriteLine("run")
+  Return 5
+ End Function 
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim v As New V
+  Console.WriteLine("ctor done")
+  Console.WriteLine(v.Example & v.Example)
+ End Sub
+End Class
+'''' throws
+Public Class Prog
+ Shared n As Integer
+ Shared Function F() As Integer
+  n += 1
+  Console.WriteLine("F" & n)
+  If n = 1 Then Throw New Exception("x")
+  Return n
+ End Function
+ Sub S()
+  Static a As Integer = F()
+  a += 10
+  Console.WriteLine(a)
+ End Sub
+ Public Shared Sub Main()
+  Dim p As New Prog
+  For i = 1 To 3
+   Try
+    p.S()
+   Catch ex As Exception
+    Console.WriteLine(ex.Message)
+   End Try
+  Next
+ End Sub
+End Class
+'''' throws_struct_partial
+Public Class Prog
+ Shared n As Integer
+ Sub S(rec As Integer)
+  Console.WriteLine("in" & rec)
+  Static a As Integer = R(rec)
+  a += 10
+  Console.WriteLine(a)
+ End Sub
+ Function R(i As Integer) As Integer
+  If i > 0 Then S(i - 1)
+  Return 3
+ End Function
+ Public Shared Sub Main()
+  Dim p As New Prog
+  Try
+   p.S(1)
+  Catch ex As Exception
+   Console.WriteLine(ex.GetType().Name)
+  End Try
+  Try
+   p.S(0)
+  Catch ex As Exception
+   Console.WriteLine(ex.GetType().Name)
+  End Try
+ End Sub
+End Class
+'''' asnew
+Public Class Prog
+ Sub S()
+  Static l As New List(Of Integer)
+  Static d As Object = New Object()
+  Static x As New List(Of Integer) From {1, 2}
+  l.Add(1)
+  Console.WriteLine(l.Count & x.Count)
+ End Sub
+ Public Shared Sub Main()
+  Dim p As New Prog
+  p.S()
+  p.S()
+ End Sub
+End Class
+'''' asnew_side
+Public Class T
+ Sub New()
+  Console.WriteLine("T")
+ End Sub
+End Class
+Public Class Prog
+ Sub S()
+  Static l As New T
+  Console.WriteLine(l Is Nothing)
+ End Sub
+ Public Shared Sub Main()
+  Console.WriteLine("start")
+  Dim p As New Prog
+  Console.WriteLine("made")
+  p.S()
+  p.S()
+ End Sub
+End Class
+'''' instance_ref
+Public Class Prog
+ Public v As Integer = 3
+ Sub S()
+  Static a As Integer = v
+  a += 1
+  Console.WriteLine(a)
+ End Sub
+ Public Shared Sub Main()
+  Dim p As New Prog
+  p.v = 7
+  p.S()
+  p.S()
+  p = New Prog
+  p.S()
+ End Sub
+End Class
+'''' local_ref
+Public Class Prog
+ Shared Sub S(q As Integer)
+  Dim w = q * 2
+  Static a As Integer = w + q
+  a += 1
+  Console.WriteLine(a)
+ End Sub
+ Public Shared Sub Main()
+  S(1)
+  S(5)
+ End Sub
+End Class
+'''' conditional
+Public Class Prog
+ Shared Function F(s As String) As Integer
+  Console.WriteLine(s)
+  Return 2
+ End Function
+ Shared Sub S(q As Boolean)
+  If q Then
+   Static a As Integer = F("a")
+   a += 1
+   Console.WriteLine(a)
+  Else
+   Static b As Integer = F("b")
+   b += 1
+   Console.WriteLine(b)
+  End If
+ End Sub
+ Public Shared Sub Main()
+  S(True)
+  S(False)
+  S(True)
+ End Sub
+End Class
+'''' inloop
+Public Class Prog
+ Shared Function F(s As String) As Integer
+  Console.WriteLine(s)
+  Return 2
+ End Function
+ Public Shared Sub Main()
+  For i = 1 To 3
+   Static a As Integer = F("a" & i)
+   a += 1
+   Console.WriteLine(a)
+  Next
+ End Sub
+End Class
+'''' byrefparam
+Public Class Prog
+ Shared Sub S(ByRef q As Integer)
+  Static a As Integer = q
+  a += 1
+  q = a
+ End Sub
+ Public Shared Sub Main()
+  Dim z = 5
+  S(z)
+  z = 1
+  S(z)
+  Console.WriteLine(z)
+ End Sub
+End Class
+'''' ctor
+Public Class A
+ Sub New(i As Integer)
+  Static a As Integer = i + 1
+  a += 1
+  Console.WriteLine(a)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim z = New A(3)
+  z = New A(7)
+ End Sub
+End Class
+'''' arrays
+Public Class Prog
+ Shared Sub S(n As Integer)
+  Static a(n) As Integer
+  Static b(3) As Integer
+  Static c As Integer() = {1, 2}
+  a(0) += 1
+  b(0) += 1
+  c(0) += 1
+  Console.WriteLine(a.Length & a(0) & b(0) & c(0))
+ End Sub
+ Public Shared Sub Main()
+  S(4)
+  S(8)
+ End Sub
+End Class
+'''' lambda
+Public Class Prog
+ Private n As Integer = 1
+ Sub S(k As Integer)
+  Static f As Func(Of Integer) = Function() n + k
+  Console.WriteLine(f())
+ End Sub
+ Public Shared Sub Main()
+  Dim p = New Prog
+  p.S(3)
+  p.n = 5
+  p.S(7)
+ End Sub
+End Class
+'''' mod
+Module M
+ Function F(s As String) As Integer
+  Console.WriteLine(s)
+  Return 2
+ End Function
+ Sub S()
+  Static a As Integer = F("a")
+  a += 1
+  Console.WriteLine(a)
+ End Sub
+End Module
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine("m")
+  S()
+  S()
+ End Sub
+End Class
+'''' multi
+Public Class Prog
+ Shared Function F(s As String) As Integer
+  Console.WriteLine(s)
+  Return 2
+ End Function
+ Shared Sub S()
+  Static a As Integer = F("a"), b As String = F("b"), d As Date
+  Static c = F("c")
+  a += 1
+  Console.WriteLine(a & b & c & d.Year)
+ End Sub
+ Public Shared Sub Main()
+  Console.WriteLine("m")
+  S()
+  S()
+ End Sub
+End Class
+'''' struct
+Public Structure X
+ Public v As Integer
+End Structure
+Public Class Prog
+ Shared Sub S(i As Integer)
+  Static a As X = New X With {.v = i}
+  Static q As Integer? = i
+  a.v += 1
+  q += 1
+  Console.WriteLine(a.v & "," & q)
+ End Sub
+ Public Shared Sub Main()
+  S(1)
+  S(4)
+ End Sub
+End Class
+'''' goto
+Public Class Prog
+ Shared Sub S(i As Integer)
+  If i = 1 Then GoTo L
+  Static a As Integer = i
+L:
+  a += 1
+  Console.WriteLine(a)
+ End Sub
+ Public Shared Sub Main()
+  S(1)
+  S(4)
+  S(5)
+ End Sub
+End Class
+'''' func_ret
+Public Class Prog
+ Shared Function S(i As Integer) As Integer
+  Static a As Integer = S2(i)
+  S = a
+  a += 1
+ End Function
+ Shared Function S2(i As Integer) As Integer
+  Return i * 2
+ End Function
+ Public Shared Sub Main()
+  Console.WriteLine(S(1) & S(4))
+ End Sub
+End Class
+'''' shared_member_const
+Public Class Prog
+ Const K As Integer = 4
+ Shared Sub S()
+  Static a As Integer = K + 1
+  Static b As Date = #1/2/2020#
+  Static c As Decimal = 1.5D
+  Static d As String = "a" & vbCrLf
+  Static e As Boolean = True
+  Static f As DayOfWeek = DayOfWeek.Monday
+  Static g As Object = Nothing
+  Static h As Date = Date.Now
+  Static i As Guid = Guid.Empty
+  a += 1
+  Console.WriteLine(a & b.Year & c & d & e & f)
+ End Sub
+ Public Shared Sub Main()
+  S()
+  S()
+ End Sub
+End Class
+'''' usedinlambda
+Public Class Prog
+ Sub S(i As Integer)
+  Static a As Integer = i
+  Dim f = Sub() a += 1
+  f()
+  Console.WriteLine(a)
+ End Sub
+ Public Shared Sub Main()
+  Dim p As New Prog
+  p.S(1)
+  p.S(4)
+ End Sub
+End Class
+'''' generic
+Public Class Prog
+ Public Class G(Of T)
+ Sub S(i As T)
+  Static a As T = i
+  Console.WriteLine(a)
+ End Sub
+ End Class
+ Public Shared Sub Main()
+  Dim p As New G(Of Integer)
+  p.S(1)
+  p.S(4)
+ End Sub
+End Class

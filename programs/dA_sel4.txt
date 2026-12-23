@@ -1,0 +1,125 @@
+'''' ininull
+Public Class Prog
+ Public Shared Sub Main()
+  Dim i = 0, ni As Integer? = Nothing
+  Select Case i
+   Case ni
+    Console.WriteLine("ini")
+   Case Else
+    Console.WriteLine("else")
+  End Select
+ End Sub
+End Class
+'''' boolnull
+Public Class Prog
+ Public Shared Sub Main()
+  Dim b = False, nb As Boolean? = Nothing, n As Integer? = Nothing
+  Select Case b
+   Case n = 3
+    Console.WriteLine("n")
+   Case nb
+    Console.WriteLine("nb")
+   Case Else
+    Console.WriteLine("else")
+  End Select
+  Select Case True
+   Case n = 3
+    Console.WriteLine("n")
+   Case Else
+    Console.WriteLine("else")
+  End Select
+ End Sub
+End Class
+'''' overflow
+Public Class Prog
+ Public Shared Sub Main()
+  Dim s As Short = 1, i = 65537
+  Select Case s
+   Case i
+    Console.WriteLine("i")
+   Case Else
+    Console.WriteLine("else")
+  End Select
+ End Sub
+End Class
+'''' datedec
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d = #1/2/2020#, m = 1.5D, dd = 1.5, s As Single = 1.5F, c = "a"c, ch = "a"
+  Select Case d
+   Case d.AddDays(1), #1/2/2020#
+    Console.WriteLine("d")
+  End Select
+  Select Case m
+   Case dd
+    Console.WriteLine("m")
+  End Select
+  Select Case dd
+   Case s, m
+    Console.WriteLine("dd")
+  End Select
+  Select Case GetType(String)
+   Case GetType(Integer)
+    Console.WriteLine("t1")
+   Case GetType(String)
+    Console.WriteLine("t2")
+  End Select
+ End Sub
+End Class
+'''' typesel
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t = "x".GetType(), i = 1US, b As Byte = 3
+  Select Case t
+   Case GetType(Integer)
+    Console.WriteLine("t1")
+   Case GetType(String)
+    Console.WriteLine("t2")
+  End Select
+  Select Case b
+   Case b, i, b + 1
+    Console.WriteLine("b")
+  End Select
+  Select Case i
+   Case 1, 2
+    Console.WriteLine("i")
+  End Select
+ End Sub
+End Class
+'''' enumnull
+Public Class Prog
+ Enum E
+  A
+  B
+ End Enum
+ Public Shared Sub Main()
+  Dim e1 = E.A, ne As E? = Nothing, ni As Integer? = Nothing, x As E? = E.B, i = 0
+  Select Case e1
+   Case ne
+    Console.WriteLine("ne")
+   Case ni
+    Console.WriteLine("ni")
+   Case Else
+    Console.WriteLine("else")
+  End Select
+  ni = 0
+  Select Case e1
+   Case x
+    Console.WriteLine("x")
+   Case ni
+    Console.WriteLine("ni")
+  End Select
+  Select Case x
+   Case e1, ne
+    Console.WriteLine("ne")
+   Case e1 = E.A
+    Console.WriteLine("bool")
+   Case Else
+    Console.WriteLine("else")
+  End Select
+  Select Case i
+   Case Nothing
+    Console.WriteLine("nothing")
+  End Select
+ End Sub
+End Class

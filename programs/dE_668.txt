@@ -1,0 +1,188 @@
+'''' casts
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(CDate(Nothing).Year)
+ End Sub
+End Class
+'''' predef
+Public Class Prog
+ Shared Sub P(o As Object)
+  If o Is Nothing Then
+   Console.WriteLine("null")
+  Else
+   Console.WriteLine(o.GetType().Name & ":" & o.ToString().Replace(ChrW(0), "0"))
+  End If
+ End Sub
+ Public Shared Sub Main()
+  P(CInt(Nothing))
+  P(CStr(Nothing))
+  P(CBool(Nothing))
+  P(CDec(Nothing))
+  P(CDbl(Nothing))
+  P(CSng(Nothing))
+  P(CLng(Nothing))
+  P(CShort(Nothing))
+  P(CByte(Nothing))
+  P(CSByte(Nothing))
+  P(CUInt(Nothing))
+  P(CULng(Nothing))
+  P(CUShort(Nothing))
+  P(CObj(Nothing))
+ End Sub
+End Class
+'''' cchar
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(AscW(CChar(Nothing)))
+ End Sub
+End Class
+'''' cchar2
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As Char = CChar(Nothing)
+  Dim o As Object = CChar(Nothing)
+  Console.WriteLine(o.GetType().Name & AscW(c))
+ End Sub
+End Class
+'''' cdate_obj
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As Date = CDate(Nothing)
+  Dim o As Object = CDate(Nothing)
+  Console.WriteLine(o.GetType().Name & c.Year)
+ End Sub
+End Class
+'''' ctype_date
+Public Class Prog
+ Public Shared Sub Main()
+  Dim o As Object = CType(Nothing, Date)
+  Console.WriteLine(o.GetType().Name)
+  Console.WriteLine(CType(Nothing, Date) = New Date(1, 1, 1))
+  Console.WriteLine(CDate(Nothing) = New Date(1, 1, 1))
+ End Sub
+End Class
+'''' ctype_misc
+Public Structure St
+ Public v As Integer
+End Structure
+Public Class Prog
+ Shared Sub P(o As Object)
+  If o Is Nothing Then
+   Console.WriteLine("null")
+  Else
+   Console.WriteLine(o.GetType().Name)
+  End If
+ End Sub
+ Public Shared Sub Main()
+  P(CType(Nothing, Integer))
+  P(CType(Nothing, Integer?))
+  P(CType(Nothing, St))
+  P(CType(Nothing, DayOfWeek))
+  P(CType(Nothing, Guid))
+  P(CType(Nothing, String))
+  P(CType(Nothing, Char))
+  P(CType(Nothing, Boolean))
+  P(DirectCast(Nothing, Integer))
+  P(DirectCast(Nothing, Date))
+  P(TryCast(Nothing, String))
+ End Sub
+End Class
+'''' gen
+Public Class Prog
+ Shared Function P(Of T)() As T
+  Return CType(Nothing, T)
+ End Function
+ Public Shared Sub Main()
+  Console.WriteLine(P(Of Integer)())
+  Console.WriteLine(P(Of String)() Is Nothing)
+ End Sub
+End Class
+'''' args
+Public Class Prog
+ Shared Sub D(x As Date)
+  Console.WriteLine("d" & x.Year)
+ End Sub
+ Shared Sub D(x As Integer)
+  Console.WriteLine("i")
+ End Sub
+ Shared Sub D(x As String)
+  Console.WriteLine("s")
+ End Sub
+ Shared Sub E(x As Date, Optional y As Date = Nothing)
+  Console.WriteLine(x.Year & y.Year)
+ End Sub
+ Public Shared Sub Main()
+  D(CDate(Nothing))
+  D(CInt(Nothing))
+  D(CStr(Nothing))
+  E(Nothing)
+  E(CDate((Nothing)))
+ End Sub
+End Class
+'''' ops
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As Date = Nothing
+  Dim e As Date = If(True, Nothing, Date.Now)
+  Console.WriteLine(d = Nothing)
+  Console.WriteLine(e = CDate(Nothing))
+  Dim c As Char = Nothing
+  Console.WriteLine(c = CChar(Nothing))
+  Dim i As Integer = 5 + CInt(Nothing)
+  Dim s = "a" & CDate(Nothing).Year & CStr(Nothing) & CInt(Nothing)
+  Console.WriteLine(i & s)
+ End Sub
+End Class
+'''' infer
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a = CDate(Nothing)
+  Dim b = CInt(Nothing)
+  Dim c = CStr(Nothing)
+  Dim d = CBool(Nothing)
+  Dim e = CType(Nothing, Integer?)
+  Dim f = CChar(Nothing)
+  Console.WriteLine(a.Year & b & c & d & e.HasValue & AscW(f))
+ End Sub
+End Class
+'''' infer_nochar
+Public Class Prog
+ Public Shared Sub Main()
+  Dim b = CInt(Nothing)
+  Dim c = CStr(Nothing)
+  Dim d = CBool(Nothing)
+  Dim e = CType(Nothing, Integer?)
+  Dim g = CDec(Nothing)
+  Dim h = CDbl(Nothing)
+  Dim i = CByte(Nothing)
+  Dim j = CObj(Nothing)
+  Console.WriteLine(b & c & d & e.HasValue & g & h & i)
+ End Sub
+End Class
+'''' runtime_null
+Public Class Prog
+ Public Shared Sub Main()
+  Dim o As Object = Nothing
+  Console.WriteLine(CDate(o).Year)
+  Console.WriteLine(AscW(CChar(o)))
+  Console.WriteLine(CInt(o))
+  Dim s As String = Nothing
+  Console.WriteLine(CInt(s))
+ End Sub
+End Class
+'''' const
+Public Class Prog
+ Const S As String = Nothing
+ Const N As Object = Nothing
+ Public Shared Sub Main()
+  Console.WriteLine(CInt(N))
+  Console.WriteLine(CBool(S))
+ End Sub
+End Class
+'''' constd
+Public Class Prog
+ Const N As Object = Nothing
+ Public Shared Sub Main()
+  Console.WriteLine(CDate(N).Year)
+ End Sub
+End Class

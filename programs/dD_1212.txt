@@ -1,0 +1,339 @@
+'''' a_implint
+Public Enum MyEnum
+ Value1 = 5
+End Enum
+Public Class Cell
+ Public v As Object
+ Public Shared Widening Operator CType(i As Integer) As Cell
+  Return New Cell With {.v = i}
+ End Operator
+ Public Shared Widening Operator CType(i As String) As Cell
+  Return New Cell With {.v = i}
+ End Operator
+End Class
+Public Class Row
+ Private c As Cell
+ Default Public Property Item(s As String) As Cell
+  Get
+   Return c
+  End Get
+  Set(x As Cell)
+   c = x
+   Console.WriteLine(x.v & x.v.GetType().Name)
+  End Set
+ End Property
+End Class
+Public Class Prog
+ Shared Sub F(c As Cell)
+   Console.WriteLine(c.v & c.v.GetType().Name)
+ End Sub
+ Shared Function G() As Cell
+   Return MyEnum.Value1
+ End Function
+ Public Shared Sub Main()
+  Dim Col As New Row
+  Col("foo") = MyEnum.Value1
+  F(MyEnum.Value1)
+  Dim e = MyEnum.Value1
+  F(e)
+  F(CType(e, Cell))
+  F(e Or 8)
+  Console.WriteLine(G().v)
+ End Sub
+End Class
+'''' b_narrow
+Public Enum MyEnum
+ Value1 = 5
+End Enum
+Public Structure Cell
+ Public v As Object
+ Public Shared Narrowing Operator CType(i As Integer) As Cell
+  Return New Cell With {.v = i}
+ End Operator
+End Structure
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As Cell = MyEnum.Value1
+  Console.WriteLine(c.v & c.v.GetType().Name)
+ End Sub
+End Class
+'''' c_enumop
+Public Enum MyEnum
+ Value1 = 5
+End Enum
+Public Structure Cell
+ Public v As Object
+ Public Shared Widening Operator CType(i As MyEnum) As Cell
+  Return New Cell With {.v = i}
+ End Operator
+ Public Shared Widening Operator CType(i As Integer) As Cell
+  Return New Cell With {.v = i}
+ End Operator
+End Structure
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As Cell = MyEnum.Value1
+  Console.WriteLine(c.v & c.v.GetType().Name)
+ End Sub
+End Class
+'''' d_long
+Public Enum MyEnum
+ Value1 = 5
+End Enum
+Public Structure Cell
+ Public v As Object
+ Public Shared Widening Operator CType(i As Long) As Cell
+  Return New Cell With {.v = i}
+ End Operator
+ Public Shared Widening Operator CType(i As Double) As Cell
+  Return New Cell With {.v = i}
+ End Operator
+End Structure
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As Cell = MyEnum.Value1
+  Console.WriteLine(c.v & c.v.GetType().Name)
+ End Sub
+End Class
+'''' e_string
+Public Enum MyEnum
+ Value1 = 5
+End Enum
+Public Structure Cell
+ Public v As Object
+ Public Shared Widening Operator CType(i As String) As Cell
+  Return New Cell With {.v = i}
+ End Operator
+End Structure
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As Cell = MyEnum.Value1
+  Console.WriteLine(c.v & c.v.GetType().Name)
+ End Sub
+End Class
+'''' f_bool
+Public Enum MyEnum
+ Value1 = 5
+End Enum
+Public Structure Cell
+ Public v As Object
+ Public Shared Widening Operator CType(i As Boolean) As Cell
+  Return New Cell With {.v = i}
+ End Operator
+End Structure
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As Cell = MyEnum.Value1
+  Console.WriteLine(c.v & c.v.GetType().Name)
+ End Sub
+End Class
+'''' g_byte
+Public Enum MyEnum
+ Value1 = 5
+End Enum
+Public Structure Cell
+ Public v As Object
+ Public Shared Widening Operator CType(i As Byte) As Cell
+  Return New Cell With {.v = i}
+ End Operator
+End Structure
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As Cell = MyEnum.Value1
+  Console.WriteLine(c.v & c.v.GetType().Name)
+ End Sub
+End Class
+'''' h_nullable
+Public Enum MyEnum
+ Value1 = 5
+End Enum
+Public Structure Cell
+ Public v As Object
+ Public Shared Widening Operator CType(i As Integer) As Cell
+  Return New Cell With {.v = i}
+ End Operator
+End Structure
+Public Class Prog
+ Public Shared Sub Main()
+  Dim e As MyEnum? = MyEnum.Value1
+  Dim c As Cell = e
+  Console.WriteLine(c.v & c.v.GetType().Name)
+  Dim d As Cell? = MyEnum.Value1
+  Console.WriteLine(d.Value.v)
+  Dim d2 As Cell? = e
+  Console.WriteLine(d2.Value.v)
+  e = Nothing
+  d2 = e
+  Console.WriteLine(d2.HasValue)
+ End Sub
+End Class
+'''' h2_nullabletarget
+Public Enum MyEnum
+ Value1 = 5
+End Enum
+Public Structure Cell
+ Public v As Object
+ Public Shared Widening Operator CType(i As Integer) As Cell
+  Return New Cell With {.v = i}
+ End Operator
+End Structure
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As Cell? = MyEnum.Value1
+  Console.WriteLine(d.Value.v)
+ End Sub
+End Class
+'''' i_reverse
+Public Enum MyEnum
+ Value1 = 5
+End Enum
+Public Class Cell
+ Public Shared Widening Operator CType(i As Cell) As Integer
+  Return 5
+ End Operator
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New Cell
+  Dim e As MyEnum = c
+  Console.WriteLine(e.ToString())
+  e = CType(c, MyEnum)
+  Console.WriteLine(e.ToString())
+ End Sub
+End Class
+'''' j_reverse_struct
+Public Enum MyEnum
+ Value1 = 5
+End Enum
+Public Structure Cell
+ Public Shared Widening Operator CType(i As Cell) As Integer
+  Return 5
+ End Operator
+End Structure
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New Cell
+  Dim e As MyEnum = c
+  Console.WriteLine(e.ToString())
+ End Sub
+End Class
+'''' k_reverse_enumop
+Public Enum MyEnum
+ Value1 = 5
+End Enum
+Public Structure Cell
+ Public Shared Widening Operator CType(i As Cell) As MyEnum
+  Return MyEnum.Value1
+ End Operator
+End Structure
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New Cell
+  Dim e As MyEnum = c
+  Console.WriteLine(e.ToString())
+ End Sub
+End Class
+'''' l_compare
+Public Enum MyEnum
+ Value1 = 5
+End Enum
+Public Class Cell
+ Public v As Object
+ Public Shared Widening Operator CType(i As Integer) As Cell
+  Return New Cell With {.v = i}
+ End Operator
+ Public Shared Operator =(a As Cell, b As Cell) As Boolean
+  Return Equals(a.v, b.v)
+ End Operator
+ Public Shared Operator <>(a As Cell, b As Cell) As Boolean
+  Return Not Equals(a.v, b.v)
+ End Operator
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As Cell = 5
+  Console.WriteLine(c = MyEnum.Value1)
+  Dim i = If(c = MyEnum.Value1, 1, 2)
+  Dim arr As Cell() = {MyEnum.Value1}
+  Console.WriteLine(arr(0).v)
+  Dim t = If(True, MyEnum.Value1, c)
+  c = If(i = 1, MyEnum.Value1, 7)
+  Console.WriteLine(c.v)
+ End Sub
+End Class
+'''' m_object
+Public Enum MyEnum
+ Value1 = 5
+End Enum
+Public Class Prog
+ Shared Sub P(ParamArray a As Object())
+  For Each x In a
+   Console.WriteLine(x.GetType().Name & x)
+  Next
+ End Sub
+ Public Shared Sub Main()
+  Dim o As Object = MyEnum.Value1
+  P(o, MyEnum.Value1, o + 1, "s" & MyEnum.Value1, CInt(MyEnum.Value1))
+  Dim a(10) As Integer
+  a(MyEnum.Value1) = MyEnum.Value1
+  Console.WriteLine(a(o))
+  Dim dt As New System.Collections.Generic.Dictionary(Of Integer, String)
+  dt(MyEnum.Value1) = "a"
+  Console.WriteLine(dt(5))
+  Dim dd As Double? = MyEnum.Value1
+  Dim ch As Date = Nothing
+  Dim b As Boolean = MyEnum.Value1
+  Console.WriteLine(dd & b)
+ End Sub
+End Class
+'''' n_decimal_class
+Public Enum MyEnum As Byte
+ Value1 = 5
+End Enum
+Public Structure Cell
+ Public v As Object
+ Public Shared Widening Operator CType(i As Decimal) As Cell
+  Return New Cell With {.v = i}
+ End Operator
+ Public Shared Widening Operator CType(i As Integer?) As Cell
+  Return New Cell With {.v = i}
+ End Operator
+End Structure
+Public Class Prog
+ Public Shared Sub Main()
+  Dim e = MyEnum.Value1
+  Dim c As Cell = e
+  Console.WriteLine(c.v & c.v.GetType().Name)
+ End Sub
+End Class
+'''' o_iface
+Public Enum MyEnum
+ Value1 = 5
+End Enum
+Public Class Prog
+ Public Shared Sub Main()
+  Dim e = MyEnum.Value1
+  Dim c As IComparable = e
+  Dim v As ValueType = e
+  Dim w As System.Enum = e
+  Console.WriteLine(c.ToString() & v.ToString() & w.ToString())
+ End Sub
+End Class
+'''' p_ctl_int
+Public Structure Cell
+ Public v As Object
+ Public Shared Widening Operator CType(i As Integer) As Cell
+  Return New Cell With {.v = i}
+ End Operator
+End Structure
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As Cell = 5
+  Dim x = 5
+  c = x
+  Dim s = "5"
+  c = 5L
+  c = s
+  Console.WriteLine(c.v & c.v.GetType().Name)
+ End Sub
+End Class

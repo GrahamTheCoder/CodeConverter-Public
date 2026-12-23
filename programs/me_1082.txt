@@ -1,0 +1,15 @@
+'''' over
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As Double = 3000000000.0
+  Dim i As Integer = d
+  Console.WriteLine(i)
+ End Sub
+End Class
+'''' nan
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As Double = Double.NaN
+  Console.WriteLine(CInt(d))
+ End Sub
+End Class

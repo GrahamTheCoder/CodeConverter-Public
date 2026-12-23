@@ -1,0 +1,137 @@
+'''' ints
+Public Class Prog
+ Public Shared Sub Main()
+  Const a = &HFFFFFFFF
+  Const b As Integer = &H80000000
+  Const c As Long = &HFFFFFFFF
+  Const d As Long = &HFFFFFFFFL
+  Const e As ULong = &HFFFFFFFFUL
+  Const f As UInteger = &HFFFFFFFFUI
+  Const g As UShort = &HFFFFUS
+  Const h As Short = &HFFFFS
+  Const i As Long = &H8000000000000000
+  Const j As Double = &HFFFFFFFF
+  Const k As Decimal = &HFFFFFFFF
+  Const l As Integer = &HFFFF
+  Const m As Integer = &HFFFF%
+  Const n As Long = &HFFFFFFFF&
+  Const o As Single = &HFFFFFFFF
+  Const p As Object = &HFFFFFFFF
+  Console.WriteLine($"{a} {b} {c} {d} {e} {f} {g} {h} {i} {j} {k} {l} {m} {n} {o} {p}")
+ End Sub
+End Class
+'''' oct
+Public Class Prog
+ Public Shared Sub Main()
+  Const a = &O37777777777
+  Const b As Long = &O1777777777777777777777
+  Const c As Short = &O177777S
+  Const d = &O17
+  Console.WriteLine($"{a} {b} {c} {d}")
+ End Sub
+End Class
+'''' bin
+Public Class Prog
+ Public Shared Sub Main()
+  Const a = &B11111111111111111111111111111111
+  Const b As Long = &B1111111111111111111111111111111111111111111111111111111111111111
+  Const c As Short = &B1111111111111111S
+  Const d = &B1111_0000
+  Const e As ULong = &B1111111111111111111111111111111111111111111111111111111111111111UL
+  Console.WriteLine($"{a} {b} {c} {d} {e}")
+ End Sub
+End Class
+'''' under
+Public Class Prog
+ Public Shared Sub Main()
+  Const a = &HFFFF_FFFF
+  Const b As Long = &HFFFF_FFFF_FFFF_FFFF
+  Const c = &H7F_FF
+  Const d = &H_FF
+  Const e As Short = &HFF_FFS
+  Console.WriteLine($"{a} {b} {c} {d} {e}")
+ End Sub
+End Class
+'''' binneg
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a As Integer = &B11111111111111111111111111111111
+  Console.WriteLine(a)
+ End Sub
+End Class
+'''' hexunder
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a As Integer = &HFFFF_FFFF
+  Console.WriteLine(a)
+ End Sub
+End Class
+'''' binlong
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a As Long = &B1111111111111111111111111111111111111111111111111111111111111111
+  Console.WriteLine(a)
+ End Sub
+End Class
+'''' octneg
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a As Integer = &O37777777777
+  Dim b = &O377_77777777
+  Console.WriteLine(a & b)
+ End Sub
+End Class
+'''' conv
+Public Class Prog
+ Enum E As UInteger
+  A = &HFFFFFFFFUI
+ End Enum
+ Enum F
+  A = &HFFFFFFFF
+  B = &H80000000
+ End Enum
+ Enum G As Long
+  A = &HFFFFFFFF
+  B = &H8000000000000000
+ End Enum
+ Shared Sub L(x As Long, Optional y As Integer = &H80000000, Optional z As Long = &HFFFFFFFF)
+  Console.WriteLine(x & " " & y & " " & z)
+ End Sub
+ Public Shared Sub Main()
+  L(&HFFFFFFFF)
+  Dim i = 5
+  Console.WriteLine(i And &HFFFFFFF0)
+  Console.WriteLine(i Or &H80000000)
+  Dim lng = 5L
+  Console.WriteLine(lng Or &H80000000)
+  Console.WriteLine(lng And &HFFFFFFFF)
+  Console.WriteLine(lng And &HFFFFFFFFL)
+  Dim d As Double = &HFFFFFFFF
+  Dim o As Object = &HFFFFFFFF
+  Console.WriteLine(d & o.ToString() & o.GetType().Name)
+  Console.WriteLine(-&H80000001)
+  Console.WriteLine(&HFFFFFFFF.ToString())
+  Dim s As Short = &HFFFFS
+  Dim s2 As Short = &H8000S
+  Dim us As UShort = &HFFFFUS
+  Dim b As Byte = &HFF
+  Dim ni As Integer? = &HFFFFFFFF
+  Dim nl As Long? = &HFFFFFFFF
+  Console.WriteLine(s & s2 & us & b & ni & nl)
+  Console.WriteLine(CLng(E.A) & CLng(F.A) & CLng(F.B) & G.A & G.B & CLng(G.B))
+  Dim arr = {&HFFFFFFFF, &H1}
+  Console.WriteLine(arr(0) & arr.GetType().Name)
+  Dim u As UInteger = &H80000000UI
+  Dim ul As ULong = &H8000000000000000UL
+  Console.WriteLine(u & ul)
+  Dim str As String = &HFFFFFFFF
+  Console.WriteLine(str)
+  Console.WriteLine("" & &HFFFFFFFF)
+  Select Case i
+   Case &HFFFFFFFF
+    Console.WriteLine("m")
+   Case Else
+    Console.WriteLine("e")
+  End Select
+ End Sub
+End Class

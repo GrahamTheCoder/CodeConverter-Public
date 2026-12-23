@@ -1,0 +1,244 @@
+'''' i1212
+Public Enum MyEnum
+ Value1 = 5
+End Enum
+Public Class Row
+ Default Public Property Item(s As String) As Object
+  Get
+   Return v
+  End Get
+  Set(x As Object)
+   v = x
+   Console.WriteLine(x.GetType().Name)
+  End Set
+ End Property
+ Private v As Object
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim Col As New Row
+  Col("foo") = MyEnum.Value1
+  Dim i As Integer = MyEnum.Value1
+  Dim b As Boolean = Col("foo") = MyEnum.Value1
+  Console.WriteLine(b & i)
+ End Sub
+End Class
+'''' i1089
+Option Compare Text
+Public Class Prog
+ Public Shared Sub Main()
+  Dim s = ChrW(&H2060) & ChrW(&H2060)
+  Console.WriteLine(s = "")
+  Console.WriteLine(s = Nothing)
+  Console.WriteLine(s <> "")
+ End Sub
+End Class
+'''' i961
+Public Class Prog
+ Public Shared Sub Main()
+  Dim v = <xml a="&lt;&quot;">&lt;&amp;&#65;</xml>
+  Console.WriteLine(v.Value & v.@a)
+ End Sub
+End Class
+'''' i951
+Public Class Prog
+ Public Shared Sub Main()
+  Dim o As Object = "10"
+  Select Case o
+   Case 10
+    Console.WriteLine("Ten")
+   Case 20
+    Console.WriteLine("Twenty")
+   Case Else
+    Console.WriteLine("Else")
+  End Select
+ End Sub
+End Class
+'''' i916a
+Public Class Prog
+ Public Shared Sub Main()
+  For i = 1 To 2
+   If i = 1 Then
+    Dim a As Integer
+    a += 1
+    Console.WriteLine(a)
+   End If
+  Next
+ End Sub
+End Class
+'''' i916b
+Public Class Prog
+ Public Shared Sub Main()
+  For i = 1 To 2
+   If i = 1 Then
+    Dim a As Integer
+    a += 1
+    Console.WriteLine(a)
+   ElseIf i = 2 Then
+    Dim a As Integer
+    a += 1
+    Console.WriteLine(a)
+   End If
+  Next
+ End Sub
+End Class
+'''' i916c
+Public Class Data
+ Public Property a As Integer
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  For j = 1 To 2
+   For i = 1 To 2
+    Dim a As Integer
+    If i = 1 Then
+     Dim d As New Data
+     a += 1
+     Console.WriteLine(a)
+     Console.WriteLine(d.a)
+    End If
+   Next
+  Next
+ End Sub
+End Class
+'''' i910
+Public Class Prog
+ Public Shared Sub Main()
+Label:
+  Dim number As Integer
+  number += 1
+  If number = 1 Then GoTo Label
+  Console.WriteLine(number)
+ End Sub
+End Class
+'''' i908
+Public Class Prog
+ Friend Shared Sub P(section As Integer, Optional ByVal cur As Integer = 0, Optional ByRef comm As Boolean = False, Optional ByVal lang As Integer = -1, Optional ByVal kind As Integer = 0)
+  Console.WriteLine(section & cur & comm & lang & kind)
+ End Sub
+ Public Shared Sub Main()
+  P(1, 2, , 3)
+  P(1)
+  P(1, lang:=4)
+ End Sub
+End Class
+'''' i835
+Imports System.Runtime.CompilerServices
+Module Ext
+ <Extension>
+ Public Sub Print(x As ITest)
+  Console.WriteLine("p")
+ End Sub
+ Public Interface ITest
+ End Interface
+ Public Class Test
+  Implements ITest
+  Public Sub Method()
+   Print()
+  End Sub
+ End Class
+End Module
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t = New Ext.Test()
+  t.Method()
+ End Sub
+End Class
+'''' i828
+Interface IFoo
+ Property Prop As Integer
+End Interface
+Class Foo
+ Implements IFoo
+ Private v As Integer
+ Property Prop As Integer Implements IFoo.Prop
+  Get
+   Return v
+  End Get
+  Friend Set
+   v = value
+  End Set
+ End Property
+End Class
+Class Foo2
+ Implements IFoo
+ Private v As Integer
+ Property Prop2 As Integer Implements IFoo.Prop
+  Get
+   Return v
+  End Get
+  Friend Set
+   v = value
+  End Set
+ End Property
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim f As IFoo = New Foo
+  f.Prop = 3
+  Console.WriteLine(f.Prop)
+  f = New Foo2
+  f.Prop = 4
+  Console.WriteLine(f.Prop)
+ End Sub
+End Class
+'''' i754
+Public Class Prog
+ Public Shared Sub Main()
+  Const v = &HFFFFFFFF
+  Const mh As ULong = &HFFFFFFFFFFFFFFFFUL
+  Const l As Long = &HFFFFFFFFFFFFFFFF
+  Const s As Short = &HFFFFS
+  Dim x As Integer = &H80000000
+  Console.WriteLine(v & " " & mh & " " & l & " " & s & " " & x)
+ End Sub
+End Class
+'''' i685
+Public Class B
+ Protected Overridable ReadOnly Property Cmd As String = "b"
+ Public Sub SetIt()
+  _Cmd = "set"
+ End Sub
+ Public Function G() As String
+  Return Cmd
+ End Function
+End Class
+Public Class D
+ Inherits B
+ Protected Overrides ReadOnly Property Cmd As String = "d"
+ Public Sub SetD()
+  _Cmd = "setd"
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  d.SetIt()
+  Console.WriteLine(d.G())
+  d.SetD()
+  Console.WriteLine(d.G())
+ End Sub
+End Class
+'''' i781
+Public Class App
+ Public Shared Sub Eval(s As String, a As Action(Of Object))
+  a(True)
+ End Sub
+ Public Shared Property S As Object
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  App.Eval("x", Sub(a As Boolean)
+                 If a = True Then Console.WriteLine("yes")
+                End Sub)
+ End Sub
+End Class
+'''' i1082
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As Decimal = 2.5D
+  Dim i As Integer = d
+  Dim l As Long = CLng(3.5R)
+  Console.WriteLine(i & l)
+ End Sub
+End Class

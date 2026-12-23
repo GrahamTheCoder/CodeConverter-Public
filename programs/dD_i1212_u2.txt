@@ -1,0 +1,170 @@
+'''' a_boolnull
+Public Structure S
+ Public v As Integer
+ Public Shared Widening Operator CType(x As S) As Boolean?
+  If x.v = 0 Then Return Nothing
+  Return x.v = 1
+ End Operator
+End Structure
+Public Class Prog
+ Public Shared Sub Main()
+  Dim s As S
+  For i = 0 To 2
+   s.v = i
+   If s Then Console.WriteLine("T" & i)
+   Dim r = If(s, 1, 2)
+   Console.WriteLine(r)
+   Try
+    Dim b As Boolean = s
+    Console.WriteLine(b)
+   Catch ex As InvalidOperationException
+    Console.WriteLine("IOE")
+   End Try
+   Dim n As Boolean? = s
+   Console.WriteLine(n.HasValue)
+  Next
+  Dim q As S? = Nothing
+  Try
+   If q Then Console.WriteLine("Q")
+  Catch ex As InvalidOperationException
+   Console.WriteLine("IOE2")
+  End Try
+ End Sub
+End Class
+'''' b_nullop
+Public Structure S
+ Public v As Integer?
+ Public Shared Widening Operator CType(x As Integer?) As S
+  Return New S With {.v = x}
+ End Operator
+ Public Shared Widening Operator CType(x As S) As Integer?
+  Return x.v
+ End Operator
+End Structure
+Public Class Prog
+ Enum E
+  A = 1
+ End Enum
+ Public Shared Sub Main()
+  Dim s As S = 4
+  Console.WriteLine(s.v)
+  Dim i As Integer = s
+  Console.WriteLine(i)
+  s = E.A
+  Console.WriteLine(s.v)
+  Dim str As String = s
+  Console.WriteLine(str)
+  Dim ee As E = s
+  Console.WriteLine(ee.ToString())
+  Dim n As Integer? = Nothing
+  s = n
+  Console.WriteLine(s.v.HasValue)
+  s = 2.5
+  Console.WriteLine(s.v)
+ End Sub
+End Class
+'''' c_ops
+Public Class M
+ Public v As Integer
+ Public Shared Widening Operator CType(x As Integer) As M
+  Return New M With {.v = x}
+ End Operator
+ Public Shared Widening Operator CType(x As M) As Integer
+  Return x.v
+ End Operator
+ Public Shared Operator +(a As M, b As M) As M
+  Return New M With {.v = a.v + b.v}
+ End Operator
+ Public Shared Operator &(a As String, b As M) As String
+  Return a & "M" & b.v
+ End Operator
+End Class
+Public Class Prog
+ Shared Sub F(ByRef s As String)
+  Console.WriteLine(s)
+ End Sub
+ Shared Sub G(ParamArray s As String())
+  Console.WriteLine(String.Join("|", s))
+ End Sub
+ Public Shared Sub Main()
+  Dim m As M = 1
+  m += "2"
+  Console.WriteLine(m.v)
+  m += 1.5
+  Console.WriteLine(m.v)
+  m = m + DayOfWeek.Friday
+  Console.WriteLine(m.v)
+  Console.WriteLine("a" & m)
+  G(m, m + m)
+  Dim a As String() = {m, "x"}
+  G(a)
+  Dim l As New System.Collections.Generic.List(Of String) From {m}
+  G(l.ToArray())
+  Dim f As Func(Of String) = Function() m
+  Console.WriteLine(f())
+  Dim d As New System.Collections.Generic.Dictionary(Of String, M) From {{m, "7"}}
+  For Each kv In d
+   Console.WriteLine(kv.Key & kv.Value.v)
+  Next
+  Console.WriteLine(CByte(m) + CShort(m))
+  Console.WriteLine(CBool(m) AndAlso CBool(m))
+  Console.WriteLine(Not CBool(m))
+  Dim dt = New String("x"c, m)
+  Console.WriteLine(dt)
+ End Sub
+End Class
+'''' d_inherit
+Public Class B
+ Public v As Integer = 3
+ Public Shared Widening Operator CType(x As B) As Integer
+  Return x.v
+ End Operator
+End Class
+Public Class D
+ Inherits B
+End Class
+Public Class Prog
+ Shared Function G(Of T As B)(t1 As T) As String
+  Dim s As String = CInt(t1)
+  Return s
+ End Function
+ Public Shared Sub Main()
+  Dim d As New D
+  Dim s As String = d
+  Dim i As Integer = d
+  Dim l As Long = d
+  Console.WriteLine(s & i & l & G(d))
+ End Sub
+End Class
+'''' e_tree
+Imports System.Linq.Expressions
+Public Structure S
+ Public v As Integer
+ Public Shared Widening Operator CType(x As S) As Integer
+  Return x.v
+ End Operator
+ Public Shared Widening Operator CType(x As Integer) As S
+  Return New S With {.v = x}
+ End Operator
+End Structure
+Public Class Prog
+ Public Shared Sub Main()
+  Dim e As Expression(Of Func(Of S, String)) = Function(x) x
+  Console.WriteLine(e.Compile()(3))
+  Dim g As Expression(Of Func(Of DayOfWeek, S)) = Function(x) x
+  Console.WriteLine(g.Compile()(DayOfWeek.Friday).v)
+ End Sub
+End Class
+'''' f_date
+Public Class Prog
+ Public Shared Sub Main()
+  Dim x As System.Xml.Linq.XElement = New System.Xml.Linq.XElement("a", "5")
+  Dim s As String = x
+  Dim d As Double = x
+  Dim i As Integer = CType(x, Integer)
+  Dim n As Integer? = CType(x, Integer?)
+  Dim o As DateTimeOffset = "2020-01-02"
+  Dim t As Decimal = New System.Numerics.BigInteger(4)
+  Console.WriteLine(s & d & i & n & o.Day & t)
+ End Sub
+End Class

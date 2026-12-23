@@ -1,0 +1,61 @@
+'''' keyword
+Interface IFoo
+ Property [Class] As Integer
+ Property [event] As Integer
+ Sub [New2]()
+ Sub [Lock](Optional i As Integer = 3)
+End Interface
+Class Foo
+ Implements IFoo
+ Public Property [Class] As Integer Implements IFoo.Class
+ Private Property [Event] As Integer = 4 Implements IFoo.Event
+ Public Sub [Lock](Optional i As Integer = 3) Implements IFoo.Lock
+  Console.WriteLine(i)
+ End Sub
+ Public Sub n() Implements IFoo.New2
+  [Class] += 1
+  [Event] += 1
+  Me.Lock()
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim f As IFoo = New Foo
+  f.Class = 3
+  f.Lock()
+  f.New2()
+  Console.WriteLine(f.Class + f.Event)
+ End Sub
+End Class
+'''' derived_case
+Interface IFoo
+ Property Prop As Integer
+ Sub Go()
+End Interface
+Class Foo
+ Implements IFoo
+ Public Overridable Property PROP As Integer Implements IFoo.Prop
+ Public Overridable Sub go() Implements IFoo.Go
+  Console.WriteLine(1)
+ End Sub
+End Class
+Class Bar
+ Inherits Foo
+ Public Overrides Property prop As Integer = 3
+ Public Overrides Sub GO()
+  MyBase.Go()
+  Prop += 1
+  Console.WriteLine(Me.PROP + MyBase.prop)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim f As IFoo = New Bar
+  f.Prop += 3
+  f.Go()
+  Dim b As New Bar
+  b.go()
+  Dim g As Foo = b
+  g.Go()
+ End Sub
+End Class

@@ -1,0 +1,292 @@
+'''' boolcomputed
+Public Class Prog
+ Public Shared Sub Main()
+  Dim n = 3
+  For Each flag In {True, False}
+   Select Case flag
+    Case n = 1
+     Console.WriteLine(flag & " n=1")
+    Case n = 3
+     Console.WriteLine(flag & " n=3")
+    Case Else
+     Console.WriteLine(flag & " else")
+   End Select
+  Next
+ End Sub
+End Class
+'''' selfalse
+Public Class Prog
+ Public Shared Sub Main()
+  Dim n = 3
+  Select Case False
+   Case n = 3
+    Console.WriteLine("n=3")
+   Case n = 1
+    Console.WriteLine("n=1")
+   Case Else
+    Console.WriteLine("else")
+  End Select
+ End Sub
+End Class
+'''' numeric
+Public Class Prog
+ Public Shared Sub Main()
+  For Each n In {3, 0, -1, 1}
+   Select Case n
+    Case n > 2
+     Console.WriteLine(n & " n>2")
+    Case n = -1
+     Console.WriteLine(n & " n=-1")
+    Case Else
+     Console.WriteLine(n & " else")
+   End Select
+   Select Case n
+    Case True
+     Console.WriteLine(n & " True")
+    Case False
+     Console.WriteLine(n & " False")
+    Case Else
+     Console.WriteLine(n & " else")
+   End Select
+   Dim l As Long = n, d As Double = n, by As Byte = n And 1
+   Select Case l
+    Case n = -1
+     Console.WriteLine("L")
+   End Select
+   Select Case d
+    Case n = -1
+     Console.WriteLine("D")
+   End Select
+   Select Case by
+    Case n = -1
+     Console.WriteLine("B")
+   End Select
+  Next
+ End Sub
+End Class
+'''' ui
+Public Class Prog
+ Enum UserInterface
+  Unknown
+  Spectrum
+  Wisdom
+ End Enum
+ Shared Function OnLoad(ui As UserInterface?) As Integer
+  Select Case ui
+   Case ui Is Nothing
+    Return 1
+   Case UserInterface.Spectrum
+    Return 2
+   Case UserInterface.Wisdom
+    Return 3
+   Case Else
+    Return 4
+  End Select
+ End Function
+ Public Shared Sub Main()
+  Console.WriteLine($"{OnLoad(Nothing)} {OnLoad(UserInterface.Unknown)} {OnLoad(UserInterface.Spectrum)} {OnLoad(UserInterface.Wisdom)} {OnLoad(-1)}")
+ End Sub
+End Class
+'''' str
+Public Class Prog
+ Public Shared Sub Main()
+  Dim n = 3
+  For Each s In {"True", "False", "x"}
+   Select Case s
+    Case n = 3
+     Console.WriteLine(s & " t")
+    Case False
+     Console.WriteLine(s & " f")
+    Case Else
+     Console.WriteLine(s & " else")
+   End Select
+  Next
+ End Sub
+End Class
+'''' nullbool
+Public Class Prog
+ Public Shared Sub Main()
+  Dim n = 3
+  For Each b In New Boolean?() {True, False, Nothing}
+   Select Case b
+    Case n = 3
+     Console.WriteLine("t")
+    Case n = 1
+     Console.WriteLine("f")
+    Case Else
+     Console.WriteLine("else")
+   End Select
+   Select Case b
+    Case True
+     Console.WriteLine("t")
+    Case False
+     Console.WriteLine("f")
+    Case Else
+     Console.WriteLine("else")
+   End Select
+  Next
+ End Sub
+End Class
+'''' seltrue
+Public Class Prog
+ Const Yes As Boolean = True
+ Public Shared Sub Main()
+  Dim n = 3, o As Object = True, z = 0, nb As Boolean? = Nothing
+  Select Case True
+   Case n = 1, z
+    Console.WriteLine("a")
+   Case o
+    Console.WriteLine("o")
+  End Select
+  Select Case True
+   Case n = 1, "False"
+    Console.WriteLine("a")
+   Case TypeOf o Is Boolean AndAlso n = 3
+    Console.WriteLine("b")
+  End Select
+  Select Case (True)
+   Case n = 3
+    Console.WriteLine("c")
+  End Select
+  Select Case Yes
+   Case Not n = 3
+    Console.WriteLine("no")
+   Case n > 2 OrElse n < 1
+    Console.WriteLine("d")
+  End Select
+ End Sub
+End Class
+'''' prec
+Public Class Prog
+ Public Shared Sub Main()
+  Dim n = 3, m = 3, o As Object = "s", p = True
+  Select Case p
+   Case n = m = False
+    Console.WriteLine("a")
+   Case TypeOf o Is Integer, p AndAlso n = 1, If(n = 1, p, False)
+    Console.WriteLine("b")
+   Case Not (n = 1)
+    Console.WriteLine("c")
+  End Select
+ End Sub
+End Class
+'''' once
+Public Class Prog
+ Shared Function B(x As Boolean) As Boolean
+  Console.WriteLine("b" & x)
+  Return x
+ End Function
+ Public Shared Sub Main()
+  Select Case B(False)
+   Case B(True)
+    Console.WriteLine("1")
+   Case B(False), B(True)
+    Console.WriteLine("2")
+  End Select
+ End Sub
+End Class
+'''' nonconst
+Public Class Prog
+ Public Shared Sub Main()
+  Dim i = 5, l = 5L, d = 5.0, s As Short = 5, e = DayOfWeek.Friday, str = "5", c = "5"c, ni As Integer? = 5
+  Select Case i
+   Case l
+    Console.WriteLine("il")
+  End Select
+  Select Case i
+   Case d
+    Console.WriteLine("id")
+  End Select
+  Select Case i
+   Case str
+    Console.WriteLine("is")
+  End Select
+  Select Case i
+   Case e
+    Console.WriteLine("ie")
+  End Select
+  Select Case e
+   Case i
+    Console.WriteLine("ei")
+  End Select
+  Select Case s
+   Case i
+    Console.WriteLine("si")
+  End Select
+  Select Case i
+   Case ni
+    Console.WriteLine("ini")
+  End Select
+  Select Case ni
+   Case i
+    Console.WriteLine("nii")
+  End Select
+  Select Case d
+   Case i
+    Console.WriteLine("di")
+  End Select
+  Select Case i
+   Case 5.3 + i - i
+    Console.WriteLine("i5.3")
+   Case Else
+    Console.WriteLine("else")
+  End Select
+ End Sub
+End Class
+'''' nullcase
+Public Class Prog
+ Enum E
+  A
+  B = 5
+ End Enum
+ Public Shared Sub Main()
+  Dim i = 0, ni As Integer? = Nothing, e1 As E = E.A, ne As E? = Nothing, s = "a", c = "a"c
+  Try
+   Select Case i
+    Case ni
+     Console.WriteLine("ini")
+    Case Else
+     Console.WriteLine("else")
+   End Select
+  Catch ex As Exception
+   Console.WriteLine(ex.GetType().Name)
+  End Try
+  Select Case e1
+   Case 5
+    Console.WriteLine("5")
+   Case 0
+    Console.WriteLine("0")
+  End Select
+  Select Case e1
+   Case E.B, E.A
+    Console.WriteLine("ea")
+  End Select
+  Select Case i
+   Case E.B, E.A
+    Console.WriteLine("i ea")
+  End Select
+  ne = E.B
+  Select Case ne
+   Case E.B
+    Console.WriteLine("ne b")
+  End Select
+  Select Case ne
+   Case 5
+    Console.WriteLine("ne 5")
+  End Select
+  Select Case s
+   Case c
+    Console.WriteLine("s c")
+  End Select
+  Select Case c
+   Case "abc"
+    Console.WriteLine("c s")
+   Case s
+    Console.WriteLine("c s2")
+  End Select
+  Select Case i
+   Case If(s = "a", 0, 1)
+    Console.WriteLine("if")
+  End Select
+ End Sub
+End Class

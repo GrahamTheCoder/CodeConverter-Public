@@ -1,0 +1,182 @@
+'''' a_func
+Public Class Prog
+ Shared Sub F(a As Func(Of Object, Object))
+  Console.WriteLine(a("3"))
+ End Sub
+ Public Shared Sub Main()
+  F(Function(x As Integer) x + 1)
+ End Sub
+End Class
+'''' b_widen
+Public Class Prog
+ Shared Sub F(a As Action(Of Integer))
+  a(3)
+ End Sub
+ Public Shared Sub Main()
+  F(Sub(x As Long) Console.WriteLine(x.GetType().Name))
+  F(Sub(x As Object) Console.WriteLine(x.GetType().Name))
+  Dim l As Action(Of String) = Sub(o As Object) Console.WriteLine(o)
+  l("a")
+ End Sub
+End Class
+'''' c_handler
+Public Class C
+ Public Event E As EventHandler(Of EventArgs)
+ Public Event K As EventHandler
+ Public Sub R()
+  RaiseEvent E(Me, EventArgs.Empty)
+  RaiseEvent K(Me, EventArgs.Empty)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New C
+  AddHandler c.E, Sub(s As C, e As EventArgs) Console.WriteLine("E" & s.GetType().Name)
+  AddHandler c.K, Sub(s As C, e As Object)
+                   Console.WriteLine("K" & s.GetType().Name & (e IsNot Nothing))
+                  End Sub
+  c.R()
+ End Sub
+End Class
+'''' d_mix
+Public Class Prog
+ Shared Sub F(a As Action(Of Object, Integer, String))
+  a(1, 2, "3")
+ End Sub
+ Public Shared Sub Main()
+  Dim n = 1
+  F(Sub(x As Boolean, y As Integer, z As Integer)
+     x = Not x
+     Dim g As Action = Sub() Console.WriteLine(x & y & z & n)
+     g()
+    End Sub)
+ End Sub
+End Class
+'''' e_nothing
+Public Class Prog
+ Shared Sub F(a As Action(Of Object))
+  a(Nothing)
+ End Sub
+ Public Shared Sub Main()
+  F(Sub(x As Boolean) Console.WriteLine(x))
+  F(Sub(x As Integer?) Console.WriteLine(x.HasValue))
+  F(Sub(x As String) Console.WriteLine(x Is Nothing))
+  F(Sub(x As Date) Console.WriteLine(x = Date.MinValue))
+  Try
+   Dim q As Action(Of Object) = Sub(x As Integer) Console.WriteLine(x)
+   q("abc")
+  Catch ex As InvalidCastException
+   Console.WriteLine("ICE")
+  End Try
+ End Sub
+End Class
+'''' f_infer
+Public Class Prog
+ Shared Sub F(a As Action(Of Object))
+  a(True)
+ End Sub
+ Public Shared Sub Main()
+  F(Sub(a) If a Then Console.WriteLine("yes"))
+  Dim z = Sub(a As Boolean) Console.WriteLine(a)
+  F(z)
+  F(AddressOf M)
+  F(New Action(Of Boolean)(Sub(b As Boolean) Console.WriteLine(b)))
+ End Sub
+ Shared Sub M(b As Boolean)
+  Console.WriteLine(b)
+ End Sub
+End Class
+'''' f2_addressof
+Public Class Prog
+ Shared Sub F(a As Action(Of Object))
+  a(True)
+ End Sub
+ Public Shared Sub Main()
+  F(AddressOf M)
+ End Sub
+ Shared Sub M(b As Boolean)
+  Console.WriteLine(b)
+ End Sub
+End Class
+'''' g_async
+Imports System.Threading.Tasks
+Public Class Prog
+ Shared Function F(a As Func(Of Object, Task(Of Integer))) As Integer
+  Return a("4").Result
+ End Function
+ Public Shared Sub Main()
+  Console.WriteLine(F(Async Function(x As Integer)
+                       Await Task.Yield()
+                       Return x * 2
+                      End Function))
+ End Sub
+End Class
+'''' h_generic
+Imports System.Linq
+Public Class Prog
+ Public Shared Sub Main()
+  Dim l As New System.Collections.ArrayList From {1, 2}
+  Dim o As Object() = {1, 2, 3}
+  Console.WriteLine(o.Select(Function(x As Integer) x + 1).Sum())
+  Console.WriteLine(String.Join(",", {1, 2}.Select(Function(x As Long) x * 2)))
+  Dim li = New System.Collections.Generic.List(Of Object) From {"b", "a"}
+  li.ForEach(Sub(s As String) Console.WriteLine(s.ToUpper()))
+  li.Sort(Function(p As String, q As String) p.CompareTo(q))
+  Console.WriteLine(li(0))
+  Console.WriteLine(li.Find(Function(p As String) p = "b"))
+ End Sub
+End Class
+'''' i_tree
+Imports System.Linq.Expressions
+Public Class Prog
+ Public Shared Sub Main()
+  Dim e As Expression(Of Func(Of Object, Integer)) = Function(x As Integer) x + 1
+  Console.WriteLine(e.Compile()(3))
+ End Sub
+End Class
+'''' j_deleg_byref
+Public Class Prog
+ Delegate Sub D(ByRef x As Integer)
+ Public Shared Sub Main()
+  Dim d As D = Sub(x As Long) Console.WriteLine(x)
+  Dim i = 3
+  d(i)
+  Dim d2 As D = Sub(ByRef x As Long) x = 7
+  d2(i)
+  Console.WriteLine(i)
+ End Sub
+End Class
+'''' k_struct
+Public Class Prog
+ Enum E
+  A = 1
+ End Enum
+ Public Shared Sub Main()
+  Dim d As Action(Of Integer) = Sub(x As E) Console.WriteLine(x.ToString())
+  d(1)
+  Dim d2 As Action(Of Double) = Sub(x As Integer) Console.WriteLine(x)
+  d2(2.5)
+  Dim d3 As Action(Of String) = Sub(x As Integer) Console.WriteLine(x)
+  d3("2")
+  Dim d4 As Action(Of Exception) = Sub(x As ArgumentException) Console.WriteLine(x.Message)
+  d4(New ArgumentException("m"))
+  Dim d5 As Func(Of Object, String) = Function(x As Integer)
+    x += 1
+    Return x
+   End Function
+  Console.WriteLine(d5(3))
+  Dim d6 As Func(Of Integer, Integer) = Function(x As Object) 1.5
+  Console.WriteLine(d6(3))
+ End Sub
+End Class
+'''' l_field
+Public Class Prog
+ Private Shared f As Action(Of Object) = Sub(a As Integer) Console.WriteLine(a + 1)
+ Public Shared Sub Main()
+  f("4")
+  Dim t = CType(Sub(a As Integer) Console.WriteLine(a), Action(Of Object))
+  t(1)
+  Dim u As New Action(Of Object)(Sub(a As Integer) Console.WriteLine(a))
+  u(1)
+ End Sub
+End Class

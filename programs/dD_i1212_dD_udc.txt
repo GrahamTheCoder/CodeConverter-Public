@@ -1,0 +1,153 @@
+'''' a_from
+Public Enum MyEnum
+ Value1 = 5
+End Enum
+Public Structure Cell
+ Public v As Integer
+ Public Shared Widening Operator CType(i As Cell) As Integer
+  Return i.v
+ End Operator
+ Public Shared Widening Operator CType(i As Integer) As Cell
+  Return New Cell With {.v = i}
+ End Operator
+End Structure
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As Cell = 5
+  Dim s As String = c
+  Console.WriteLine(s & CStr(c))
+  Dim b As Boolean = c
+  Dim l As Long = c
+  Dim d As Decimal = c
+  Dim by As Byte = c
+  Dim e As MyEnum = c
+  Console.WriteLine(b & l & d & by & CInt(c) & CLng(c) & e.ToString())
+  If c Then Console.WriteLine("y")
+  Dim o As Object = c
+  Dim n As Integer? = c
+  Console.WriteLine(n)
+ End Sub
+End Class
+'''' b_to
+Public Structure Cell
+ Public v As Integer
+ Public Shared Widening Operator CType(i As Integer) As Cell
+  Return New Cell With {.v = i}
+ End Operator
+End Structure
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As Cell = "7"
+  Console.WriteLine(c.v)
+  c = 2.5
+  Console.WriteLine(c.v)
+  c = 3.7D
+  Console.WriteLine(c.v)
+  c = True
+  Console.WriteLine(c.v)
+  Dim s = "8"
+  Dim d = 3.5
+  c = s
+  Console.WriteLine(c.v)
+  c = d
+  Console.WriteLine(c.v)
+  c = CType(d, Cell)
+  Console.WriteLine(c.v)
+  Dim l = 4L
+  c = l
+  Console.WriteLine(c.v)
+  Dim sh As Short = 4
+  c = sh
+  Console.WriteLine(c.v)
+ End Sub
+End Class
+'''' c_fw
+Public Class Prog
+ Public Shared Sub Main()
+  Dim i As Integer = 3
+  Dim d As Decimal = i
+  Dim x As Decimal = "4"
+  Dim b As System.Numerics.BigInteger = i
+  Dim e As DayOfWeek = CType(b, Integer)
+  Dim o As DateTimeOffset = Date.MinValue.AddDays(2)
+  Dim z As System.Numerics.BigInteger = DayOfWeek.Friday
+  Dim xn As System.Xml.Linq.XName = "abc"
+  Dim el = New System.Xml.Linq.XElement("a", "5")
+  Dim q As DayOfWeek = CType(CInt(el), DayOfWeek)
+  Dim dec As Double = b
+  Console.WriteLine(d & x & b.ToString() & e & z.ToString() & xn.ToString() & q & dec & o.Day)
+ End Sub
+End Class
+'''' d_dbl
+Public Structure Cell
+ Public v As Double
+ Public Shared Widening Operator CType(i As Cell) As Double
+  Return i.v
+ End Operator
+End Structure
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As Cell
+  c.v = 2.6
+  Dim i As Integer = c
+  Console.WriteLine(i)
+  Console.WriteLine(CInt(c))
+ End Sub
+End Class
+'''' e_misc
+Public Structure Cell
+ Public v As String
+ Public Shared Narrowing Operator CType(i As Cell) As String
+  Return i.v
+ End Operator
+ Public Shared Widening Operator CType(i As String) As Cell
+  Return New Cell With {.v = i}
+ End Operator
+ Public Shared Widening Operator CType(i As Cell) As Boolean
+  Return i.v <> ""
+ End Operator
+End Structure
+Public Class Prog
+ Shared Function G(c As Cell) As Cell
+  Return c
+ End Function
+ Public Shared Sub Main()
+  Dim ch = "q"c
+  Dim c As Cell = ch
+  Console.WriteLine(c.v)
+  c = 5
+  Dim i As Integer = c
+  Console.WriteLine(i)
+  If c Then Console.WriteLine("T")
+  c = Nothing
+  Dim z = If(c, 1, 2)
+  Console.WriteLine(z)
+  c = i + 1
+  Console.WriteLine(CInt(c) + 1)
+  Console.WriteLine(CType(c, Integer) + 1)
+  Console.WriteLine(G("a" & i).v & G(i * 2).v)
+ End Sub
+End Class
+'''' f_cond
+Public Class Cell
+ Public Shared Widening Operator CType(i As Cell) As Integer
+  Return 2
+ End Operator
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New Cell
+  If c Then Console.WriteLine("T")
+  Dim k = If(c, 1, 2)
+  While Not CBool(c)
+  End While
+  Dim s As String = c
+  Console.WriteLine(s & k)
+  For i As Integer = c To 3
+   Console.WriteLine(i)
+  Next
+  Dim a(4) As Integer
+  a(c) = 7
+  Console.WriteLine(a(2))
+ End Sub
+End Class

@@ -1,0 +1,56 @@
+'''' a_drop
+Public Class Prog
+ Shared Sub F(a As Action(Of Object, Object))
+  a(2.5, "3")
+ End Sub
+ Public Shared Sub Main()
+  F(Sub(x As Integer, y As Integer)
+     Dim g As Action = Sub() Console.WriteLine(x + y)
+     g()
+    End Sub)
+ End Sub
+End Class
+'''' b_drop3
+Public Class Prog
+ Shared Sub F(a As Action(Of Object, Integer, Object))
+  a(2.5, 1, "3")
+ End Sub
+ Public Shared Sub Main()
+  F(Sub(x As Integer, y As Integer, z As Integer)
+     Console.WriteLine(x & y & z)
+    End Sub)
+ End Sub
+End Class
+'''' c_drop3s
+Public Class Prog
+ Shared Sub F(a As Action(Of Object, Integer, Object))
+  a(2.5, 1, "3")
+ End Sub
+ Public Shared Sub Main()
+  F(Sub(x As Integer, y As Integer, z As Integer) Console.WriteLine(x & y & z))
+ End Sub
+End Class
+'''' d_drop1
+Public Class Prog
+ Shared Sub F(a As Action(Of Object))
+  a(2.5)
+ End Sub
+ Public Shared Sub Main()
+  F(Sub(x As Integer)
+     Dim g As Action = Sub() Console.WriteLine(x)
+     g()
+    End Sub)
+ End Sub
+End Class
+'''' e_dropstr
+Public Class Prog
+ Shared Sub F(a As Action(Of Object, String))
+  a(2.5, "3")
+ End Sub
+ Public Shared Sub Main()
+  F(Sub(x As Integer, y As Integer)
+     Dim g As Action = Sub() Console.WriteLine(x + y)
+     g()
+    End Sub)
+ End Sub
+End Class

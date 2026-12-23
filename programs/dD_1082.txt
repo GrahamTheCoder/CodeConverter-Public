@@ -1,0 +1,46 @@
+'''' a_ovf
+Public Class Prog
+ Shared Sub T(n As String, f As Func(Of Object))
+  Try
+   Console.WriteLine(n & f())
+  Catch ex As OverflowException
+   Console.WriteLine(n & "OVF")
+  End Try
+ End Sub
+ Public Shared Sub Main()
+  Dim d = 3000000000.0, nan = Double.NaN, m = 3000000000D, s = 300.0F, neg = -1.0
+  T("i", Function() CInt(d))
+  T("nan", Function() CInt(nan))
+  T("m", Function() CInt(m))
+  T("b", Function() CByte(s))
+  T("u", Function() CUInt(neg))
+  T("l", Function() CLng(1.0E+30 * d))
+  T("ul", Function() CULng(neg))
+ End Sub
+End Class
+'''' b_same
+Public Class Prog
+ Public Shared Sub Main()
+  Dim diffs = 0
+  For Each v In New Double() {0.5, 1.5, 2.5, -0.5, -1.5, -2.5, 0.49999999999999994, 2147483647.4, -2147483648.5, 2147483646.5, 4503599627370497.5, 1.0E+15 + 0.5, -2147483647.5}
+   Dim l = CLng(v)
+   If l <> Convert.ToInt64(v) Then diffs += 1
+   If Math.Abs(v) < 2147483648.0 OrElse v = -2147483648.5 Then
+     Dim i = CInt(v)
+     If i <> Convert.ToInt32(v) Then diffs += 1
+     Dim i2 = CInt(CDec(v))
+     If i2 <> Convert.ToInt32(CDec(v)) Then diffs += 1
+   End If
+  Next
+  Dim r As New Random(1)
+  For n = 1 To 200000
+   Dim v = (r.NextDouble() - 0.5) * 60000
+   If n Mod 3 = 0 Then v = Math.Floor(v) + 0.5
+   Dim i = CInt(v)
+   If i <> Convert.ToInt32(v) OrElse CShort(v) <> Convert.ToInt16(v) OrElse CLng(v) <> Convert.ToInt64(v) OrElse CInt(CSng(v)) <> Convert.ToInt32(CSng(v)) OrElse CInt(CDec(v)) <> Convert.ToInt32(CDec(v)) Then diffs += 1
+   Dim a = Math.Abs(v)
+   If CUInt(a) <> Convert.ToUInt32(a) OrElse CULng(a) <> Convert.ToUInt64(a) OrElse CUShort(a) <> Convert.ToUInt16(a) OrElse CByte(a / 200) <> Convert.ToByte(a / 200) OrElse CSByte(v / 300) <> Convert.ToSByte(v / 300) Then diffs += 1
+  Next
+  Console.WriteLine(diffs)
+ End Sub
+End Class

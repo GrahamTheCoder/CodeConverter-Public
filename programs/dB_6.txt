@@ -1,0 +1,230 @@
+'''' ov
+Public Class Prog
+Shared Sub Lg(x As Object)
+Static c As Integer
+c += 1
+If c > 60 Then System.Threading.Thread.Sleep(-1)
+Console.WriteLine(x)
+End Sub
+Shared Sub Main()
+Dim j = 0
+A:
+j += 1
+B:
+If j = 2 Then GoTo A
+For i = 1 To 2
+Dim n As Integer
+n += 1
+Lg(n)
+Next
+j += 1
+If j < 5 Then GoTo B
+End Sub
+End Class
+'''' ov2
+Public Class Prog
+Shared Sub Lg(x As Object)
+Static c As Integer
+c += 1
+If c > 60 Then System.Threading.Thread.Sleep(-1)
+Console.WriteLine(x)
+End Sub
+Shared Sub Main()
+Dim j = 0
+A:
+j += 1
+B:
+j += 1
+If j = 4 Then GoTo A
+C:
+If j = 6 Then GoTo B
+Dim n As Integer
+n += 1
+Lg(n)
+j += 1
+If j < 12 Then GoTo C
+End Sub
+End Class
+'''' fwd1
+Public Class Prog
+Shared Sub Lg(x As Object)
+Static c As Integer
+c += 1
+If c > 60 Then System.Threading.Thread.Sleep(-1)
+Console.WriteLine(x)
+End Sub
+Shared Sub Main()
+Dim k = 0
+GoTo B
+A:
+k += 1
+B:
+Dim n As Integer
+n += 1
+Lg(n)
+If k < 2 Then GoTo A
+End Sub
+End Class
+'''' fwd2
+Public Class Prog
+Shared Sub Lg(x As Object)
+Static c As Integer
+c += 1
+If c > 60 Then System.Threading.Thread.Sleep(-1)
+Console.WriteLine(x)
+End Sub
+Shared Sub Main()
+Dim k = 0
+If k = 0 Then GoTo B
+A:
+k += 1
+B:
+Dim n As Integer
+If k > 0 Then n = k
+If k > 0 Then Lg(n)
+If k < 3 Then GoTo A
+End Sub
+End Class
+'''' fwd3
+Public Class Prog
+Shared Sub Lg(x As Object)
+Static c As Integer
+c += 1
+If c > 60 Then System.Threading.Thread.Sleep(-1)
+Console.WriteLine(x)
+End Sub
+Shared Sub Main()
+Dim k = 0
+GoTo B
+A:
+k += 1
+B:
+Dim s As KeyValuePair(Of Integer, String)
+Lg(s.Key)
+s = New KeyValuePair(Of Integer, String)(k + 5, "q")
+If k < 3 Then GoTo A
+End Sub
+End Class
+'''' fwd4
+Public Class Prog
+Shared Sub Lg(x As Object)
+Static c As Integer
+c += 1
+If c > 60 Then System.Threading.Thread.Sleep(-1)
+Console.WriteLine(x)
+End Sub
+Shared Sub Main()
+Dim k = 0
+GoTo B
+A:
+k += 1
+B:
+Dim s As TimeSpan
+Lg(s.Ticks)
+s = New TimeSpan(k + 1)
+If k < 3 Then GoTo A
+End Sub
+End Class
+'''' fwd5
+Public Class Prog
+Shared Sub Lg(x As Object)
+Static c As Integer
+c += 1
+If c > 60 Then System.Threading.Thread.Sleep(-1)
+Console.WriteLine(x)
+End Sub
+Shared Sub Main()
+Dim k = 0
+GoTo B
+A:
+k += 1
+B:
+Dim s As System.Threading.CancellationToken
+Lg(s.CanBeCanceled)
+s = New System.Threading.CancellationTokenSource().Token
+If k < 3 Then GoTo A
+End Sub
+End Class
+'''' fwd6
+Public Class Prog
+Shared Sub Lg(x As Object)
+Static c As Integer
+c += 1
+If c > 60 Then System.Threading.Thread.Sleep(-1)
+Console.WriteLine(x)
+End Sub
+Shared Sub Main()
+Dim k = 0
+GoTo B
+A:
+k += 1
+B:
+Dim n As Integer
+Dim f = Function() n
+Lg(f())
+n += k+1
+If k < 3 Then GoTo A
+End Sub
+End Class
+'''' fwd7
+Public Class Prog
+Shared Sub Lg(x As Object)
+Static c As Integer
+c += 1
+If c > 60 Then System.Threading.Thread.Sleep(-1)
+Console.WriteLine(x)
+End Sub
+Shared Sub P(ByRef x As Integer)
+x += 2
+End Sub
+Shared Sub Main()
+Dim k = 0
+GoTo B
+A:
+k += 1
+B:
+Dim n As Integer
+P(n)
+Lg(n)
+If k < 3 Then GoTo A
+End Sub
+End Class
+'''' query_g
+Public Class Prog
+Shared Sub Lg(x As Object)
+Static c As Integer
+c += 1
+If c > 60 Then System.Threading.Thread.Sleep(-1)
+Console.WriteLine(x)
+End Sub
+Shared Sub Main()
+L:
+Dim n As Integer
+n += 1
+Lg((From x In {1,2,3} Where x <= n).Count())
+If n < 3 Then GoTo L
+End Sub
+End Class
+'''' rn_member
+Public Class Prog
+Shared Sub Lg(x As Object)
+Static c As Integer
+c += 1
+If c > 60 Then System.Threading.Thread.Sleep(-1)
+Console.WriteLine(x)
+End Sub
+Shared Function F(i As Integer) As Integer
+Return i
+End Function
+Shared Sub Main()
+On Error Resume Next
+For i = 1 To 2
+Dim Length As Integer = F("abc".Length)
+Lg(Length)
+Next
+For i = 1 To 2
+Dim Length As Integer = F("abc".Length)
+Lg(Length)
+Next
+End Sub
+End Class

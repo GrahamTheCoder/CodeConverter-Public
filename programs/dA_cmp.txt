@@ -1,0 +1,156 @@
+'''' eq
+Option Compare Text
+Public Class Prog
+ Const N As String = Nothing
+ Const E As String = ""
+ Public Shared Function T(b As Boolean) As String
+  Return If(b, "1", "0")
+ End Function
+ Public Shared Sub Main()
+  For Each s As String In New String() {ChrW(&H2060), "", Nothing, "a", ChrW(0), ChrW(&HAD)}
+   Dim r = ""
+   r &= T(s = "") & T("" = s) & T(s <> "") & T(s = String.Empty) & T(s = E) & "|"
+   Console.WriteLine(r)
+   r = ""
+   r &= T(s = Nothing) & T(Nothing = s) & T(s <> Nothing) & T(s = (Nothing)) & "|"
+   Console.WriteLine(r)
+   Console.WriteLine(T(s = N) & T(s = CStr(Nothing)) & T(s = DirectCast(Nothing, String)))
+   Console.WriteLine(T(s Is Nothing) & T(s = vbNullString))
+  Next
+ End Sub
+End Class
+'''' sel
+Option Compare Text
+Public Class Prog
+ Public Shared Sub Main()
+  For Each s As String In New String() {ChrW(&H2060), "", Nothing, "a"}
+   Select Case s
+    Case Nothing
+     Console.WriteLine("nothing")
+    Case ""
+     Console.WriteLine("empty")
+    Case Else
+     Console.WriteLine("else")
+   End Select
+   Select Case s
+    Case ""
+     Console.WriteLine("empty")
+    Case "A"
+     Console.WriteLine("A")
+    Case Else
+     Console.WriteLine("else")
+   End Select
+  Next
+ End Sub
+End Class
+'''' selis
+Option Compare Text
+Public Class Prog
+ Public Shared Sub Main()
+  For Each s As String In New String() {ChrW(&H2060), "", Nothing, "a"}
+   Select Case s
+    Case Is = "A"
+     Console.WriteLine("A")
+    Case Is <> ""
+     Console.WriteLine("notempty")
+    Case Else
+     Console.WriteLine("else")
+   End Select
+  Next
+ End Sub
+End Class
+'''' chararr
+Option Compare Text
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a As Char() = {ChrW(&H2060)}
+  Dim n As Char() = Nothing
+  Dim c As Char = "a"c
+  Console.WriteLine(a = "")
+  Console.WriteLine(n = Nothing)
+  Console.WriteLine(a = Nothing)
+  Console.WriteLine(c = Nothing)
+ End Sub
+End Class
+'''' obj
+Option Compare Text
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a As Object = ChrW(&H2060) & ""
+  Console.WriteLine(a = "")
+  Console.WriteLine(a = Nothing)
+  Console.WriteLine(a <> Nothing)
+ End Sub
+End Class
+'''' vars
+Option Compare Text
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a = ChrW(&H2060) & ""
+  Dim b As String = Nothing
+  Console.WriteLine(a = b)
+  Console.WriteLine(b = a)
+ End Sub
+End Class
+'''' linq
+Option Compare Text
+Public Class Prog
+ Public Shared Sub Main()
+  Dim a = {ChrW(&H2060) & "", "", Nothing, "a"}
+  Console.WriteLine((From x In a Where x = "").Count())
+  Console.WriteLine((From x In a Where x = Nothing).Count())
+  Console.WriteLine((From x In a Where x <> Nothing Select x).Count())
+ End Sub
+End Class
+'''' mix
+Option Compare Text
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(Nothing = "")
+  Console.WriteLine("" = Nothing)
+  Dim s As String = "x"
+  If Not s = Nothing AndAlso s <> Nothing Then Console.WriteLine("ok")
+  Console.WriteLine(s & "" = Nothing)
+  While s = Nothing
+  End While
+  Console.WriteLine(If(s = Nothing, 1, 2))
+ End Sub
+End Class
+'''' lt
+Option Compare Text
+Public Class Prog
+ Public Shared Sub Main()
+  Dim s = "b", n As String = Nothing
+  Dim ca = "B".ToCharArray(), c = "b"c, cn As Char() = Nothing
+  Console.WriteLine($"{s < "C"}{s < Nothing}{n < s}{s = ca}{ca = s}{s = c}{c = s}{cn = n}{cn = Nothing}{n = cn}{c = "B"c}{c = "B"}{s = "B"c}{c < s}{ca = "b"}{s <> ca}")
+ End Sub
+End Class
+'''' binlt
+Public Class Prog
+ Public Shared Sub Main()
+  Dim s = "b", n As String = Nothing
+  Dim z As Char = Nothing, c = "b"c
+  Console.WriteLine($"{s < "C"}{s < Nothing}{n < s}{c = Nothing}{z = Nothing}{Nothing = z}{c <> Nothing}")
+ End Sub
+End Class
+'''' selnull
+Option Compare Text
+Public Class Prog
+ Public Shared Sub Main()
+  Dim n As String = Nothing, ca = "ab".ToCharArray(), c = "a"c
+  Select Case n
+   Case "x", ChrW(&H2060) & ""
+    Console.WriteLine("no")
+   Case Else
+    Console.WriteLine("else")
+  End Select
+  Select Case ca
+   Case "AB"
+    Console.WriteLine("ab")
+  End Select
+  Select Case "A"
+   Case c
+    Console.WriteLine("a")
+  End Select
+ End Sub
+End Class

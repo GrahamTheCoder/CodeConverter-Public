@@ -1,0 +1,86 @@
+'''' a_byref1
+Public Class Prog
+ Delegate Sub D(ByRef x As Integer)
+ Public Shared Sub Main()
+  Dim d2 As D = Sub(ByRef x As Long) x = 7
+  Dim i = 3
+  d2(i)
+  Console.WriteLine(i)
+ End Sub
+End Class
+'''' b_byref2
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d2 As Action(Of Object) = Sub(ByRef x As Integer) Console.WriteLine(x)
+  d2("3")
+ End Sub
+End Class
+'''' c_byref3
+Public Class Prog
+ Delegate Sub D(ByRef x As Integer, y As Object)
+ Public Shared Sub Main()
+  Dim d2 As D = Sub(ByRef x As Integer, y As Integer) x = y + 1
+  Dim i = 3
+  d2(i, "4")
+  Console.WriteLine(i)
+ End Sub
+End Class
+'''' d_attr
+<AttributeUsage(AttributeTargets.All)>
+Public Class A
+ Inherits Attribute
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d2 As Action(Of Object, Integer) = Sub(x As Integer, y As Integer) ' start
+    ' first comment
+    Console.WriteLine(x) ' one
+    ' last
+   End Sub
+  d2("3", 1)
+  Dim d3 As Action(Of Object) = Sub(ByVal x As Integer) Console.WriteLine(x) ' tail
+  d3("4")
+ End Sub
+End Class
+'''' e_async
+Imports System.Threading.Tasks
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d3 As Func(Of Object, Task(Of Integer)) = Async Function(x As Integer) Await Task.FromResult(x)
+  Console.WriteLine(d3("3").Result)
+  Dim d4 As Action(Of Object) = Async Sub(x As Integer) Await Task.CompletedTask
+  d4("3")
+  Dim d5 As Func(Of Object, Integer?) = Function(xArg As Integer) xArg
+  Console.WriteLine(d5(4))
+  Dim d6 As Func(Of Object, Func(Of Integer)) = Function(x As Integer) Function() x
+  Console.WriteLine(d6("4")())
+ End Sub
+End Class
+'''' f_iter
+Imports System.Collections.Generic
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As System.Delegate
+  d = Sub(x As Integer) Console.WriteLine(x)
+  d.DynamicInvoke(3)
+  Dim o As Object = Function(x As Integer) x + 1
+  Dim cmp As Comparison(Of Object)
+  cmp = Function(a As String, b As String) b.CompareTo(a)
+  Dim l As New List(Of Object) From {"a", "b"}
+  l.Sort(cmp)
+  Console.WriteLine(l(0))
+  Dim t = New Threading.Thread(Sub(n As Integer) Console.WriteLine(n))
+  t.Start(5)
+  t.Join()
+ End Sub
+End Class
+'''' g_byrefsame
+Public Class Prog
+ Delegate Sub D(ByRef x As Integer, y As Object)
+ Public Shared Sub Main()
+  Dim d2 As D = Sub(ByRef x As Integer, y As Object) x = 5
+  Dim i = 3
+  d2(i, "4")
+  Console.WriteLine(i)
+ End Sub
+End Class

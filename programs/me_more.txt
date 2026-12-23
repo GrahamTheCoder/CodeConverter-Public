@@ -1,0 +1,111 @@
+'''' i1055
+Imports NS1
+Public Class T
+ Public WithEvents ins As NS1.Ns1
+End Class
+Namespace Global.NS1
+ Public Class Ns1
+ End Class
+End Namespace
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New T().ins Is Nothing)
+ End Sub
+End Class
+'''' i963
+Public Interface I
+ Sub A()
+End Interface
+Public Class C
+ Implements I
+ Public Sub a() Implements I.A
+  Console.WriteLine("a")
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim c As New C
+  c.a()
+  CType(c, I).A()
+  Console.WriteLine(GetType(C).GetMethod("a") IsNot Nothing)
+ End Sub
+End Class
+'''' i868
+Public Class Prog
+ Shared Function F(s As String) As Integer
+  Console.WriteLine("init " & s)
+  Return 5
+ End Function
+ Sub S(x As Integer)
+  Static a As Integer = F("a" & x)
+  a += 1
+  Console.WriteLine(a)
+ End Sub
+ Shared Sub SS()
+  Static b As Integer = F("b")
+  b += 1
+  Console.WriteLine(b)
+ End Sub
+ Public Shared Sub Main()
+  Console.WriteLine("start")
+  Dim p As New Prog
+  p.S(1)
+  p.S(2)
+  SS()
+  SS()
+ End Sub
+End Class
+'''' i868const
+Public Class Prog
+ Public Shared Sub SS()
+  Static b As Integer = 3
+  Static c As Integer
+  b += 1
+  c += 1
+  Console.WriteLine(b & c)
+ End Sub
+ Public Shared Sub Main()
+  SS()
+  SS()
+ End Sub
+End Class
+'''' i668
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(CDate(Nothing) = New Date(1, 1, 1))
+  Console.WriteLine(CInt(Nothing) & CStr(Nothing) & CBool(Nothing) & CDec(Nothing) & CType(Nothing, Date).Year)
+ End Sub
+End Class
+'''' i281
+Public Class A
+ Private x As Integer = 2
+ Private y(x) As Integer
+ Public Property W As Integer = F()
+ Private z As Integer = x + 1
+ Function F() As Integer
+  Return y.Length + z
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New A().W)
+ End Sub
+End Class
+'''' i281field
+Public Class A
+ Private x As Integer = 2
+ Private y(x) As Integer
+ Function F() As Integer
+  Return y.Length
+ End Function
+ Sub New()
+ End Sub
+ Sub New(i As Integer)
+  Me.New()
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New A(1).F())
+ End Sub
+End Class

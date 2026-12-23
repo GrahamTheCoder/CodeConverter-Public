@@ -1,0 +1,848 @@
+'''' me
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Sub Print(x As ITest)
+  Console.WriteLine("p")
+ End Sub
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class Test
+ Implements ITest
+ Public Sub Method()
+  Me.Print()
+  Print
+  Call Print()
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' inh
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Sub Print(x As ITest)
+  Console.WriteLine("p")
+ End Sub
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class Bs
+ Implements ITest
+End Class
+Public Class Test
+ Inherits Bs
+ Public Sub Method()
+  Print()
+  Me.Print()
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' mybase
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Sub Print(x As ITest)
+  Console.WriteLine("p")
+ End Sub
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class Bs
+ Implements ITest
+End Class
+Public Class Test
+ Inherits Bs
+ Public Sub Method()
+  MyBase.Print()
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' mybase_iface
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Sub Print(x As ITest)
+  Console.WriteLine("p")
+ End Sub
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class Test
+ Implements ITest
+ Public Sub Method()
+  MyBase.ToString()
+  Print()
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' lambda
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Sub Print(x As ITest)
+  Console.WriteLine("p")
+ End Sub
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class Test
+ Implements ITest
+ Public Sub Method()
+  Dim a As Action = Sub() Print()
+  a()
+  Dim f = Sub()
+           Print()
+          End Sub
+  f()
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' addressof
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Sub Print(x As ITest)
+  Console.WriteLine("p")
+ End Sub
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class Test
+ Implements ITest
+ Public Sub Method()
+  Dim a As Action = AddressOf Print
+  a()
+  Dim b As Action = AddressOf Me.Print
+  b()
+  Dim d As New Threading.Thread(AddressOf Print)
+  d.Start()
+  d.Join()
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' addressof_inh
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Sub Print(x As ITest)
+  Console.WriteLine("p")
+ End Sub
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class Bs
+ Implements ITest
+End Class
+Public Class Test
+ Inherits Bs
+ Public Sub Method()
+  Dim a As Action = AddressOf Print
+  a()
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' args
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Function Add(x As ITest, i As Integer, Optional j As Integer = 2) As Integer
+  Return i + j
+ End Function
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class Test
+ Implements ITest
+ Public Sub Method()
+  Console.WriteLine(Add(1))
+  Dim z = Add(1, j:=5) + Add(i:=3)
+  Console.WriteLine(z)
+  Console.WriteLine($"{Add(Add(4))}")
+  If Add(1) = 3 Then Add(2)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' generic
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Function Get1(Of T)(x As IG(Of T), v As T) As T
+  Return v
+ End Function
+ <Extension>
+ Public Sub Self(Of T As ITest)(x As T)
+  Console.WriteLine(x.GetType().Name)
+ End Sub
+ <Extension>
+ Public Sub Nm(Of T)(x As ITest, v As T)
+  Console.WriteLine(GetType(T).Name)
+ End Sub
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class Test
+ Implements ITest, IG(Of Integer)
+ Public Sub Method()
+  Console.WriteLine(Get1(4))
+  Self()
+  Nm(5)
+  Nm(Of Long)(5)
+  Me.Nm(Of Long)(5)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' generic_addr
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Function Get1(Of T)(x As IG(Of T), v As T) As T
+  Return v
+ End Function
+ <Extension>
+ Public Sub Self(Of T As ITest)(x As T)
+  Console.WriteLine(x.GetType().Name)
+ End Sub
+ <Extension>
+ Public Sub Nm(Of T)(x As ITest, v As T)
+  Console.WriteLine(GetType(T).Name)
+ End Sub
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class Test
+ Implements ITest, IG(Of Integer)
+ Public Sub Method()
+  Dim f As Func(Of Integer, Integer) = AddressOf Get1
+  Console.WriteLine(f(4))
+  Dim h As Action(Of Integer) = AddressOf Nm
+  h(3)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' genclass
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Function Get1(Of T)(x As IG(Of T), v As T) As T
+  Return v
+ End Function
+ <Extension>
+ Public Sub Self(Of T As ITest)(x As T)
+  Console.WriteLine(x.GetType().Name)
+ End Sub
+ <Extension>
+ Public Sub Nm(Of T)(x As ITest, v As T)
+  Console.WriteLine(GetType(T).Name)
+ End Sub
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class Test(Of T)
+ Implements IG(Of T)
+ Public Sub Method(v As T)
+  Console.WriteLine(Get1(v))
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test(Of String)
+  t.Method("q")
+ End Sub
+End Class
+'''' inhgeneric
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Function Get1(Of T)(x As IG(Of T), v As T) As T
+  Return v
+ End Function
+ <Extension>
+ Public Sub Self(Of T As ITest)(x As T)
+  Console.WriteLine(x.GetType().Name)
+ End Sub
+ <Extension>
+ Public Sub Nm(Of T)(x As ITest, v As T)
+  Console.WriteLine(GetType(T).Name)
+ End Sub
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class GB(Of T)
+ Implements IG(Of T)
+End Class
+Public Class Test
+ Inherits GB(Of Integer)
+ Public Sub Method()
+  Console.WriteLine(Get1(4))
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' struct
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Sub Print(x As ITest)
+  Console.WriteLine("p")
+ End Sub
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Structure Test
+ Implements ITest
+ Public Sub Method()
+  Print()
+  Me.Print()
+ End Sub
+End Structure
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' ifaceinh
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Sub Print(x As ITest)
+  Console.WriteLine("p")
+ End Sub
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Interface ISub
+ Inherits ITest
+End Interface
+Public Class Test
+ Implements ISub
+ Public Sub Method()
+  Print()
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' ienumerable
+Public Class Test
+ Inherits List(Of Integer)
+ Public Sub Method()
+  Console.WriteLine(Sum())
+  Console.WriteLine(Count())
+  Console.WriteLine(First)
+  Console.WriteLine(Where(Function(q) q > 1).Count)
+  For Each q In Skip(1)
+   Console.WriteLine(q)
+  Next
+  Dim r = Me.ToList
+  Console.WriteLine(r.Count)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Add(1)
+  t.Add(2)
+  t.Method()
+ End Sub
+End Class
+'''' ienum_addr
+Public Class Test
+ Inherits List(Of Integer)
+ Public Sub Method()
+  Dim f As Func(Of Integer) = AddressOf First
+  Console.WriteLine(f())
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Add(1)
+  t.Method()
+ End Sub
+End Class
+'''' chain
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Function Fl(x As ITest) As ITest
+  Console.WriteLine("f")
+  Return x
+ End Function
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class Test
+ Implements ITest
+ Public Sub Method()
+  Fl().Fl().Fl()
+  Dim s = Fl()?.Fl().ToString()
+  Console.WriteLine(s)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' object
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Sub Dump(x As IComparable)
+  Console.WriteLine("d")
+ End Sub
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class Test
+ Implements IComparable
+ Public Function CompareTo(o As Object) As Integer Implements IComparable.CompareTo
+  Return 0
+ End Function
+ Public Sub Method()
+  Dump()
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' nested
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Sub Print(x As ITest)
+  Console.WriteLine("p")
+ End Sub
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class Outer
+ Implements ITest
+ Public Class Inner
+  Implements ITest
+  Public Sub Method()
+   Print()
+  End Sub
+ End Class
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Outer.Inner
+  t.Method()
+ End Sub
+End Class
+'''' withblk
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Sub Print(x As ITest)
+  Console.WriteLine("p")
+ End Sub
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class Test
+ Implements ITest
+ Public Sub Method()
+  With New List(Of Integer)
+   .Add(1)
+   Print()
+  End With
+  With Me
+   .Print()
+   Print()
+  End With
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' prop_init
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Function Add(x As ITest, i As Integer, Optional j As Integer = 2) As Integer
+  Return i + j
+ End Function
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class Test
+ Implements ITest
+ Private v As Integer = Add(5)
+ Public Property W As Integer = Add(6)
+ Public ReadOnly Property X As Integer
+  Get
+   Return Add(7)
+  End Get
+ End Property
+ Public Sub Method()
+  Console.WriteLine(v)
+  Console.WriteLine(W)
+  Console.WriteLine(X)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' overload
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Sub Print(x As ITest)
+  Console.WriteLine("p")
+ End Sub
+ <Extension>
+ Public Sub Print(x As ITest, i As Integer)
+  Console.WriteLine(i)
+ End Sub
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class Test
+ Implements ITest
+ Public Sub Print(a As String, b As String)
+ End Sub
+ Public Sub Method()
+  Print()
+  Print(3)
+  Print("4")
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' byref
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Sub Inc(x As ITest, ByRef i As Integer)
+  i += 1
+ End Sub
+ <Extension>
+ Public Sub R(ByRef x As ITest)
+  Console.WriteLine("r")
+ End Sub
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class Test
+ Implements ITest
+ Property Pr As Integer
+ Public Sub Method()
+  Dim q = 4
+  Inc(q)
+  Console.WriteLine(q)
+  Inc(Pr)
+  Console.WriteLine(Pr)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' byrefthis
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Sub R(ByRef x As ITest)
+  Console.WriteLine("r")
+ End Sub
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class Test
+ Implements ITest
+ Public Sub Method()
+  R()
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' event
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Sub Hd(x As ITest, s As Object, e As EventArgs)
+  Console.WriteLine("ev")
+ End Sub
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class Test
+ Implements ITest
+ Public Event Ev As EventHandler
+ Public Sub Method()
+  AddHandler Ev, AddressOf Hd
+  RaiseEvent Ev(Me, EventArgs.Empty)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' linq
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Function Add(x As ITest, i As Integer, Optional j As Integer = 2) As Integer
+  Return i + j
+ End Function
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class Test
+ Implements ITest
+ Public Sub Method()
+  Dim r = From q In {1, 2} Where Add(q) > 3 Select Add(q)
+  Console.WriteLine(r.Count())
+  Console.WriteLine({1, 2}.Select(Function(q) Add(q)).Sum())
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' latebound
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Sub O(x As ITest, i As Integer)
+  Console.WriteLine(i)
+ End Sub
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class Test
+ Implements ITest
+ Public Sub Method()
+  Dim z As Object = 4
+  O(z)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' ns
+Imports System.Runtime.CompilerServices
+Imports A.B
+Namespace A.B
+ Public Interface ITest
+ End Interface
+ Public Module Ext
+ <Extension>
+ Public Sub Print(x As ITest)
+  Console.WriteLine("p")
+ End Sub
+ End Module
+End Namespace
+Public Class Test
+ Implements ITest
+ Public Sub Method()
+  Print()
+  A.B.Ext.Print(Me)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' constraint
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Sub Print(x As ITest)
+  Console.WriteLine("p")
+ End Sub
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class Test
+ Implements ITest
+ Public Sub Method()
+  M2(Me)
+ End Sub
+ Sub M2(Of T As ITest)(x As T)
+  x.Print()
+  Print()
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class
+'''' async
+Imports System.Runtime.CompilerServices
+Public Module Ext
+ <Extension>
+ Public Sub Print(x As ITest)
+  Console.WriteLine("p")
+ End Sub
+End Module
+Public Interface ITest
+End Interface
+Public Interface IG(Of T)
+End Interface
+Public Class Test
+ Implements ITest
+ Public Sub Method()
+  Z().Wait()
+  For Each x In It()
+  Next
+ End Sub
+ Async Function Z() As Threading.Tasks.Task
+  Await Threading.Tasks.Task.Yield()
+  Print()
+ End Function
+ Iterator Function It() As IEnumerable(Of Integer)
+  Print()
+  Yield 1
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim t As New Test
+  t.Method()
+ End Sub
+End Class

@@ -1,0 +1,289 @@
+'''' virt_nestfirst
+Public Class D
+ Public Class N
+  Public Sub Go(d As D)
+   d._Cmd = "n"
+  End Sub
+ End Class
+ Public Overridable ReadOnly Property Cmd As String = "d"
+ Public Sub SetD()
+  Dim n As New N
+  n.Go(Me)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+
+ End Sub
+End Class
+'''' rw_nestfirst
+Public Class B
+ Public Overridable Property Cmd As String = "b"
+End Class
+Public Class D
+ Inherits B
+ Public Class N
+  Public Sub Go(d As D)
+   d._Cmd = "n"
+  End Sub
+ End Class
+ Public Overrides Property Cmd As String = "d"
+ Public Sub SetD()
+  Dim n As New N
+  n.Go(Me)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+
+ End Sub
+End Class
+'''' rw_partial
+Public Class B
+ Public Overridable Property Cmd As String = "b"
+End Class
+Partial Public Class D
+ Inherits B
+ Public Overrides Property Cmd As String = "d"
+End Class
+Partial Public Class D
+ Public Sub SetD()
+  _Cmd = "setd"
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+
+ End Sub
+End Class
+'''' virt_partial_myclass
+Partial Public Class D
+ Public Overridable Function M() As Integer
+  Return 1
+ End Function
+End Class
+Partial Public Class D
+ Public Function C() As Integer
+  Return MyClass.M()
+ End Function
+End Class
+Public Class E
+ Inherits D
+ Public Overrides Function M() As Integer
+  Return 2
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New E().C())
+ End Sub
+End Class
+'''' virt_myclassfld
+Public Class D
+ Public Overridable ReadOnly Property Cmd As String = "d"
+ Public Sub SetD()
+  MyClass._Cmd = "q" & MyClass.Cmd
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+
+ End Sub
+End Class
+'''' virt_nouse
+Public Interface I
+ ReadOnly Property Cmd As String
+ ReadOnly Property Z As Integer
+End Interface
+Public Class D
+ Implements I
+ Public Overridable ReadOnly Property Cmd As String = "d" Implements I.Cmd
+ Protected Overridable ReadOnly Property Y As Integer = 4 Implements I.Z
+End Class
+Public Class E
+ Inherits D
+ Public Overrides ReadOnly Property Cmd As String = "e"
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim i As I = New E
+  Console.WriteLine(i.Cmd)
+  Console.WriteLine(i.Z)
+ End Sub
+End Class
+'''' ov_block
+Public Class B
+ Public Overridable Property Cmd As String = "b"
+End Class
+Public Class D
+ Inherits B
+ Private _z As String = "z"
+ Public Overrides Property Cmd As String
+  Get
+   Return _z
+  End Get
+  Set
+   _z = value
+  End Set
+ End Property
+ Public Sub SetD()
+  MyClass.Cmd = "k"
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+
+ End Sub
+End Class
+'''' generic_part
+Public Class B(Of T)
+ Public Overridable ReadOnly Property Items As New List(Of T)
+End Class
+Partial Public Class D(Of T)
+ Inherits B(Of T)
+ Public Overrides ReadOnly Property Items As New List(Of T)
+End Class
+Partial Public Class D(Of T)
+ Public Sub R(x As D(Of Integer))
+  x._Items = New List(Of Integer) From {5}
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D(Of Integer)
+  d.R(d)
+  Console.WriteLine(d.Items(0))
+ End Sub
+End Class
+'''' escaped
+Public Class D
+ Public Overridable ReadOnly Property [Class] As String = "d"
+ Public Sub SetD()
+  _Class = "q"
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Class)
+  d.SetD()
+  Console.WriteLine(d.Class)
+
+ End Sub
+End Class
+'''' with_block
+Public Class B
+ Public Overridable Property Cmd As String = "b"
+End Class
+Public Class D
+ Inherits B
+ Public Overrides Property Cmd As String = "d"
+ Public Sub SetD()
+  With Me
+   ._Cmd &= "w"
+  End With
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+
+ End Sub
+End Class
+'''' struct_iface_overrides_sealed
+Public Interface I
+ Property Q As Integer
+End Interface
+Public Class B
+ Public Overridable Property Q As Integer
+End Class
+Public Class D
+ Inherits B
+ Implements I
+ Public NotOverridable Overrides Property Q As Integer = 4 Implements I.Q
+End Class
+Public Class D2
+ Inherits B
+ Implements I
+ Public NotOverridable Overrides Property Q As Integer = 5 Implements I.Q
+ Public Sub S()
+  _Q = 8
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim i As I = New D
+  i.Q += 1
+  Console.WriteLine(i.Q)
+  Dim j = New D2
+  j.S()
+  Console.WriteLine(CType(j, I).Q)
+ End Sub
+End Class
+'''' ov_ren_sealed
+Public Interface I
+ Property Z As Integer
+End Interface
+Public Class B
+ Public Overridable Property Q As Integer
+End Class
+Public Class D
+ Inherits B
+ Implements I
+ Public NotOverridable Overrides Property Q As Integer = 4 Implements I.Z
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim i As I = New D
+  i.Z += 1
+  Console.WriteLine(i.Z)
+ End Sub
+End Class
+'''' withevents
+Public Class T
+ Public Event E()
+ Public Sub R()
+  RaiseEvent E()
+ End Sub
+End Class
+Public Class B
+ Protected WithEvents Tm As New T
+ Public Sub G()
+  _Tm.R()
+ End Sub
+End Class
+Public Class D
+ Inherits B
+ Private Sub H() Handles Tm.E
+  Console.WriteLine("h")
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  d.G()
+ End Sub
+End Class

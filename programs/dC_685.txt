@@ -1,0 +1,700 @@
+'''' issue
+Public Class B
+ Protected Overridable ReadOnly Property Cmd As String
+End Class
+Public Class D
+ Inherits B
+ Protected Overrides ReadOnly Property Cmd As String
+  Get
+   Return "d"
+  End Get
+ End Property
+ Public Function G() As String
+  Return Cmd
+ End Function
+End Class
+Public Class F
+ Inherits B
+ Protected Overrides ReadOnly Property Cmd As String = "f"
+ Public Function G() As String
+  Return Cmd
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New D().G())
+  Console.WriteLine(New F().G())
+ End Sub
+End Class
+'''' ro_method
+Public Class B
+ Public Overridable ReadOnly Property Cmd As String = "b"
+End Class
+Public Class D
+ Inherits B
+ Public Overrides ReadOnly Property Cmd As String = "d"
+ Public Sub SetD()
+  _Cmd = "setd"
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+
+ End Sub
+End Class
+'''' ro_ctor
+Public Class B
+ Public Overridable ReadOnly Property Cmd As String = "b"
+End Class
+Public Class D
+ Inherits B
+ Public Overrides ReadOnly Property Cmd As String = "d"
+ Public Sub New()
+  _Cmd = "ctor"
+  Console.WriteLine(_Cmd)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New D().Cmd)
+ End Sub
+End Class
+'''' ro_ctor_me
+Public Class B
+ Public Overridable ReadOnly Property Cmd As String = "b"
+End Class
+Public Class D
+ Inherits B
+ Public Overrides ReadOnly Property Cmd As String = "d"
+ Public Sub New()
+  Me._Cmd = "ctor"
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New D().Cmd)
+ End Sub
+End Class
+'''' ro_ctor_lambda
+Public Class B
+ Public Overridable ReadOnly Property Cmd As String = "b"
+End Class
+Public Class D
+ Inherits B
+ Public Overrides ReadOnly Property Cmd As String = "d"
+ Public Sub New()
+  Dim a As Action = Sub() _Cmd = "lam"
+  a()
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New D().Cmd)
+ End Sub
+End Class
+'''' ro_read_overridden
+Public Class B
+ Public Overridable ReadOnly Property Cmd As String = "b"
+End Class
+Public Class D
+ Inherits B
+ Public Overrides ReadOnly Property Cmd As String = "d"
+ Public Function Raw() As String
+  Return _Cmd
+ End Function
+End Class
+Public Class E
+ Inherits D
+ Public Overrides ReadOnly Property Cmd As String = "e"
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New E().Raw())
+  Console.WriteLine(New E().Cmd)
+ End Sub
+End Class
+'''' ro_ctor_overridden
+Public Class B
+ Public Overridable ReadOnly Property Cmd As String = "b"
+End Class
+Public Class D
+ Inherits B
+ Public Overrides ReadOnly Property Cmd As String = "d"
+ Public Sub New()
+  _Cmd = "ctor"
+ End Sub
+ Public Function Raw() As String
+  Return _Cmd
+ End Function
+End Class
+Public Class E
+ Inherits D
+ Public Overrides ReadOnly Property Cmd As String
+  Get
+   Return "E" & MyBase.Cmd
+  End Get
+End Property
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New E().Raw())
+  Console.WriteLine(New E().Cmd)
+ End Sub
+End Class
+'''' rw_set_overridden
+Public Class B
+ Public Overridable Property Cmd As String = "b"
+End Class
+Public Class D
+ Inherits B
+ Public Overrides Property Cmd As String = "d"
+ Public Sub SetD()
+  _Cmd = "setd"
+ End Sub
+ Public Function Raw() As String
+  Return _Cmd
+ End Function
+End Class
+Public Class E
+ Inherits D
+ Public Overrides Property Cmd As String = "e"
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim e As New E
+  e.SetD()
+  Console.WriteLine(e.Raw())
+  Console.WriteLine(e.Cmd)
+  Dim d As New D
+  d.SetD()
+  d.Cmd &= "x"
+  Console.WriteLine(d.Raw())
+  Console.WriteLine(CType(d, B).Cmd)
+ End Sub
+End Class
+'''' rw_recursion
+Public Class B
+ Public Overridable Property Cmd As String = "b"
+End Class
+Public Class D
+ Inherits B
+ Public Overrides Property Cmd As String = "d"
+ Public Sub SetD()
+  _Cmd = "setd"
+ End Sub
+ Public Function Raw() As String
+  Return _Cmd
+ End Function
+End Class
+Public Class E
+ Inherits D
+ Public Overrides Property Cmd As String
+  Get
+   Return "E" & MyBase.Cmd
+  End Get
+  Set
+   Console.WriteLine("eset " & value)
+   MyBase.Cmd = value
+  End Set
+End Property
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim e As New E
+  e.SetD()
+  Console.WriteLine(e.Raw())
+  Console.WriteLine(e.Cmd)
+ End Sub
+End Class
+'''' ro_sealed
+Public Class B
+ Public Overridable ReadOnly Property Cmd As String = "b"
+End Class
+Public Class D
+ Inherits B
+ Public NotOverridable Overrides ReadOnly Property Cmd As String = "d"
+ Public Sub SetD()
+  _Cmd = "setd"
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+
+ End Sub
+End Class
+'''' rw_sealed
+Public Class B
+ Public Overridable Property Cmd As String = "b"
+End Class
+Public Class D
+ Inherits B
+ Public NotOverridable Overrides Property Cmd As String = "d"
+ Public Sub SetD()
+  _Cmd = "setd"
+ End Sub
+ Public Function Raw() As String
+  Return _Cmd
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+  Console.WriteLine(d.Raw())
+ End Sub
+End Class
+'''' ro_byref
+Public Class B
+ Public Overridable ReadOnly Property Cmd As String = "b"
+End Class
+Public Class D
+ Inherits B
+ Public Overrides ReadOnly Property Cmd As String = "d"
+ Public Sub Inc(ByRef s As String)
+  s &= "!"
+ End Sub
+ Public Sub SetD()
+  Inc(_Cmd)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+
+ End Sub
+End Class
+'''' ro_virtual_byref
+Public Class D
+ Public Overridable ReadOnly Property Cmd As String = "d"
+ Public Sub Inc(ByRef s As String)
+  s &= "!"
+ End Sub
+ Public Sub SetD()
+  Inc(_Cmd)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+
+ End Sub
+End Class
+'''' ro_abstract_base
+Public MustInherit Class B
+ Public MustOverride ReadOnly Property Cmd As String
+End Class
+Public Class D
+ Inherits B
+ Public Overrides ReadOnly Property Cmd As String = "d"
+ Public Sub SetD()
+  _Cmd = "setd"
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+
+ End Sub
+End Class
+'''' ro_iface
+Public Interface I
+ ReadOnly Property Q As String
+End Interface
+Public Class B
+ Public Overridable ReadOnly Property Cmd As String = "b"
+End Class
+Public Class D
+ Inherits B
+ Implements I
+ Public Overrides ReadOnly Property Cmd As String = "d" Implements I.Q
+ Public Sub SetD()
+  _Cmd = "setd"
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+  Console.WriteLine(CType(d, I).Q)
+ End Sub
+End Class
+'''' both
+Public Class B
+ Public Overridable ReadOnly Property Cmd As String = "b"
+ Public Sub SetB()
+  _Cmd = "setb"
+ End Sub
+ Public Function RawB() As String
+  Return _Cmd
+ End Function
+End Class
+Public Class D
+ Inherits B
+ Public Overrides ReadOnly Property Cmd As String = "d"
+ Public Sub SetD()
+  _Cmd = "setd"
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+  d.SetB()
+  Console.WriteLine(d.Cmd)
+  Console.WriteLine(d.RawB())
+ End Sub
+End Class
+'''' generic
+Public Class B(Of T)
+ Public Overridable ReadOnly Property Items As New List(Of T)
+End Class
+Public Class D(Of T)
+ Inherits B(Of T)
+ Public Overrides ReadOnly Property Items As New List(Of T)
+ Public Sub R(x As T)
+  _Items = New List(Of T) From {x}
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D(Of Integer)
+  d.R(3)
+  Console.WriteLine(d.Items(0))
+ End Sub
+End Class
+'''' myclass_ov
+Public Class B
+ Public Overridable Property Cmd As String = "b"
+End Class
+Public Class D
+ Inherits B
+ Public Overrides Property Cmd As String = "d"
+ Public Function Raw() As String
+  Return MyClass.Cmd
+ End Function
+End Class
+Public Class E
+ Inherits D
+ Public Overrides Property Cmd As String = "e"
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New E().Raw())
+ End Sub
+End Class
+'''' myclass_fld
+Public Class B
+ Public Overridable Property Cmd As String = "b"
+End Class
+Public Class D
+ Inherits B
+ Public Overrides Property Cmd As String = "d"
+ Public Function Raw() As String
+  Return MyClass._Cmd
+ End Function
+End Class
+Public Class E
+ Inherits D
+ Public Overrides Property Cmd As String = "e"
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New E().Raw())
+ End Sub
+End Class
+'''' myclass_meth
+Public Class B
+ Public Overridable Function M() As String
+  Return "b"
+ End Function
+End Class
+Public Class D
+ Inherits B
+ Public Overrides Function M() As String
+  Return "d"
+ End Function
+ Public Function Raw() As String
+  Return MyClass.M()
+ End Function
+End Class
+Public Class E
+ Inherits D
+ Public Overrides Function M() As String
+  Return "e"
+ End Function
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(New E().Raw())
+ End Sub
+End Class
+'''' nonvirtual
+Public Class D
+ Public ReadOnly Property Cmd As String = "d"
+ Public Shared ReadOnly Property Sh As Integer = 3
+ Public Sub SetD()
+  _Cmd = "setd"
+ End Sub
+ Public Shared Sub T()
+  _Sh += 1
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+  D.T()
+  Console.WriteLine(D.Sh)
+ End Sub
+End Class
+'''' other_inst
+Public Class B
+ Public Overridable ReadOnly Property Cmd As String = "b"
+End Class
+Public Class D
+ Inherits B
+ Public Overrides ReadOnly Property Cmd As String = "d"
+ Public Sub SetD()
+  Dim o As New D
+  o._Cmd = "oth"
+  Console.WriteLine(o.Cmd)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+
+ End Sub
+End Class
+'''' case
+Public Class B
+ Public Overridable ReadOnly Property Cmd As String = "b"
+End Class
+Public Class D
+ Inherits B
+ Public Overrides ReadOnly Property Cmd As String = "d"
+ Public Sub SetD()
+  _CMD = "setd"
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+
+ End Sub
+End Class
+'''' virt_case
+Public Class D
+ Public Overridable ReadOnly Property Cmd As String = "d"
+ Public Sub SetD()
+  _CMD = "setd"
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+
+ End Sub
+End Class
+'''' accprot
+Public Class B
+ Protected Friend Overridable ReadOnly Property Cmd As String
+End Class
+Public Class D
+ Inherits B
+ Protected Friend Overrides ReadOnly Property Cmd As String = "d"
+ Public Sub SetD()
+  _Cmd = "setd"
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+
+ End Sub
+End Class
+'''' nested
+Public Class B
+ Public Overridable ReadOnly Property Cmd As String = "b"
+End Class
+Public Class D
+ Inherits B
+ Public Overrides ReadOnly Property Cmd As String = "d"
+ Public Class N
+  Public Sub Go(d As D)
+   d._Cmd = "n"
+  End Sub
+ End Class
+ Public Sub SetD()
+  Dim n As New N
+  n.Go(Me)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+
+ End Sub
+End Class
+'''' virt_nested
+Public Class D
+ Public Overridable ReadOnly Property Cmd As String = "d"
+ Public Class N
+  Public Sub Go(d As D)
+   d._Cmd = "n"
+  End Sub
+ End Class
+ Public Sub SetD()
+  Dim n As New N
+  n.Go(Me)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+
+ End Sub
+End Class
+'''' init_dep
+Public Class B
+ Public Overridable ReadOnly Property Cmd As String = "b"
+End Class
+Public Class D
+ Inherits B
+ Public Overrides ReadOnly Property Cmd As String = "d"
+ Private y As String = _Cmd & "y"
+ Public Sub SetD()
+  Console.WriteLine(y)
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+
+ End Sub
+End Class
+'''' valuetype
+Public Class B
+ Public Overridable ReadOnly Property N As Integer
+End Class
+Public Class D
+ Inherits B
+ Public Overrides ReadOnly Property N As Integer
+ Public Sub Go()
+  _N += 4
+  _N -= 1
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  d.Go()
+  Console.WriteLine(d.N)
+ End Sub
+End Class
+'''' partial
+Partial Public Class D
+ Inherits B
+ Public Overrides ReadOnly Property Cmd As String = "d"
+End Class
+Partial Public Class D
+ Public Sub SetD()
+  _Cmd = "setd"
+ End Sub
+End Class
+Public Class B
+ Public Overridable ReadOnly Property Cmd As String = "b"
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+
+ End Sub
+End Class
+'''' virt_partial
+Partial Public Class D
+ Public Overridable ReadOnly Property Cmd As String = "d"
+End Class
+Partial Public Class D
+ Public Sub SetD()
+  _Cmd = "setd"
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+
+ End Sub
+End Class
+'''' ov_iface_ro_attr
+Public Class B
+ Public Overridable ReadOnly Property Cmd As String = "b"
+End Class
+Public Class D
+ Inherits B
+ <ComponentModel.DefaultValue("")> Public Overrides ReadOnly Property Cmd As String = "d"
+ Public Sub SetD()
+  _Cmd = "setd"
+ End Sub
+End Class
+Public Class Prog
+ Public Shared Sub Main()
+  Dim d As New D
+  Console.WriteLine(d.Cmd)
+  d.SetD()
+  Console.WriteLine(d.Cmd)
+
+ End Sub
+End Class

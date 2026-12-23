@@ -1,0 +1,193 @@
+'''' w1
+Public Class Prog
+Shared c As Integer
+Shared Sub Lg(x As Object)
+Console.WriteLine(x)
+End Sub
+Shared Function F(i As Integer) As Integer
+If i > 2 Then Throw New Exception("x")
+Return i
+End Function
+Shared Sub Main()
+M()
+End Sub
+Shared Sub M()
+On Error Resume Next
+Dim i = 0
+While i < 3
+i += 1
+Dim a As Integer = F(i)
+Lg(a)
+End While
+i = 0
+While i < 3
+i += 1
+Dim a As Integer = F(i)
+Lg(a)
+End While
+End Sub
+End Class
+'''' w2
+Public Class Prog
+Shared c As Integer
+Shared Sub Lg(x As Object)
+Console.WriteLine(x)
+End Sub
+Shared Function F(i As Integer) As Integer
+If i > 2 Then Throw New Exception("x")
+Return i
+End Function
+Shared Sub Main()
+M()
+End Sub
+Shared Sub M()
+On Error Resume Next
+Dim i = 0
+While i < 4
+i += 1
+If i Mod 2 = 1 Then
+Dim a As Integer = F(i)
+Lg(a)
+Else
+Dim a As Integer = F(i)
+Lg(a)
+End If
+End While
+End Sub
+End Class
+'''' w3
+Public Class Prog
+Shared c As Integer
+Shared Sub Lg(x As Object)
+Console.WriteLine(x)
+End Sub
+Shared Function F(i As Integer) As Integer
+If i > 2 Then Throw New Exception("x")
+Return i
+End Function
+Shared Sub Main()
+M()
+End Sub
+Shared Sub M()
+On Error Resume Next
+Dim i = 0
+Dim j = 0
+While j < 2
+j += 1
+i = 0
+While i < 4
+i += 1
+If i Mod 2 = 1 Then
+Dim a As Integer = F(i)
+Lg(a)
+Else
+Dim a As Integer = F(i)
+Lg(a)
+Dim b As Integer
+b += a
+Lg(b)
+End If
+End While
+End While
+End Sub
+End Class
+'''' w4
+Public Class Prog
+Shared c As Integer
+Shared Sub Lg(x As Object)
+Console.WriteLine(x)
+End Sub
+Shared Function F(i As Integer) As Integer
+If i > 2 Then Throw New Exception("x")
+Return i
+End Function
+Shared Sub Main()
+M()
+End Sub
+Shared Sub M()
+On Error Resume Next
+Dim i = 0
+While i < 4
+i += 1
+If i Mod 2 = 1 Then
+Dim a As Integer = F(i)
+Lg(a)
+Else
+Dim a As Integer
+a += F(1)
+Lg(a)
+End If
+End While
+End Sub
+End Class
+'''' h1
+Public Class Prog
+Shared c As Integer
+Shared Sub Lg(x As Object)
+Console.WriteLine(x)
+End Sub
+Shared Function F(i As Integer) As Integer
+If i > 2 Then Throw New Exception("x")
+Return i
+End Function
+Shared Sub Main()
+M()
+End Sub
+Shared Sub M()
+On Error GoTo H
+Dim i = 0
+While i < 3
+i += 1
+Dim a As Integer = F(i)
+Lg(a)
+End While
+Exit Sub
+H:
+Lg("h")
+Resume Next
+End Sub
+End Class
+'''' h2
+Public Class Prog
+Shared c As Integer
+Shared Sub Lg(x As Object)
+Console.WriteLine(x)
+End Sub
+Shared Function F(i As Integer) As Integer
+If i > 2 Then Throw New Exception("x")
+Return i
+End Function
+Shared Sub Main()
+M()
+End Sub
+Shared Sub M()
+On Error GoTo H
+L:
+Dim n As Integer
+n += 1
+Lg(F(n))
+If n < 4 Then GoTo L
+Lg(n)
+Exit Sub
+H:
+Lg("h" & n)
+Resume Next
+End Sub
+End Class
+'''' op_loop
+Public Class V
+Public n As Integer
+Public Shared Operator +(x As V, y As V) As V
+For i = 1 To 3
+Dim q As Integer
+q += 1
+Console.WriteLine(q)
+Next
+Return New V With {.n = 4}
+End Operator
+End Class
+Public Class Prog
+Public Shared Sub Main()
+Console.WriteLine((New V() + New V()).n)
+End Sub
+End Class

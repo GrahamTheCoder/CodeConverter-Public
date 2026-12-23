@@ -1,0 +1,1081 @@
+'''' sib_nested
+Public Class Prog
+
+ Public Shared Sub Main()
+For j = 1 To 2
+For i = 1 To 2
+If i = 1 Then
+Dim a As Integer
+a += 1
+Console.WriteLine(a)
+ElseIf i = 2 Then
+Dim a As Integer
+a += 10
+Console.WriteLine(a)
+End If
+Next
+Next
+ End Sub
+End Class
+'''' sib_two_ifs
+Public Class Prog
+
+ Public Shared Sub Main()
+For i = 1 To 2
+If i = 1 Then
+Dim a As Integer
+a += 1
+Console.WriteLine(a)
+End If
+If i = 2 Then
+Dim a As Integer
+a += 1
+Console.WriteLine(a)
+End If
+Next
+ End Sub
+End Class
+'''' sib_two_ifs_nested
+Public Class Prog
+
+ Public Shared Sub Main()
+For j = 1 To 2
+For i = 1 To 2
+If i = 1 Then
+Dim a As Integer
+a += 1
+Console.WriteLine(a)
+End If
+If i = 2 Then
+Dim a As Integer
+a += 1
+Console.WriteLine(a)
+End If
+Next
+Next
+ End Sub
+End Class
+'''' sib_types
+Public Class Prog
+
+ Public Shared Sub Main()
+For i = 1 To 2
+If i = 1 Then
+Dim a As Integer
+a += 1
+Console.WriteLine(a)
+Else
+Dim a As String
+a &= "x"
+Console.WriteLine(a)
+End If
+Next
+ End Sub
+End Class
+'''' sib_select
+Public Class Prog
+
+ Public Shared Sub Main()
+For i = 1 To 4
+Select Case i Mod 2
+Case 0
+Dim a As Integer
+a += 1
+Console.WriteLine(a)
+Case Else
+Dim a As Integer
+a += 5
+Console.WriteLine(a)
+End Select
+Next
+ End Sub
+End Class
+'''' sib_try
+Public Class Prog
+
+ Public Shared Sub Main()
+For i = 1 To 2
+Try
+Dim a As Integer
+a += 1
+Console.WriteLine(a)
+Throw New Exception()
+Catch
+Dim a As Integer
+a += 5
+Console.WriteLine(a)
+Finally
+Dim a As Integer
+a += 7
+Console.WriteLine(a)
+End Try
+Next
+ End Sub
+End Class
+'''' sib_using_while
+Public Class Prog
+
+ Public Shared Sub Main()
+Dim n = 0
+While n < 2
+n += 1
+Using New System.IO.MemoryStream()
+Dim a As Integer
+a += 1
+Console.WriteLine(a)
+End Using
+SyncLock GetType(Prog)
+Dim a As Integer
+a += 5
+Console.WriteLine(a)
+End SyncLock
+End While
+ End Sub
+End Class
+'''' sib_loops_in_loop
+Public Class Prog
+
+ Public Shared Sub Main()
+For i = 1 To 2
+Do While True
+Dim a As Integer
+a += 1
+Console.WriteLine(a)
+Exit Do
+Loop
+For Each x In {1, 2}
+Dim a As Integer
+a += 5
+Console.WriteLine(a)
+Next
+Next
+ End Sub
+End Class
+'''' seq_loops
+Public Class Prog
+
+ Public Shared Sub Main()
+For i = 1 To 2
+Dim a As Integer
+a += 1
+Console.WriteLine(a)
+Next
+For i = 1 To 2
+Dim a As Integer
+a += 1
+Console.WriteLine(a)
+Next
+ End Sub
+End Class
+'''' seq_loops_member
+Public Class Data
+Public Property a As Integer
+End Class
+Public Class Prog
+
+ Public Shared Sub Main()
+For i = 1 To 2
+Dim a As Integer
+a += 1
+Console.WriteLine(a)
+Next
+For i = 1 To 2
+Dim a As Integer
+Dim d As New Data
+a += 1
+d.a += 3
+Console.WriteLine(a & d.a)
+Next
+ End Sub
+End Class
+'''' sib_member
+Public Class Data
+Public Property a As Integer
+End Class
+Public Class Prog
+
+ Public Shared Sub Main()
+For i = 1 To 2
+Dim d As New Data
+If i = 1 Then
+Dim a As Integer
+a += 1
+d.a += 3
+Console.WriteLine(a & d.a)
+Else
+Dim a As Integer
+a += 1
+d.a += 4
+Console.WriteLine(a & d.a)
+End If
+Next
+ End Sub
+End Class
+'''' sib_member_init
+Public Class Data
+Public Property a As Integer
+End Class
+Public Class Prog
+
+ Public Shared Sub Main()
+For i = 1 To 2
+If i = 1 Then
+Dim a As Integer
+a += 1
+Dim d = New Data With {.a = a}
+Console.WriteLine(a & d.a)
+Else
+Dim a As Integer
+a += 1
+Dim d = New Data With {.a = a + 1}
+Console.WriteLine(a & d.a)
+End If
+Next
+ End Sub
+End Class
+'''' anon
+Public Class Prog
+
+ Public Shared Sub Main()
+For i = 1 To 2
+If i = 1 Then
+Dim a As Integer
+a += 1
+Dim d = New With {a}
+Console.WriteLine(d.a & d.ToString())
+Else
+Dim a As Integer
+a += 1
+Dim d = New With {a}
+Console.WriteLine(d.a & d.ToString())
+End If
+Next
+ End Sub
+End Class
+'''' nameofx
+Public Class Prog
+
+ Public Shared Sub Main()
+For i = 1 To 2
+If i = 1 Then
+Dim a As Integer
+a += 1
+Console.WriteLine(NameOf(a) & a)
+Else
+Dim a As Integer
+a += 1
+Console.WriteLine(NameOf(a) & a)
+End If
+Next
+ End Sub
+End Class
+'''' tuplex
+Public Class Prog
+
+ Public Shared Sub Main()
+For i = 1 To 2
+If i = 1 Then
+Dim a As Integer
+a += 1
+Dim t = (a, i)
+Console.WriteLine(t.a)
+Else
+Dim a As Integer
+a += 1
+Dim t = (a, i)
+Console.WriteLine(t.a)
+End If
+Next
+ End Sub
+End Class
+'''' field_after
+Public Class Prog
+Shared a As Integer = 10
+ Public Shared Sub Main()
+For i = 1 To 2
+Dim a As Integer
+a += 1
+Console.WriteLine(a)
+Next
+Console.WriteLine(a)
+a += 1
+Console.WriteLine(a)
+ End Sub
+End Class
+'''' field_same_loop
+Public Class Prog
+Shared a As Integer = 10
+ Public Shared Sub Main()
+For i = 1 To 2
+If i = 1 Then
+Dim a As Integer
+a += 1
+Console.WriteLine(a)
+Else
+a += 1
+Console.WriteLine(a)
+End If
+Next
+ End Sub
+End Class
+'''' outer_sib_init
+Public Class Prog
+
+ Public Shared Sub Main()
+For i = 1 To 2
+Dim a As Integer
+a += 1
+Console.WriteLine(a)
+Next
+If Console.Out IsNot Nothing Then
+Dim a = 7
+Console.WriteLine(a)
+End If
+ End Sub
+End Class
+'''' sib_one_init
+Public Class Prog
+
+ Public Shared Sub Main()
+For i = 1 To 2
+If i = 1 Then
+Dim a As Integer
+a += 1
+Console.WriteLine(a)
+Else
+Dim a As Integer = 5
+a += 1
+Console.WriteLine(a)
+End If
+Next
+ End Sub
+End Class
+'''' sib_one_assigned
+Public Class Prog
+
+ Public Shared Sub Main()
+For i = 1 To 2
+If i = 1 Then
+Dim a As Integer
+a += 1
+Console.WriteLine(a)
+Else
+Dim a As Integer
+a = 5
+Console.WriteLine(a)
+End If
+Next
+ End Sub
+End Class
+'''' lambda_in_loop
+Public Class Prog
+
+ Public Shared Sub Main()
+For i = 1 To 2
+Dim f = Sub()
+Dim x As Integer
+x += 1
+Console.WriteLine(x)
+End Sub
+f()
+f()
+Next
+ End Sub
+End Class
+'''' lambda_with_loop
+Public Class Prog
+
+ Public Shared Sub Main()
+Dim f = Sub()
+For i = 1 To 2
+Dim x As Integer
+x += 1
+Console.WriteLine(x)
+Next
+End Sub
+f()
+f()
+ End Sub
+End Class
+'''' capture
+Public Class Prog
+
+ Public Shared Sub Main()
+Dim fs As New List(Of Func(Of Integer))
+For i = 1 To 3
+Dim x As Integer
+x += 1
+fs.Add(Function() x)
+Next
+For Each f In fs
+Console.WriteLine(f())
+Next
+ End Sub
+End Class
+'''' arrbounds
+Public Class Prog
+
+ Public Shared Sub Main()
+For i = 1 To 2
+Dim a(2) As Integer
+a(0) += 1
+Console.WriteLine(a(0))
+Next
+ End Sub
+End Class
+'''' ifsib_noloop
+Public Class Prog
+
+ Public Shared Sub Main()
+If True Then
+Dim a As Integer
+a += 1
+Console.WriteLine(a)
+Else
+Dim a As Integer
+a += 1
+Console.WriteLine(a)
+End If
+ End Sub
+End Class
+'''' casing
+Public Class Prog
+
+ Public Shared Sub Main()
+For i = 1 To 2
+If i = 1 Then
+Dim Aa As Integer
+aA += 1
+Console.WriteLine(AA)
+Else
+Dim aa As Integer
+aA += 1
+Console.WriteLine(aa)
+End If
+Next
+ End Sub
+End Class
+'''' keyword
+Public Class Prog
+
+ Public Shared Sub Main()
+For i = 1 To 2
+If i = 1 Then
+Dim int As Integer
+int += 1
+Console.WriteLine(int)
+Else
+Dim int As Integer
+int += 1
+Console.WriteLine(int)
+End If
+Next
+ End Sub
+End Class
+'''' multi_decl
+Public Class Prog
+
+ Public Shared Sub Main()
+For i = 1 To 2
+If i = 1 Then
+Dim a, b As Integer, c As String
+a += 1
+b += 2
+c &= "q"
+Console.WriteLine(a & b & c)
+Else
+Dim a, b As Integer, c As String
+a += 1
+b += 2
+c &= "q"
+Console.WriteLine(a & b & c)
+End If
+Next
+ End Sub
+End Class
+'''' namedarg
+Public Class Prog
+Shared Sub P(a As Integer)
+Console.WriteLine(a)
+End Sub
+ Public Shared Sub Main()
+For i = 1 To 2
+If i = 1 Then
+Dim a As Integer
+a += 1
+P(a:=a)
+Else
+Dim a As Integer
+a += 1
+P(a:=a)
+End If
+Next
+ End Sub
+End Class
+'''' method_same
+Public Class Pr
+Public Shared Sub a(v As Integer)
+Console.WriteLine(v)
+End Sub
+End Class
+Public Class Prog
+
+ Public Shared Sub Main()
+For i = 1 To 2
+If i = 1 Then
+Dim a As Integer
+a += 1
+Pr.a(a)
+Else
+Dim a As Integer
+a += 1
+Pr.a(a)
+End If
+Next
+ End Sub
+End Class
+'''' byref_sib
+Public Class Prog
+Shared Sub P(ByRef a As Integer)
+a += 1
+End Sub
+ Public Shared Sub Main()
+For i = 1 To 2
+If i = 1 Then
+Dim a As Integer
+P(a)
+Console.WriteLine(a)
+Else
+Dim a As Integer
+P(a)
+Console.WriteLine(a)
+End If
+Next
+ End Sub
+End Class
+'''' g_multi
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+L:
+Dim n As Integer
+Dim s As String
+n += 1
+s &= "x"
+If n < 3 Then GoTo L
+Lg(n & s)
+ End Sub
+End Class
+'''' g_block
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+Dim k = 0
+L:
+k += 1
+If k > 0 Then
+Dim n As Integer
+n += 1
+Lg(n)
+If k < 3 Then GoTo L
+End If
+ End Sub
+End Class
+'''' g_loop
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+Dim k = 0
+L:
+k += 1
+For i = 1 To 2
+Dim n As Integer
+n += 1
+Lg(n)
+Next
+If k < 3 Then GoTo L
+ End Sub
+End Class
+'''' g_inloop
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+For i = 1 To 2
+Dim k = 0
+L:
+k += 1
+Dim n As Integer
+n += 1
+Lg(n)
+If k < 3 Then GoTo L
+Next
+ End Sub
+End Class
+'''' g_init
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+Dim k = 0
+L:
+k += 1
+Dim n As Integer = 5
+n += 1
+Lg(n)
+If k < 3 Then GoTo L
+ End Sub
+End Class
+'''' g_new
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+Dim k = 0
+L:
+k += 1
+Dim n As New List(Of Integer)
+n.Add(k)
+Lg(n.Count)
+If k < 3 Then GoTo L
+ End Sub
+End Class
+'''' g_arr
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+Dim k = 0
+L:
+k += 1
+Dim n(2) As Integer
+n(0) += 1
+Lg(n(0))
+If k < 3 Then GoTo L
+ End Sub
+End Class
+'''' g_fwd
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+GoTo Skip
+Dim n As Integer
+n = 4
+Skip:
+Lg(n)
+ End Sub
+End Class
+'''' g_fwd2
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+Dim n As Integer
+n += 1
+If n > 0 Then GoTo Skip
+Lg(n)
+Skip:
+Lg(n)
+ End Sub
+End Class
+'''' g_two
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+Dim k = 0
+A:
+k += 1
+Dim n As Integer
+n += 1
+B:
+Dim q As Integer
+q += 1
+Lg(n & " " & q)
+If q = 2 Then GoTo B
+If k < 3 Then GoTo A
+ End Sub
+End Class
+'''' g_capt
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+Dim fs As New List(Of Func(Of Integer))
+Dim k = 0
+L:
+k += 1
+Dim n As Integer
+fs.Add(Function() n)
+n = k
+If k < 3 Then GoTo L
+For Each f In fs
+Lg(f())
+Next
+ End Sub
+End Class
+'''' g_capt2
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+Dim fs As New List(Of Func(Of Integer))
+Dim k = 0
+L:
+k += 1
+Dim n As Integer
+n += 1
+fs.Add(Function() n)
+If k < 3 Then GoTo L
+For Each f In fs
+Lg(f())
+Next
+ End Sub
+End Class
+'''' g_lambda
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+Dim f = Sub()
+L:
+Dim n As Integer
+n += 1
+If n < 3 Then GoTo L
+Lg(n)
+End Sub
+f()
+f()
+ End Sub
+End Class
+'''' g_sib
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+Dim k = 0
+L:
+k += 1
+If k Mod 2 = 1 Then
+Dim n As Integer
+n += 1
+Lg(n)
+Else
+Dim n As Integer
+n += 10
+Lg(n)
+End If
+If k < 4 Then GoTo L
+ End Sub
+End Class
+'''' g_onerr
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+On Error GoTo H
+L:
+Dim n As Integer
+n += 1
+If n < 3 Then GoTo L
+Lg(n)
+Throw New Exception("q")
+Exit Sub
+H:
+Lg("h" & n)
+ End Sub
+End Class
+'''' g_onerr_rl
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+On Error GoTo H
+L:
+Dim n As Integer
+n += 1
+Lg(n)
+If n < 3 Then Throw New Exception("q")
+Exit Sub
+H:
+Resume L
+ End Sub
+End Class
+'''' g_onerr_rn
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+On Error Resume Next
+L:
+Dim n As Integer
+n += 1
+Lg(n)
+If n < 3 Then GoTo L
+Lg(n)
+ End Sub
+End Class
+'''' g_try
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+Dim k = 0
+L:
+k += 1
+Try
+Dim n As Integer
+n += 1
+Lg(n)
+If k < 3 Then GoTo L
+Finally
+Lg("f")
+End Try
+ End Sub
+End Class
+'''' g_label_in_block
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+Dim k = 0
+If k = 0 Then
+L:
+k += 1
+Dim n As Integer
+n += 1
+Lg(n)
+If k < 3 Then GoTo L
+End If
+ End Sub
+End Class
+'''' g_label_select
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+Dim k = 0
+Select Case k
+Case 0
+L:
+k += 1
+Dim n As Integer
+n += 1
+Lg(n)
+If k < 3 Then GoTo L
+End Select
+ End Sub
+End Class
+'''' g_consec
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+A:
+B:
+Dim n As Integer
+n += 1
+Lg(n)
+If n = 1 Then GoTo B
+If n = 2 Then GoTo A
+ End Sub
+End Class
+'''' g_struct
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+L:
+Dim n As Date?
+Dim k As KeyValuePair(Of String, Integer)
+Lg(k.Value)
+If n Is Nothing Then
+n = #1/1/2020#
+k = New KeyValuePair(Of String, Integer)("a", 3)
+GoTo L
+End If
+Lg(k.Value)
+ End Sub
+End Class
+'''' g_after_same_name
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+If True Then
+Dim n = 3
+Lg(n)
+End If
+L:
+If True Then
+Dim n As Integer
+n += 1
+Lg(n)
+If n < 3 Then GoTo L
+End If
+ End Sub
+End Class
+'''' g_field
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+Shared n As Integer = 10
+ Public Shared Sub Main()
+n += 1
+L:
+If True Then
+Dim n As Integer
+n += 1
+Lg(n)
+If n < 3 Then GoTo L
+End If
+Lg(n)
+ End Sub
+End Class

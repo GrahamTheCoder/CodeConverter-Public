@@ -1,0 +1,193 @@
+'''' rel
+Public Class Prog
+ Public Shared Sub Main()
+  For Each o As Object In New Object() {"10", 10, 10.0, 10L, Nothing, True, "15", 5D, "x", 10S, DayOfWeek.Friday, "a"c, #1/2/2020#, ""}
+   Try
+   Select Case o
+    Case 10
+     Console.WriteLine("Ten")
+    Case "x", Nothing
+     Console.WriteLine("x")
+    Case Is > 12
+     Console.WriteLine(">12")
+    Case 4 To 6
+     Console.WriteLine("4-6")
+    Case Else
+     Console.WriteLine("Else")
+   End Select
+   Catch e As Exception
+    Console.WriteLine(e.GetType().Name)
+   End Try
+  Next
+ End Sub
+End Class
+'''' bool
+Public Class Prog
+ Public Shared Sub Main()
+  For Each o As Object In New Object() {True, False, "True", 1, -1, 0, Nothing}
+   Try
+   Select Case o
+    Case True
+     Console.WriteLine("T")
+    Case False
+     Console.WriteLine("F")
+    Case Else
+     Console.WriteLine("Else")
+   End Select
+   Catch e As Exception
+    Console.WriteLine(e.GetType().Name)
+   End Try
+  Next
+ End Sub
+End Class
+'''' boolexpr
+Public Class Prog
+ Public Shared Sub Main()
+  Dim n = 3
+  For Each o As Object In New Object() {True, False, 0, 5}
+   Select Case o
+    Case n > 2
+     Console.WriteLine("T")
+    Case Else
+     Console.WriteLine("Else")
+   End Select
+  Next
+ End Sub
+End Class
+'''' enums
+Public Class Prog
+ Public Shared Sub Main()
+  For Each o As Object In New Object() {DayOfWeek.Friday, 5, "5", 6L}
+   Select Case o
+    Case DayOfWeek.Friday
+     Console.WriteLine("Fri")
+    Case DayOfWeek.Saturday
+     Console.WriteLine("Sat")
+    Case Else
+     Console.WriteLine("Else")
+   End Select
+  Next
+ End Sub
+End Class
+'''' types
+Public Class Prog
+ Public Shared Sub Main()
+  For Each o As Object In New Object() {1.5, "1.5", 1.5D, #1/2/2020#, "1/2/2020", "a"c, "a"}
+   Try
+   Select Case o
+    Case 1.5
+     Console.WriteLine("1.5")
+    Case Else
+     Console.WriteLine("Else")
+   End Select
+   Catch e As Exception
+    Console.WriteLine(e.GetType().Name)
+   End Try
+   Try
+   Select Case o
+    Case "a"c
+     Console.WriteLine("a")
+    Case Else
+     Console.WriteLine("Else")
+   End Select
+   Catch e As Exception
+    Console.WriteLine(e.GetType().Name)
+   End Try
+   Try
+   Select Case o
+    Case #1/2/2020#
+     Console.WriteLine("date")
+    Case Else
+     Console.WriteLine("Else")
+   End Select
+   Catch e As Exception
+    Console.WriteLine(e.GetType().Name)
+   End Try
+  Next
+ End Sub
+End Class
+'''' strswitch
+Public Class Prog
+ Public Shared Sub Main()
+  Dim s = "10"
+  Select Case s
+   Case 10
+    Console.WriteLine("Ten")
+   Case Else
+    Console.WriteLine("Else")
+  End Select
+  Dim t = "10.0"
+  Select Case t
+   Case 10
+    Console.WriteLine("Ten")
+   Case Else
+    Console.WriteLine("Else")
+  End Select
+  Dim i = 10
+  Select Case i
+   Case "10"
+    Console.WriteLine("Ten")
+   Case Else
+    Console.WriteLine("Else")
+  End Select
+  Select Case i
+   Case 10.4
+    Console.WriteLine("Ten")
+   Case Else
+    Console.WriteLine("Else")
+  End Select
+  Dim o As Object = "10"
+  Select Case i
+   Case o
+    Console.WriteLine("Ten")
+   Case Else
+    Console.WriteLine("Else")
+  End Select
+  Select Case s
+   Case o
+    Console.WriteLine("Ten")
+   Case Else
+    Console.WriteLine("Else")
+  End Select
+ End Sub
+End Class
+'''' text
+Option Compare Text
+Public Class Prog
+ Public Shared Sub Main()
+  Dim o As Object = "abc"
+  Select Case o
+   Case "ABC"
+    Console.WriteLine("Ten")
+   Case Else
+    Console.WriteLine("Else")
+  End Select
+  Select Case o
+   Case "AAA" To "BBB"
+    Console.WriteLine("Ten")
+   Case Else
+    Console.WriteLine("Else")
+  End Select
+ End Sub
+End Class
+'''' once
+Public Class Prog
+ Shared n As Integer
+ Shared Function F() As Object
+  n += 1
+  Return "20"
+ End Function
+ Public Shared Sub Main()
+  Select Case F()
+   Case 10, 20
+    Console.WriteLine("Twenty")
+   Case Else
+    Console.WriteLine("Else")
+  End Select
+  Select Case CObj("20")
+   Case 10, 20
+    Console.WriteLine("Twenty")
+  End Select
+  Console.WriteLine(n)
+ End Sub
+End Class

@@ -1,0 +1,258 @@
+'''' o_order
+Public Class Prog
+Shared Sub P(a As Integer, Optional b As Integer = 1, Optional c As String = "x", Optional ByRef d As Boolean = False, Optional e As Double = 2.5)
+Console.WriteLine(a & b & c & d & e)
+End Sub
+Public Shared Sub Main()
+P(1)
+P(1, 2)
+P(1,,,True)
+P(1, e:=3)
+Dim t = True
+P(1, , "q", t)
+P(1, d:=t)
+End Sub
+End Class
+'''' o_date
+Public Class Prog
+Shared Sub P(Optional b As Integer = 1, Optional d As Date = #1/2/2020#, Optional e As Integer = 2)
+Console.WriteLine(b & d.Year & e)
+End Sub
+Public Shared Sub Main()
+P()
+P(1)
+P(e:=3)
+End Sub
+End Class
+'''' o_dec
+Public Class Prog
+Shared Sub P(Optional b As Decimal = 1.5D, Optional ByRef d As Decimal = 2.5D, Optional e As Decimal? = 3.5D)
+Console.WriteLine(b & " " & d & " " & e)
+End Sub
+Public Shared Sub Main()
+P()
+P(1)
+P(e:=3)
+End Sub
+End Class
+'''' o_nullable
+Public Class Prog
+Shared Sub P(Optional b As Integer? = 1, Optional ByRef d As Integer? = Nothing, Optional e As Integer? = Nothing)
+Console.WriteLine(b & " " & d & " " & e)
+End Sub
+Public Shared Sub Main()
+P()
+P(1)
+P(e:=3)
+End Sub
+End Class
+'''' o_enum
+Public Class Prog
+Enum K
+A = 1
+B
+End Enum
+Shared Sub P(Optional b As K = K.B, Optional ByRef d As K = K.A, Optional e As Object = K.B)
+Console.WriteLine(b & " " & d & " " & e)
+End Sub
+Public Shared Sub Main()
+P()
+P(K.A)
+P(e:=3)
+End Sub
+End Class
+'''' o_obj
+Public Class Prog
+Shared Sub P(Optional b As Integer = 4, Optional d As Object = 5, Optional e As String = Nothing)
+Console.WriteLine(b & " " & d & " " & e)
+End Sub
+Public Shared Sub Main()
+P()
+P(1)
+P(e:=3)
+End Sub
+End Class
+'''' o_char
+Public Class Prog
+Shared Sub P(Optional b As String = "x"c, Optional ByRef d As Integer = 5)
+Console.WriteLine(b & " " & d)
+End Sub
+Public Shared Sub Main()
+P()
+P("z")
+P(d:=3)
+End Sub
+End Class
+'''' o_ctor
+Public Class V
+Sub New(a As Integer, Optional b As Integer = 2, Optional ByRef d As Boolean = False, Optional e As Integer = 3)
+Console.WriteLine(a & b & d & e)
+End Sub
+End Class
+Public Class Prog
+
+Public Shared Sub Main()
+Dim v As New V(1)
+Dim w As New V(1, d:=True)
+End Sub
+End Class
+'''' o_iface
+Public Interface IV
+Sub P(a As Integer, Optional b As Integer = 2, Optional ByRef d As Boolean = False, Optional e As Integer = 3)
+End Interface
+Public Class V
+Implements IV
+Overridable Sub P(a As Integer, Optional b As Integer = 2, Optional ByRef d As Boolean = False, Optional e As Integer = 3) Implements IV.P
+Console.WriteLine(a & b & d & e)
+End Sub
+End Class
+Public Class V2
+Inherits V
+Overrides Sub P(a As Integer, Optional b As Integer = 2, Optional ByRef d As Boolean = False, Optional e As Integer = 3)
+Console.WriteLine("o" & a & b & d & e)
+End Sub
+End Class
+Public Class Prog
+
+Public Shared Sub Main()
+Dim v As IV = New V
+v.P(1)
+Dim w As New V
+w.P(1)
+Dim z As New V2
+z.P(1)
+End Sub
+End Class
+'''' o_iface2
+Public Interface IV
+Sub P(a As Integer, Optional b As Integer = 2, Optional ByRef d As Boolean = False, Optional e As Integer = 3)
+End Interface
+Public Class V
+Implements IV
+Private Sub Q(a As Integer, Optional b As Integer = 2, Optional ByRef d As Boolean = False, Optional e As Integer = 3) Implements IV.P
+Console.WriteLine(a & b & d & e)
+End Sub
+End Class
+Public Class Prog
+
+Public Shared Sub Main()
+Dim v As IV = New V
+v.P(1)
+End Sub
+End Class
+'''' o_prop
+Public Class Prog
+Shared ReadOnly Property P(a As Integer, Optional b As Integer = 2, Optional c As Date = #1/1/2001#, Optional e As Integer = 4) As String
+Get
+Return a & b & c.Year & e
+End Get
+End Property
+Public Shared Sub Main()
+Console.WriteLine(P(1))
+Console.WriteLine(P(1, 5))
+Console.WriteLine(P(1, , , 9))
+End Sub
+End Class
+'''' o_paramarray
+Public Class Prog
+Shared Sub P(a As Integer, ParamArray b() As Integer)
+Console.WriteLine(a & b.Length)
+End Sub
+Public Shared Sub Main()
+P(1)
+P(1, 2, 3)
+End Sub
+End Class
+'''' o_deleg
+Public Class Prog
+Delegate Sub D(a As Integer, ByRef b As Integer)
+Shared Sub X(a As Integer, ByRef b As Integer)
+b = a
+End Sub
+Shared Sub P(Optional d As D = Nothing, Optional ByRef b As Integer = 3)
+If d IsNot Nothing Then d(9, b)
+Console.WriteLine(b)
+End Sub
+Public Shared Sub Main()
+P()
+P(AddressOf X)
+End Sub
+End Class
+'''' o_ext
+Public Module M
+<System.Runtime.CompilerServices.Extension> Public Sub Ex(s As String, Optional b As Integer = 2, Optional ByRef d As Boolean = False, Optional e As Integer = 3)
+Console.WriteLine(s & b & d & e)
+End Sub
+End Module
+Public Class Prog
+
+Public Shared Sub Main()
+Dim s = "a"
+s.Ex()
+s.Ex(3)
+s.Ex(, True)
+End Sub
+End Class
+'''' o_generic
+Public Class Prog
+Shared Sub P(Of T)(Optional a As T = Nothing, Optional ByRef b As T = Nothing, Optional c As Integer = 3)
+Console.WriteLine(a & "|" & c)
+End Sub
+Public Shared Sub Main()
+P(Of Integer)()
+P(Of String)(c:=2)
+P(Of Integer)(4)
+End Sub
+End Class
+'''' o_struct
+Imports System.Threading
+Public Class Prog
+Shared Sub P(Optional a As Date = Nothing, Optional ByRef b As Date = Nothing, Optional c As Guid = Nothing, Optional d As CancellationToken = Nothing)
+Console.WriteLine(a.Year & b.Year & c.ToString())
+End Sub
+Public Shared Sub Main()
+P()
+P(c:=Guid.Empty)
+End Sub
+End Class
+'''' o_struct2
+Public Class Prog
+Shared Sub P(Optional c As Guid = Nothing, Optional ByRef b As Integer = 2)
+Console.WriteLine(b & c.ToString())
+End Sub
+Public Shared Sub Main()
+P()
+P(c:=Guid.Empty)
+End Sub
+End Class
+'''' o_outattr
+Public Class Prog
+Shared Sub P(Optional a As Integer = 1, <System.Runtime.InteropServices.Out> Optional ByRef b As Integer = 2)
+b = 3
+Console.WriteLine(a & b)
+End Sub
+Public Shared Sub Main()
+P()
+P(5)
+End Sub
+End Class
+'''' o_caller
+Public Class Prog
+Shared Sub P(Optional a As Integer = 1, Optional ByRef b As Integer = 2, <System.Runtime.CompilerServices.CallerMemberName> Optional n As String = "")
+Console.WriteLine(a & b & n)
+End Sub
+Public Shared Sub Main()
+P()
+P(5)
+End Sub
+End Class
+'''' o_dbl
+Public Class Prog
+Shared Sub P(Optional a As Double = 1, Optional b As Single = 1.5, Optional c As Byte = 3, Optional s As Short = -1, Optional ch As Char = "c"c, Optional u As ULong = 5, Optional ByRef r As Long = 7)
+Console.WriteLine(a & b & c & s & ch & u & r)
+End Sub
+Public Shared Sub Main()
+P()
+P(5, r:=3)
+End Sub
+End Class

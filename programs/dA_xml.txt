@@ -1,0 +1,101 @@
+'''' basic
+Public Class Prog
+ Public Shared Sub Main()
+  Console.WriteLine(<xml>&lt;</xml>.Value)
+  Dim v = <xml a="&lt;&quot;x&#x41;" b='it"s &apos;q&apos;'>a &lt;&amp;&#65;&gt; "q" \n &amp;lt;</xml>
+  Console.WriteLine(v.Value & v.@a & v.@b)
+  Console.WriteLine(v.ToString())
+ End Sub
+End Class
+'''' newline
+Public Class Prog
+ Public Shared Sub Main()
+  Dim v = <xml>line1
+  line2 \ "q"
+line3</xml>
+  Console.WriteLine(v.Value.Replace(vbCr, "[CR]").Replace(vbLf, "[LF]"))
+ End Sub
+End Class
+'''' newlineEnt
+Public Class Prog
+ Public Shared Sub Main()
+  Dim v = <xml>a&#10;b&#13;c&#9;d&#xD;&#xA;e</xml>
+  Console.WriteLine(v.Value.Replace(vbCr, "[CR]").Replace(vbLf, "[LF]"))
+ End Sub
+End Class
+'''' attrnl
+Public Class Prog
+ Public Shared Sub Main()
+  Dim v = <xml a="one
+two	three" b="x&#10;y"/>
+  Console.WriteLine(v.@a.Replace(vbCr, "[CR]").Replace(vbLf, "[LF]"))
+  Console.WriteLine(v.@b.Replace(vbCr, "[CR]").Replace(vbLf, "[LF]"))
+ End Sub
+End Class
+'''' cdata
+Public Class Prog
+ Public Shared Sub Main()
+  Dim v = <xml><![CDATA[a &lt; <b>
+c]]></xml>
+  Console.WriteLine(v.Value.Replace(vbCr, "[CR]").Replace(vbLf, "[LF]"))
+  Console.WriteLine(v.ToString().Replace(vbCr, "[CR]").Replace(vbLf, "[LF]"))
+ End Sub
+End Class
+'''' whitespace
+Public Class Prog
+ Public Shared Sub Main()
+  Dim v = <xml>
+   <a> </a>
+   <b>x</b>
+   &#32;
+   <c>&#32;</c>
+   t <%= 1 %> 
+  </xml>
+  Console.WriteLine(v.ToString(System.Xml.Linq.SaveOptions.DisableFormatting).Replace(vbCr, "[CR]").Replace(vbLf, "[LF]"))
+ End Sub
+End Class
+'''' astral
+Public Class Prog
+ Public Shared Sub Main()
+  Dim v = <xml a="&#x1F600;">&#x1F600;é&#xA0;.</xml>
+  Console.WriteLine(v.Value & v.@a & v.Value.Length)
+ End Sub
+End Class
+'''' ns
+Imports <xmlns:x="http://a?b&amp;c">
+Public Class Prog
+ Public Shared Sub Main()
+  Dim v = <x:xml>1</x:xml>
+  Console.WriteLine(v.Name.NamespaceName)
+  Console.WriteLine(v.ToString())
+ End Sub
+End Class
+'''' nslocal
+Public Class Prog
+ Public Shared Sub Main()
+  Dim v = <xml xmlns="http://a?b&amp;c">1</xml>
+  Console.WriteLine(v.ToString())
+ End Sub
+End Class
+'''' nested
+Public Class Prog
+ Public Shared Sub Main()
+  Dim s = "&lt;"
+  Dim v = <xml q=<%= s %>><b>&amp;&amp;</b><%= s %>&lt;<c d="&gt;"/></xml>
+  Console.WriteLine(v.ToString())
+ End Sub
+End Class
+'''' docu
+Public Class Prog
+ Public Shared Sub Main()
+  Dim v = <?xml version="1.0"?><xml a="&lt;">&lt;</xml>
+  Console.WriteLine(v.ToString())
+ End Sub
+End Class
+'''' comment
+Public Class Prog
+ Public Shared Sub Main()
+  Dim v = <xml><!-- a &lt; --><?pi x?></xml>
+  Console.WriteLine(v.ToString())
+ End Sub
+End Class

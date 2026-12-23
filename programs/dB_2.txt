@@ -1,0 +1,691 @@
+'''' op_loop
+Public Class V
+Public n As Integer
+Public Shared Operator +(x As V, y As V) As V
+For i = 1 To 3
+Dim q As Integer
+q += 1
+Lg(q)
+Next
+Return New V With {.n = 4}
+End Operator
+End Class
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+Lg((New V() + New V()).n)
+ End Sub
+End Class
+'''' getter
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+Shared ReadOnly Property P As Integer
+Get
+For i = 1 To 3
+Dim q As Integer
+q += 1
+P = q
+Next
+End Get
+End Property
+ Public Shared Sub Main()
+Lg(P)
+Lg(P)
+ End Sub
+End Class
+'''' ctor
+Public Class V
+Sub New()
+End Sub
+Sub New(i As Integer)
+Me.New()
+For j = 1 To 3
+Dim q As Integer
+q += 1
+Prog.Lg(q)
+Next
+End Sub
+End Class
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+Dim x As New V(1)
+ End Sub
+End Class
+'''' g_capt_block
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+Dim fs As New List(Of Func(Of Integer))
+Dim k = 0
+L:
+k += 1
+If k > 0 Then
+Dim n As Integer
+fs.Add(Function() n)
+n = k
+End If
+If k < 3 Then GoTo L
+For Each f In fs
+Lg(f())
+Next
+ End Sub
+End Class
+'''' for_pulled
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+For i = 1 To 2
+Dim a As Integer
+Lg(a)
+For a = 1 To 2
+Lg(a)
+Next
+Next
+For i = 1 To 2
+Dim a As Integer
+Lg(a)
+For a = 1 To 2
+Lg(a)
+Next
+Next
+ End Sub
+End Class
+'''' foreach_pulled
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+For i = 1 To 2
+Dim a As Integer
+Lg(a)
+For Each a In {4,5}
+Lg(a)
+Next
+Next
+For i = 1 To 2
+Dim a As Integer
+Lg(a)
+For Each a In {6,7}
+Lg(a)
+Next
+Next
+ End Sub
+End Class
+'''' foreach_inline
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+For i = 1 To 2
+Dim a As Integer
+For Each a In {4,5}
+Lg(a)
+Next
+Next
+For i = 1 To 2
+Dim a As Integer
+Lg(a)
+a+=1
+Next
+ End Sub
+End Class
+'''' redim
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+For i = 1 To 2
+Dim a() As Integer
+ReDim Preserve a(i)
+a(i) = i
+Lg(a(1))
+Next
+For i = 1 To 2
+Dim a() As Integer
+ReDim Preserve a(i)
+a(i) = i+3
+Lg(a(1))
+If i = 1 Then Erase a
+Next
+ End Sub
+End Class
+'''' withb
+Public Class Data
+Public Property a As Integer
+End Class
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+For i = 1 To 2
+Dim a As Data
+If a Is Nothing Then a = New Data
+With a
+.a += 1
+Lg(.a)
+End With
+Next
+For i = 1 To 2
+Dim a As Data
+If a Is Nothing Then a = New Data
+With a
+.a += 1
+Lg($"{.a}{a.a}{a?.a}")
+End With
+Next
+ End Sub
+End Class
+'''' query
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+For i = 1 To 2
+Dim a As Integer
+a += 1
+Lg((From x In {1,2} Where x = a Select x + a).Sum())
+Next
+For i = 1 To 2
+Dim a As Integer
+a += 1
+Lg((From x In {1,2} Where x = a Let b = a Select x + b).Sum())
+Next
+ End Sub
+End Class
+'''' a1_taken
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+Dim a1 = 9
+For i = 1 To 2
+Dim a As Integer
+a += 1
+Lg(a)
+Next
+For i = 1 To 2
+Dim a As Integer
+a += 1
+Lg(a & a1)
+Next
+ End Sub
+End Class
+'''' param_taken
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+Shared Sub Q(a1 As Integer)
+If a1 > 0 Then
+For i = 1 To 2
+Dim a As Integer
+a += 1
+Lg(a)
+Next
+For i = 1 To 2
+Dim a As Integer
+a += 1
+Lg(a & a1)
+Next
+End If
+End Sub
+ Public Shared Sub Main()
+Q(9)
+ End Sub
+End Class
+'''' lam_inner_loop_in_loop
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+For i = 1 To 2
+Dim f = Sub()
+For j = 1 To 2
+Dim x As Integer
+x += 1
+Lg(x)
+Next
+End Sub
+f()
+f()
+Next
+ End Sub
+End Class
+'''' lam_same_name
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+For i = 1 To 2
+If i = 1 Then
+Dim a As Integer
+a += 1
+Lg(a)
+End If
+Dim f = Function(a As Integer) a + 1
+Lg(f(3))
+Next
+ End Sub
+End Class
+'''' field_shadow_method
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+Shared Function q() As Integer
+Return 77
+End Function
+ Public Shared Sub Main()
+For i = 1 To 2
+Dim q As Integer
+q += 1
+Lg(q)
+Next
+Lg(q())
+Lg(Prog.q)
+ End Sub
+End Class
+'''' nested_g_loops
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+Dim k = 0
+A:
+k += 1
+For i = 1 To 2
+Dim q As Integer
+q += 1
+B:
+Dim r As Integer
+r += 1
+Lg(q & " " & r)
+If r Mod 2 = 1 Then GoTo B
+Next
+If k < 3 Then GoTo A
+ End Sub
+End Class
+'''' g_num
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+10:
+Dim n As Integer
+n += 1
+If n < 3 Then GoTo 10
+Lg(n)
+ End Sub
+End Class
+'''' g_out_of_loop
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+L:
+For i = 1 To 3
+Dim n As Integer
+n += 1
+Lg(n)
+If n = 2 Then GoTo L
+Next
+ End Sub
+End Class
+'''' oe_rn_loop
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+Shared Function F(i As Integer) As Integer
+If i = 2 Then Throw New Exception("x")
+Return i
+End Function
+ Public Shared Sub Main()
+On Error Resume Next
+For i = 1 To 3
+Dim a As Integer = F(i)
+Lg(a)
+Next
+For i = 1 To 3
+Dim a As Integer = F(i)
+Lg(a)
+Next
+ End Sub
+End Class
+'''' oe_rn_sib
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+Shared Function F(i As Integer) As Integer
+If i > 2 Then Throw New Exception("x")
+Return i
+End Function
+ Public Shared Sub Main()
+On Error Resume Next
+For i = 1 To 4
+If i Mod 2 = 1 Then
+Dim a As Integer = F(i)
+Lg(a)
+Else
+Dim a As Integer = F(i)
+Lg(a)
+End If
+Next
+ End Sub
+End Class
+'''' oe_rn_sibn
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+Shared Function F(i As Integer) As Integer
+If i > 2 Then Throw New Exception("x")
+Return i
+End Function
+ Public Shared Sub Main()
+On Error Resume Next
+For j = 1 To 2
+For i = 1 To 4
+If i Mod 2 = 1 Then
+Dim a As Integer = F(i)
+Lg(a)
+Else
+Dim a As Integer = F(i)
+Lg(a)
+Dim b As Integer
+b += a
+Lg(b)
+End If
+Next
+Next
+ End Sub
+End Class
+'''' oe_goto_loop
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+On Error GoTo H
+For i = 1 To 3
+Dim a As Integer
+a += 1
+Lg(a)
+If a = 3 Then Throw New Exception("z")
+Next
+Exit Sub
+H:
+Lg("h")
+ End Sub
+End Class
+'''' async
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+Shared Async Function R() As Task
+For i = 1 To 2
+Dim a As Integer
+a += 1
+Await Task.Yield()
+Lg(a)
+Next
+L:
+Dim z As Integer
+z += 1
+Await Task.Yield()
+If z < 3 Then GoTo L
+Lg(z)
+End Function
+ Public Shared Sub Main()
+R().Wait()
+ End Sub
+End Class
+'''' iter
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+Shared Iterator Function R() As IEnumerable(Of Integer)
+L:
+Dim z As Integer
+z += 1
+Yield z
+If z < 3 Then GoTo L
+End Function
+ Public Shared Sub Main()
+For Each x In R()
+Lg(x)
+Next
+ End Sub
+End Class
+'''' comments
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+' c1
+Lg(1)
+' before label
+L: ' lab
+' on dim
+Dim n As Integer ' trailing
+n += 1 ' inc
+If n < 3 Then GoTo L
+' loop
+For i = 1 To 2
+' in loop
+Dim b As Integer ' tr
+b += 1
+Lg(b)
+Next
+Lg(n)
+ End Sub
+End Class
+'''' structp
+Public Structure S
+Public X As Integer
+End Structure
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+For i = 1 To 2
+Dim s As S
+s.X += 1
+Lg(s.X)
+Next
+ End Sub
+End Class
+'''' generic
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+Shared Sub Q(Of T)(v As T)
+L:
+Dim z As T
+Dim n As Integer
+n += 1
+Lg(z)
+z = v
+If n < 2 Then GoTo L
+End Sub
+ Public Shared Sub Main()
+Q(3)
+Q("a")
+ End Sub
+End Class
+'''' const_loop
+Public Class Prog
+
+ Shared Sub Lg(x As Object)
+  Static c As Integer
+  c += 1
+  If c > 40 Then System.Threading.Thread.Sleep(-1)
+  Console.WriteLine(x)
+ End Sub
+
+ Public Shared Sub Main()
+For i = 1 To 2
+Const a As Integer = 3
+Lg(a)
+Next
+For i = 1 To 2
+Dim a As Integer
+a += 1
+Lg(a)
+Next
+ End Sub
+End Class
