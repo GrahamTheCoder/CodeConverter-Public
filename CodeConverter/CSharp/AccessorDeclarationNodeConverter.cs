@@ -41,14 +41,12 @@ internal class AccessorDeclarationNodeConverter
             : _semanticModel.GetDeclaredSymbol(node);
         var accessedThroughMyClass = IsAccessedThroughMyClass(node, node.Identifier, propSymbol);
 
-        var directlyConvertedCsIdentifier = CommonConversions.CsEscapedIdentifier(node.Identifier.Value as string);
         var additionalDeclarations = new List<CSSyntax.MemberDeclarationSyntax>();
 
-        var hasExplicitInterfaceImplementation = propSymbol.IsNonPublicInterfaceImplementation() || propSymbol.IsRenamedInterfaceMember(directlyConvertedCsIdentifier, propSymbol.ExplicitInterfaceImplementations);
+        var hasExplicitInterfaceImplementation = propSymbol.NeedsExplicitInterfaceImplementation();
         var additionalInterfaceImplements = propSymbol.ExplicitInterfaceImplementations;
-        directlyConvertedCsIdentifier = hasExplicitInterfaceImplementation ? directlyConvertedCsIdentifier : CommonConversions.ConvertIdentifier(node.Identifier);
+        var directlyConvertedCsIdentifier = CommonConversions.ConvertIdentifier(node.Identifier);
 
-        var explicitInterfaceModifiers = modifiers.RemoveWhere(m => m.IsCsMemberVisibility() || m.IsKind(CS.SyntaxKind.VirtualKeyword, CS.SyntaxKind.AbstractKeyword) || m.IsKind(CS.SyntaxKind.OverrideKeyword, CS.SyntaxKind.NewKeyword));
         var shouldConvertToMethods = ShouldConvertAsParameterizedProperty(node);
         var (initializer, vbType) = await GetVbReturnTypeAsync(node);
 
@@ -71,7 +69,7 @@ internal class AccessorDeclarationNodeConverter
                         .Zip(propertyBlock.Accessors, Tuple.Create)
                         .Do(x => {
                             var (method, accessor) = x;
-                            AddRemainingInterfaceDeclarations(method, attributes, explicitInterfaceModifiers, additionalInterfaceImplements, additionalDeclarations, accessor.Kind());
+                            AddRemainingInterfaceDeclarations(method, attributes, additionalInterfaceImplements, additionalDeclarations, accessor.Kind());
                         });
                 }
                     
@@ -126,7 +124,7 @@ internal class AccessorDeclarationNodeConverter
 
         if (hasExplicitInterfaceImplementation) {
 
-            var delegatingAccessorList = GetDelegatingAccessorList(directlyConvertedCsIdentifier, accessors);
+            var delegatingAccessorList = CS.SyntaxFactory.List(GetDelegatingAccessorList(directlyConvertedCsIdentifier, accessors).Select(a => a.WithModifiers(default)));
             foreach (var additionalInterface in additionalInterfaceImplements) {
                 var explicitInterfaceAccessors = new SyntaxList<CSSyntax.AccessorDeclarationSyntax>();
                 if (additionalInterface.IsReadOnly)
@@ -136,7 +134,7 @@ internal class AccessorDeclarationNodeConverter
                 else
                     explicitInterfaceAccessors = delegatingAccessorList;
 
-                var interfaceDeclParams = new PropertyDeclarationParameters(attributes, explicitInterfaceModifiers, rawType, CS.SyntaxFactory.AccessorList(explicitInterfaceAccessors));
+                var interfaceDeclParams = new PropertyDeclarationParameters(attributes, rawType, CS.SyntaxFactory.AccessorList(explicitInterfaceAccessors));
                 AddInterfaceMemberDeclarations(additionalInterface, additionalDeclarations, interfaceDeclParams);
             }
         }
@@ -291,7 +289,7 @@ internal class AccessorDeclarationNodeConverter
     }
 
     private void AddRemainingInterfaceDeclarations(CSSyntax.MethodDeclarationSyntax method, SyntaxList<CSSyntax.AttributeListSyntax> attributes,
-        SyntaxTokenList filteredModifiers, IEnumerable<IPropertySymbol> additionalInterfaceImplements,
+        IEnumerable<IPropertySymbol> additionalInterfaceImplements,
         ICollection<CSSyntax.MemberDeclarationSyntax> additionalDeclarations, VBasic.SyntaxKind accessorKind)
     {
         var clause = ExpressionSyntaxExtensions.GetDelegatingClause(method.ParameterList, method.Identifier, false);
@@ -307,7 +305,7 @@ internal class AccessorDeclarationNodeConverter
             var identifier = CS.SyntaxFactory.Identifier(isGetterMethodForParametrizedProperty ? 
                 GetMethodId(interfaceImplement.Name) : 
                 SetMethodId(interfaceImplement.Name));
-            var interfaceMethodDeclParams = new MethodDeclarationParameters(attributes, filteredModifiers,
+            var interfaceMethodDeclParams = new MethodDeclarationParameters(attributes,
                 method.ReturnType, method.TypeParameterList, method.ParameterList, method.ConstraintClauses, clause, identifier);
 
             AddInterfaceMemberDeclarations(interfaceImplement, additionalDeclarations, interfaceMethodDeclParams);
@@ -520,13 +518,13 @@ internal class AccessorDeclarationNodeConverter
         Func<CSSyntax.ExplicitInterfaceSpecifierSyntax, SyntaxToken, CSSyntax.MemberDeclarationSyntax>
             declDelegate = declParams switch {
                 MethodDeclarationParameters methodParams => (explintfspec, identifier)
-                    => CS.SyntaxFactory.MethodDeclaration(methodParams.Attributes, methodParams.Modifiers,
+                    => CS.SyntaxFactory.MethodDeclaration(methodParams.Attributes, default,
                         methodParams.ReturnType, explintfspec, identifier
                         , methodParams.TypeParameters, methodParams.ParameterList, methodParams.Constraints, null,
                         methodParams.ArrowClause, semicolonToken).WithoutSourceMapping(),
 
                 PropertyDeclarationParameters propertyParams => (explintfspec, identifier)
-                    => CS.SyntaxFactory.PropertyDeclaration(propertyParams.Attributes, propertyParams.Modifiers,
+                    => CS.SyntaxFactory.PropertyDeclaration(propertyParams.Attributes, default,
                         propertyParams.ReturnType, explintfspec, identifier, propertyParams.Accessors,
                         null, null).NormalizeWhitespace(),
 

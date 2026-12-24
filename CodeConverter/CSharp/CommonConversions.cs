@@ -397,18 +397,12 @@ internal class CommonConversions
         var baseSymbol = baseClassSymbol.GetBaseSymbol();
         var isInterfaceImplRef = baseSymbol.ContainingType.IsInterfaceType();
         var isDeclaration = isInterfaceImplRef || baseSymbol.Locations.Any(l => l.SourceSpan == id.Span);
-        var isCasingDiffOnly = StringComparer.OrdinalIgnoreCase.Equals(text, baseSymbol.Name) &&
-                               !StringComparer.Ordinal.Equals(text, baseSymbol.Name);
 
         var isPartial = baseSymbol.IsPartialClassDefinition() || baseSymbol.IsPartialMethodDefinition() ||
                         baseSymbol.IsPartialMethodImplementation();
 
         if (isInterfaceImplRef) {
-            if (isCasingDiffOnly && baseClassSymbol.DeclaredAccessibility == Accessibility.Public) {
-                return baseSymbol.Name;
-            }
-
-            return baseClassSymbol.Name;
+            return baseClassSymbol.NeedsExplicitInterfaceImplementation() ? baseClassSymbol.Name : baseSymbol.Name;
         }
 
         if (isPartial || !isDeclaration) {
