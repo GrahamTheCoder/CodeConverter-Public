@@ -800,6 +800,7 @@ public partial class A
 End Class
 Partial Public Class B
     Private x As Integer = 2
+    Private initialY As Integer
     Private Property Y As Integer = x
 End Class
 Partial Public Class B
@@ -826,7 +827,8 @@ public partial class A
 public partial class B
 {
     private int x = 2;
-    int initialY() => x;
+    private int initialY;
+    int initialYValue() => x;
 
     private int Y { get; set; }
 }
@@ -835,7 +837,7 @@ public partial class B
 {
     public B(int Y) // Must not be assigned
     {
-        this.Y = initialY();
+        this.Y = initialYValue();
     }
 }");
     }

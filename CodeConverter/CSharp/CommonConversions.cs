@@ -247,11 +247,13 @@ internal class CommonConversions
 
     /// <remarks>
     /// In CS we need to lift non-static initializers to the constructor. But for partial classes these can be in different files.
-    /// Rather than re-architect to allow communication between files, we create an initializer function, and call it from the other part, and just hope the name doesn't clash.
+    /// Rather than re-architect to allow communication between files, we create an initializer function, and call it from the other part. So its name must only depend on the type's members.
     /// </remarks>
     private static string GetInitialValueFunctionName(ISymbol member)
     {
-        return "initial" + member.Name.ToPascalCase();
+        var name = "initial" + member.Name.ToPascalCase();
+        while (member.ContainingType.GetMembers(name).Any()) name += "Value";
+        return name;
     }
 
     private CSSyntax.VariableDeclarationSyntax CreateVariableDeclaration(bool preferExplicitType,
