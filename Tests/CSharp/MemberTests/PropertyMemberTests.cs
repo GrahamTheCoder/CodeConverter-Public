@@ -1005,6 +1005,7 @@ internal partial class Foo
     Sub New()
         Prop = 1
         Me.Prop = _Prop
+        Prop += 1 ' Must read the virtual property
         Dim read = Prop ' Must be virtual
     End Sub
 End Class", @"
@@ -1017,6 +1018,7 @@ internal partial class Foo
     {
         MyClassProp = 1;
         MyClassProp = MyClassProp;
+        MyClassProp = Prop + 1; // Must read the virtual property
         int read = Prop; // Must be virtual
     }
 }");

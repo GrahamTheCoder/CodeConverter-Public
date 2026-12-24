@@ -28,6 +28,29 @@ Public Class ByRefWriteBackPlacementTests
     End Class
 
     <Fact>
+    Public Sub ConstructorWritesBackToItsReadOnlyAutoProperties()
+        Dim first As New ReadOnlyProperties(Nothing)
+        Dim second As New ReadOnlyProperties(first)
+        Assert.Equal(2, first.Value)
+        Assert.Equal(1, ReadOnlyProperties.SharedValue)
+    End Sub
+
+    Private Class ReadOnlyProperties
+        Public ReadOnly Property Value As Integer
+        Public Shared ReadOnly Property SharedValue As Integer
+
+        Shared Sub New()
+            Increment(SharedValue)
+        End Sub
+
+        Public Sub New(other As ReadOnlyProperties)
+            Increment(Value)
+            If Increment(Me.Value) <> 2 Then Throw New InvalidOperationException()
+            If other IsNot Nothing Then Increment(other.Value) ' Must not write back
+        End Sub
+    End Class
+
+    <Fact>
     Public Sub ReturnWithConversionWritesBackOnce()
         Dim probe As New Probe
         Assert.Equal(1L, ReturnAsLong(probe))
