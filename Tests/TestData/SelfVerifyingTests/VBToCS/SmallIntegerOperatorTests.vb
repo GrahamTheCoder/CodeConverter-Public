@@ -325,6 +325,33 @@ Public Class SmallIntegerOperatorTests
         Assert.Equal("ab", result)
     End Sub
 
+    <Fact>
+    Public Sub SelectCaseIsEqualOrNotEqual()
+        Dim result = ""
+        For Each i In New Integer?() {5, 6, 7, Nothing}
+            Select Case i
+                Case Is = 5 : result &= "5"
+                Case Is <> 6 : result &= "7"
+                Case 6 : result &= "6" ' Not a duplicate
+                Case Else : result &= "n" ' Nothing isn't <> 6
+            End Select
+        Next
+        Assert.Equal("567n", result)
+    End Sub
+
+    <Fact>
+    Public Sub SelectCaseDate()
+        Dim result = ""
+        For Each y In {2001, 2002, 2003}
+            Select Case New Date(y, 1, 1)
+                Case #1/1/2001# : result &= "a"
+                Case Is > #1/1/2002# : result &= "c"
+                Case Else : result &= "b"
+            End Select
+        Next
+        Assert.Equal("abc", result)
+    End Sub
+
     Private Property IntProperty As Integer = 1
 
     <Fact>
