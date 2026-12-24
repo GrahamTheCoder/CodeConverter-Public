@@ -357,7 +357,10 @@ Public Class SmallIntegerOperatorTests
             Case Is <> c : result &= "x"
             Case Is = c : result &= "a"
         End Select
-        Assert.Equal("a", result)
+        Select Case "a"
+            Case Is = If(True, c, c) : result &= "b"
+        End Select
+        Assert.Equal("ab", result)
     End Sub
 
     <Fact>
