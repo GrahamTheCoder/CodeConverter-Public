@@ -60,16 +60,18 @@ internal static class SemanticModelExtensions
         if (!(node is VBSyntax.SimpleArgumentSyntax sas) || sas is { Expression: VBSyntax.ParenthesizedExpressionSyntax }) return RefConversion.PreAssigment;
         var expression = sas.Expression;
 
-        return semanticModel.IsOwnReadOnlyAutoPropertyInConstructor(expression) ? RefConversion.PreAndPostAssignment : semanticModel.GetRefConversionForExpression(expression);
+        return semanticModel.IsReadOnlyAutoPropertySettableHere(expression) ? RefConversion.PreAndPostAssignment : semanticModel.GetRefConversionForExpression(expression);
     }
 
-    /// <remarks>VB lets a constructor set these, including ByRef. An overridable one has no private setter in C#, so couldn't be set from a local function.</remarks>
-    private static bool IsOwnReadOnlyAutoPropertyInConstructor(this SemanticModel semanticModel, VBSyntax.ExpressionSyntax expression) =>
+    /// <remarks>VB lets a constructor or initializer set these ByRef, except within an initializer's With { .X = ... }. An overridable one has no private setter in C#, so couldn't be set from a local function.</remarks>
+    private static bool IsReadOnlyAutoPropertySettableHere(this SemanticModel semanticModel, VBSyntax.ExpressionSyntax expression) =>
         semanticModel.GetSymbolInfoInDocument<ISymbol>(expression) is IPropertySymbol { IsReadOnly: true, IsAbstract: false } property && !property.HasVirtualDispatch() &&
         property.DeclaringSyntaxReferences.Any(r => r.GetSyntax() is VBSyntax.PropertyStatementSyntax { Parent: not VBSyntax.PropertyBlockSyntax }) &&
         (property.IsStatic || expression is VBSyntax.IdentifierNameSyntax or VBSyntax.MemberAccessExpressionSyntax { Expression: VBSyntax.MeExpressionSyntax }) &&
-        semanticModel.GetEnclosingSymbol(expression.SpanStart) is IMethodSymbol { MethodKind: MethodKind.Constructor or MethodKind.StaticConstructor } method && method.IsStatic == property.IsStatic &&
-        method.ContainingType.Equals(property.ContainingType, SymbolEqualityComparer.Default);
+        semanticModel.GetEnclosingSymbol(expression.SpanStart) is { } member && member.IsStatic == property.IsStatic &&
+        member.ContainingType.Equals(property.ContainingType, SymbolEqualityComparer.Default) &&
+        (member is IMethodSymbol { MethodKind: MethodKind.Constructor or MethodKind.StaticConstructor } ||
+         member is IFieldSymbol or IPropertySymbol && !expression.Ancestors().OfType<VBSyntax.ObjectMemberInitializerSyntax>().Any());
 
     public static RefConversion GetRefConversionForExpression(this SemanticModel semanticModel, VBasic.Syntax.ExpressionSyntax expression)
     {
