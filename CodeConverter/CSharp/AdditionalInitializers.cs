@@ -11,6 +11,7 @@ internal class AdditionalInitializers
 {
     private readonly bool _shouldAddInstanceConstructor;
     private readonly bool _shouldAddStaticConstructor;
+    private readonly bool _isInitializeComponentCallImplicit;
 
     public AdditionalInitializers(VBSyntax.TypeBlockSyntax typeSyntax, INamedTypeSymbol namedTypeSybol,
         Compilation vbCompilation)
@@ -24,6 +25,7 @@ internal class AdditionalInitializers
             reference => !typeSyntax.OverlapsWith(reference)
         )) || !instanceConstructors.Any() && !isBestPartToAddParameterlessConstructor;
         var designerGeneratedInitializeComponentOrNull = namedTypeSybol.GetDesignerGeneratedInitializeComponentOrNull(vbCompilation);
+        _isInitializeComponentCallImplicit = designerGeneratedInitializeComponentOrNull != null;
         DesignerGeneratedInitializeComponentOrNull =
             designerGeneratedInitializeComponentOrNull?.DeclaringSyntaxReferences.Any(r => !r.SyntaxTree.FilePath.IsTempFile()) == true
                 ? designerGeneratedInitializeComponentOrNull
@@ -82,7 +84,7 @@ internal class AdditionalInitializers
             .SplitOn(cds => cds.IsInStaticCsContext());
 
         convertedMembers = WithAdditionalInitializers(convertedMembers, parentTypeName, AdditionalInstanceInitializers, SyntaxFactory.TokenList(SyntaxFactory.Token(SyntaxKind.PublicKeyword)),
-            rootInstanceConstructors, _shouldAddInstanceConstructor, DesignerGeneratedInitializeComponentOrNull != null);
+            rootInstanceConstructors, _shouldAddInstanceConstructor, _isInitializeComponentCallImplicit);
 
         convertedMembers = WithAdditionalInitializers(convertedMembers, parentTypeName,
             AdditionalStaticInitializers, SyntaxFactory.TokenList(SyntaxFactory.Token(SyntaxKind.StaticKeyword)), rootStaticConstructors, _shouldAddStaticConstructor, false);
@@ -133,11 +135,17 @@ internal class AdditionalInitializers
         var preInitializerStatements = CreateAssignmentStatement(additionalConstructorAssignments.Where(x => !x.PostAssignment));
         var postInitializerStatements = CreateAssignmentStatement(additionalConstructorAssignments.Where(x => x.PostAssignment));
         var oldConstructorBody = oldConstructor.Body ?? SyntaxFactory.Block(SyntaxFactory.ExpressionStatement(oldConstructor.ExpressionBody.Expression));
+        // Later statements in the constructor can raise the events of what InitializeComponent created
+        int initializeComponentIndex = oldConstructorBody.Statements.IndexOf(IsInitializeComponentInvocation);
+        int postInitializerIndex = initializeComponentIndex >= 0 ? initializeComponentIndex + 1 : oldConstructorBody.Statements.Count;
         var newConstructor = oldConstructor.WithBody(oldConstructorBody.WithStatements(
-            oldConstructorBody.Statements.InsertRange(0, preInitializerStatements).AddRange(postInitializerStatements)));
+            oldConstructorBody.Statements.InsertRange(postInitializerIndex, postInitializerStatements).InsertRange(0, preInitializerStatements)));
 
         return newConstructor;
     }
+
+    private static bool IsInitializeComponentInvocation(StatementSyntax statement) =>
+        statement is ExpressionStatementSyntax { Expression: InvocationExpressionSyntax invocation } && invocation.Expression.ToString() is "InitializeComponent" or "this.InitializeComponent";
 
     private static List<ExpressionStatementSyntax> CreateAssignmentStatement(IEnumerable<Assignment> additionalConstructorAssignments)
     {
