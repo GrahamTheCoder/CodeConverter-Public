@@ -327,9 +327,10 @@ Public Class SmallIntegerOperatorTests
 
     <Fact>
     Public Sub SelectCaseIsEqualOrNotEqual()
-        Dim result = ""
+        Dim noInteger As Integer?, result = ""
         For Each i In New Integer?() {5, 6, 7, Nothing}
             Select Case i
+                Case Is <> noInteger, Nothing : result &= "x" ' Nothing is neither equal nor unequal
                 Case Is = 5 : result &= "5"
                 Case Is <> 6 : result &= "7"
                 Case 6 : result &= "6" ' Not a duplicate
@@ -337,6 +338,26 @@ Public Class SmallIntegerOperatorTests
             End Select
         Next
         Assert.Equal("567n", result)
+    End Sub
+
+    <Fact>
+    Public Sub SelectCaseIsEvaluatedWhenNothingIsSelected()
+        Dim noInteger As Integer?, evaluated = 0
+        Select Case noInteger
+            Case Is <> Threading.Interlocked.Increment(evaluated)
+                evaluated = -1
+        End Select
+        Assert.Equal(1, evaluated)
+    End Sub
+
+    <Fact>
+    Public Sub SelectCaseOfStringIsChar()
+        Dim s = "a", c = "a"c, result = ""
+        Select Case s
+            Case Is <> c : result &= "x"
+            Case Is = c : result &= "a"
+        End Select
+        Assert.Equal("a", result)
     End Sub
 
     <Fact>

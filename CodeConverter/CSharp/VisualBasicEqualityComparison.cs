@@ -112,9 +112,11 @@ internal class VisualBasicEqualityComparison
             return csNode;
         }
 
-        csNode = typeInfo.Type?.SpecialType == SpecialType.System_String
-            ? Coalesce(csNode, EmptyStringExpression()).AddParens()
-            : Coalesce(csNode, EmptyCharArrayExpression());
+        csNode = typeInfo.Type?.SpecialType switch {
+            SpecialType.System_Char => csNode,
+            SpecialType.System_String => Coalesce(csNode, EmptyStringExpression()).AddParens(),
+            _ => Coalesce(csNode, EmptyCharArrayExpression())
+        };
 
         return VbCoerceToString(csNode, typeInfo);
     }
