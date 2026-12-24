@@ -372,6 +372,14 @@ internal static class SymbolExtensions
         return symbol as ITypeSymbol;
     }
 
+    /// <remarks>Leaves out an overriding property with parameters, since MyClass access to those isn't implemented</remarks>
+    public static bool HasVirtualDispatch(this ISymbol symbol) =>
+        !symbol.IsAbstract && (symbol.IsVirtual || symbol.IsOverride && symbol is not IPropertySymbol { Parameters.Length: > 0 });
+
+    /// <summary>The property that <paramref name="symbol"/> is the backing field of, where using the field skips virtual dispatch</summary>
+    public static IPropertySymbol GetVirtualAutoPropertyOrNull(this ISymbol symbol) =>
+        symbol is IFieldSymbol { IsImplicitlyDeclared: true, AssociatedSymbol: IPropertySymbol property } && property.HasVirtualDispatch() ? property : null;
+
     public static bool IsGenericMethod(this ISymbol symbol)
     {
         return symbol is IMethodSymbol ms && (ms.IsGenericMethod || ms.IsReducedTypeParameterMethod());
