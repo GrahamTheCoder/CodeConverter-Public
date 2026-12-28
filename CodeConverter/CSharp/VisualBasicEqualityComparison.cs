@@ -279,7 +279,9 @@ internal class VisualBasicEqualityComparison
     }
 
     public ExpressionSyntax CompareString(ExpressionSyntax lhs, TypeInfo lhsTypeInfo, ExpressionSyntax rhs, TypeInfo rhsTypeInfo) =>
-        InvokeComparisonOperator(nameof(Operators.CompareString), VbCoerceToString(lhs, lhsTypeInfo), VbCoerceToString(rhs, rhsTypeInfo));
+        CompareString(VbCoerceToString(lhs, lhsTypeInfo), VbCoerceToString(rhs, rhsTypeInfo));
+
+    public ExpressionSyntax CompareString(ExpressionSyntax lhs, ExpressionSyntax rhs) => InvokeComparisonOperator(nameof(Operators.CompareString), lhs, rhs);
 
     public ExpressionSyntax GetFullExpressionForVbObjectComparison(ExpressionSyntax lhs, ExpressionSyntax rhs, ComparisonKind comparisonKind, bool negate = false)
     {
