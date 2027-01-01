@@ -126,7 +126,7 @@ internal class MethodBodyExecutableStatementVisitor : CS.CSharpSyntaxVisitor<Syn
         } else {
             var condition = (ExpressionSyntax)node.Condition.Accept(_nodesVisitor);
             var statements = ConvertBlock(node.Statement);
-            if (elseIfBlocks.Any() || elseBlock != null || !IsSimpleStatement(node.Statement) || statements.Any(IsBlock)) {
+            if (elseIfBlocks.Any() || elseBlock != null || !IsSimpleStatement(node.Statement) || statements.Count > 1 || statements.Any(IsBlock)) {
                 stmt = SyntaxFactory.MultiLineIfBlock(
                     SyntaxFactory.IfStatement(condition).WithThenKeyword(SyntaxFactory.Token(SyntaxKind.ThenKeyword)),
                     statements,
@@ -306,8 +306,8 @@ internal class MethodBodyExecutableStatementVisitor : CS.CSharpSyntaxVisitor<Syn
     {
         StatementSyntax block;
         var convertedStatements = ConvertBlock(node.Statement);
-        if (ConvertForToSimpleForNextWithoutStatements(node, out var forBlock)) {
-            block = forBlock.WithStatements(convertedStatements);
+        if (IsSimpleForLoop(node, out int step)) {
+            block = ConvertToForBlockWithoutStatements(node, step).WithStatements(convertedStatements);
         } else {
             var stmts = SyntaxFactory.List(convertedStatements)
                 .AddRange(node.Incrementors.Select(ConvertSingleExpression));
@@ -331,38 +331,32 @@ internal class MethodBodyExecutableStatementVisitor : CS.CSharpSyntaxVisitor<Syn
     /// <summary>
     /// Whether the loop becomes a <c>For</c> loop. Any other becomes a <c>While</c> loop, with its variables declared before it
     /// </summary>
+    /// <remarks>
+    /// Only these forms, where the type is optional:<br/>
+    /// for (T name = start; name &lt; oneAfterEnd; name += step), or with &lt;=<br/>
+    /// for (T name = start; name &gt; oneAfterEnd; name -= step), or with &gt;=
+    /// </remarks>
     public static bool IsSimpleForLoop(CSSyntax.ForStatementSyntax node, out int step)
     {
-        step = node.Incrementors.Count != 1 ? 0 : node.Incrementors[0] switch {
-            CSSyntax.PostfixUnaryExpressionSyntax { Operand: CSSyntax.IdentifierNameSyntax } postfix => postfix.IsKind(CS.SyntaxKind.PostIncrementExpression) ? 1 : -1,
-            CSSyntax.AssignmentExpressionSyntax { Left: CSSyntax.IdentifierNameSyntax, Right: CSSyntax.LiteralExpressionSyntax { Token.Value: int value } } assignment =>
-                assignment.IsKind(CS.SyntaxKind.AddAssignmentExpression) ? value : assignment.IsKind(CS.SyntaxKind.SubtractAssignmentExpression) ? -value : 0,
-            _ => 0
+        var (changed, by) = node.Incrementors.Count != 1 ? default : node.Incrementors[0] switch {
+            CSSyntax.PostfixUnaryExpressionSyntax postfix => (postfix.Operand, postfix.IsKind(CS.SyntaxKind.PostIncrementExpression) ? 1 : -1),
+            CSSyntax.AssignmentExpressionSyntax { Right: CSSyntax.LiteralExpressionSyntax { Token.Value: int value } } assignment =>
+                (assignment.Left, assignment.IsKind(CS.SyntaxKind.AddAssignmentExpression) ? value : assignment.IsKind(CS.SyntaxKind.SubtractAssignmentExpression) ? -value : 0),
+            _ => default
         };
+        step = by;
+        string name = (changed as CSSyntax.IdentifierNameSyntax)?.Identifier.ValueText;
         bool startsAtValue = node.Declaration != null
-            ? node.Declaration.Variables.Count == 1 && node.Declaration.Variables[0].Initializer != null
-            : node.Initializers.Count == 1 && node.Initializers[0] is CSSyntax.AssignmentExpressionSyntax { Left: CSSyntax.IdentifierNameSyntax } initializer && initializer.IsKind(CS.SyntaxKind.SimpleAssignmentExpression);
-        return startsAtValue && step != 0 && node.Condition is CSSyntax.BinaryExpressionSyntax { Left: CSSyntax.IdentifierNameSyntax } condition &&
-               (step > 0 ? condition.IsKind(CS.SyntaxKind.LessThanExpression, CS.SyntaxKind.LessThanOrEqualExpression)
-                   : condition.IsKind(CS.SyntaxKind.GreaterThanExpression, CS.SyntaxKind.GreaterThanOrEqualExpression));
+            ? node.Declaration.Variables.Count == 1 && node.Declaration.Variables[0] is { Initializer: not null } variable && variable.Identifier.ValueText == name
+            : node.Initializers.Count == 1 && node.Initializers[0] is CSSyntax.AssignmentExpressionSyntax { Left: CSSyntax.IdentifierNameSyntax start } && start.Identifier.ValueText == name
+                && node.Initializers[0].IsKind(CS.SyntaxKind.SimpleAssignmentExpression);
+        return startsAtValue && step != 0 && node.Condition is CSSyntax.BinaryExpressionSyntax { Left: CSSyntax.IdentifierNameSyntax compared } && compared.Identifier.ValueText == name &&
+               (step > 0 ? node.Condition.IsKind(CS.SyntaxKind.LessThanExpression, CS.SyntaxKind.LessThanOrEqualExpression)
+                   : node.Condition.IsKind(CS.SyntaxKind.GreaterThanExpression, CS.SyntaxKind.GreaterThanOrEqualExpression));
     }
 
-    private bool ConvertForToSimpleForNextWithoutStatements(CSSyntax.ForStatementSyntax node, out ForBlockSyntax blockWithoutStatements)
+    private ForBlockSyntax ConvertToForBlockWithoutStatements(CSSyntax.ForStatementSyntax node, int step)
     {
-        //   ForStatement -> ForNextStatement when for-loop is simple
-
-        // only the following forms of the for-statement are allowed:
-        // for (TypeReference name = start; name < oneAfterEnd; name += step)
-        // for (name = start; name < oneAfterEnd; name += step)
-        // for (TypeReference name = start; name <= end; name += step)
-        // for (name = start; name <= end; name += step)
-        // for (TypeReference name = start; name > oneAfterEnd; name -= step)
-        // for (name = start; name > oneAfterEnd; name -= step)
-        // for (TypeReference name = start; name >= end; name -= step)
-        // for (name = start; name >= end; name -= step)
-
-        blockWithoutStatements = null;
-        if (!IsSimpleForLoop(node, out int step)) return false;
         bool hasVariable = node.Declaration != null;
         var condition = (CSSyntax.BinaryExpressionSyntax)node.Condition;
 
@@ -401,12 +395,11 @@ internal class MethodBodyExecutableStatementVisitor : CS.CSharpSyntaxVisitor<Syn
             start = (ExpressionSyntax)initializer.Right.Accept(_nodesVisitor);
         }
 
-        blockWithoutStatements = SyntaxFactory.ForBlock(
+        return SyntaxFactory.ForBlock(
             SyntaxFactory.ForStatement(variable, start, end, step == 1 ? null : SyntaxFactory.ForStepClause(_commonConversions.Literal(step))),
             SyntaxFactory.List<StatementSyntax>(),
             SyntaxFactory.NextStatement()
         );
-        return true;
     }
 
     public override SyntaxList<StatementSyntax> VisitForEachVariableStatement(CSSyntax.ForEachVariableStatementSyntax node)
@@ -653,6 +646,7 @@ internal class MethodBodyExecutableStatementVisitor : CS.CSharpSyntaxVisitor<Syn
     {
         var statementKind = SyntaxKind.None;
         var keywordKind = SyntaxKind.None;
+        var incrementors = default(SeparatedSyntaxList<CSSyntax.ExpressionSyntax>);
         foreach (var stmt in node.GetAncestors<CSSyntax.StatementSyntax>()) {
             if (stmt is CSSyntax.DoStatementSyntax) {
                 statementKind = SyntaxKind.ContinueDoStatement;
@@ -670,13 +664,15 @@ internal class MethodBodyExecutableStatementVisitor : CS.CSharpSyntaxVisitor<Syn
                 break;
             }
             if (stmt is CSSyntax.ForStatementSyntax fs) {
-                bool isFor = ConvertForToSimpleForNextWithoutStatements(fs, out _);
+                bool isFor = IsSimpleForLoop(fs, out _);
+                if (!isFor) incrementors = fs.Incrementors;
                 statementKind = isFor ? SyntaxKind.ContinueForStatement : SyntaxKind.ContinueWhileStatement;
                 keywordKind = isFor ? SyntaxKind.ForKeyword : SyntaxKind.WhileKeyword;
                 break;
             }
         }
-        return SyntaxFactory.SingletonList<StatementSyntax>(SyntaxFactory.ContinueStatement(statementKind, SyntaxFactory.Token(keywordKind)));
+        // The incrementors come last in a While loop, where Continue would skip them
+        return SyntaxFactory.List(incrementors.Select(i => ConvertSingleExpression(i).WithoutSourceMapping())).Add(SyntaxFactory.ContinueStatement(statementKind, SyntaxFactory.Token(keywordKind)));
     }
 
     public override SyntaxList<StatementSyntax> VisitBreakStatement(CSSyntax.BreakStatementSyntax node)
@@ -700,7 +696,7 @@ internal class MethodBodyExecutableStatementVisitor : CS.CSharpSyntaxVisitor<Syn
                 break;
             }
             if (stmt is CSSyntax.ForStatementSyntax fs) {
-                bool isFor = ConvertForToSimpleForNextWithoutStatements(fs, out _);
+                bool isFor = IsSimpleForLoop(fs, out _);
                 statementKind = isFor ? SyntaxKind.ExitForStatement : SyntaxKind.ExitWhileStatement;
                 keywordKind = isFor ? SyntaxKind.ForKeyword : SyntaxKind.WhileKeyword;
                 break;

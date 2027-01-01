@@ -1730,7 +1730,7 @@ BC30451: 's' is not declared. It may be inaccessible due to its protection level
     End Sub
 End Class");
     }
-    [Fact(Skip = "Should we rename, or add If True End If block?")]
+    [Fact]
     public async Task Conflict_DeclarationsAfterConvertionForToWhileAsync() {
         await TestConversionCSharpToVisualBasicAsync(
             @"class TestClass {
@@ -1742,13 +1742,16 @@ End Class");
             Draw(y);
         foreach(var y in new[] { 1d })
             Draw(y);
+        for (int i = 0; height < 50; i++) {
+            if (height == 3) continue; // Must still increment i
+            height += i;
+        }
     }
     void Draw(double height) {
     }
 }",
             @"Friend Class TestClass
     Private height As Double
-
     Private Sub TestMethod()
         Dim y = 0R
 
@@ -1756,22 +1759,29 @@ End Class");
             Draw(y)
             y += 10R
         End While
-
         Dim lY = 0R
 
         While lY < height
             Draw(lY)
             lY += 20R
         End While
-
         For Each y In {1R}
             Draw(y)
         Next
-    End Sub
+        Dim i = 0
 
-    Private Sub Draw(ByVal height As Double)
+        While height < 50
+            If height = 3 Then
+                i += 1
+                Continue While
+            End If ' Must still increment i
+            height += i
+            i += 1
+        End While
     End Sub
-End Class");
+    Private Sub Draw(height As Double)
+    End Sub
+End Class", hasLineCommentConversionIssue: true);//The comment for the loop's first line goes to the last line, which has its incrementor
     }
     [Fact]
     public async Task SubWithForEach_MultilineAsync() {
