@@ -4178,4 +4178,53 @@ Public Class C
     End Function
 End Class");
     }
+
+    [Fact]
+    public async Task Issue488_ParamsWithOptionalParameterAsync()
+    {
+        await TestConversionCSharpToVisualBasicAsync(@"interface I
+{
+    int M(int a = 1, params int[] rest);
+}
+
+class TestClass : I
+{
+    public TestClass(int a = 1, params int[][] rest) { }
+    public TestClass() : this(1, new int[0], new[] { 2 }) { }
+
+    public int M(int a, params int[] rest) => rest.Length; // Optional because a is in the interface
+
+    public void Calls(I i)
+    {
+        i.M();
+        i.M(1, 2, 3);
+        i.M(1, new[] { 2 });
+        i.M(rest: 2);
+    }
+}", @"Friend Interface I
+    Function M(Optional a As Integer = 1, Optional rest As Integer() = Nothing) As Integer
+End Interface
+
+Friend Class TestClass
+    Implements I
+    Public Sub New(Optional a As Integer = 1, Optional rest As Integer()() = Nothing)
+        rest = If(rest, New Integer()() {})
+    End Sub
+    Public Sub New()
+        Me.New(1, New Integer()() {New Integer(-1) {}, ({2})})
+    End Sub
+
+    Public Function M(Optional a As Integer = 1, Optional rest As Integer() = Nothing) As Integer Implements I.M
+        rest = If(rest, New Integer() {})
+        Return rest.Length
+    End Function ' Optional because a is in the interface
+
+    Public Sub Calls(i As I)
+        i.M()
+        i.M(1, New Integer() {2, 3})
+        i.M(1, {2})
+        i.M(rest:=New Integer() {2})
+    End Sub
+End Class");
+    }
 }
