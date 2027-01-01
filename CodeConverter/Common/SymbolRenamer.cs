@@ -10,7 +10,7 @@ internal static class SymbolRenamer
     public static IEnumerable<(ISymbol Original, string NewName)> GetSymbolsWithNewNames(
         IEnumerable<ISymbol> toRename, Func<string, bool> canUse, bool canKeepOne)
     {
-        var symbolsWithNewNames = toRename.OrderByDescending(x => x.DeclaredAccessibility).ThenByDescending(x => x.Kind == SymbolKind.Parameter || x.Kind == SymbolKind.Property).Skip(canKeepOne ? 1 :0).Select(tr =>
+        var symbolsWithNewNames = toRename.OrderByDescending(x => x.DeclaredAccessibility).ThenByDescending(x => x.Kind == SymbolKind.Property || x is IParameterSymbol { ContainingSymbol: not IMethodSymbol { MethodKind: MethodKind.AnonymousFunction or MethodKind.LocalFunction } }).Skip(canKeepOne ? 1 :0).Select(tr =>
         {
             string newName = NameGenerator.GenerateUniqueName(GetBaseForNewName(tr), canUse);
             return (Original: tr, NewName: newName);

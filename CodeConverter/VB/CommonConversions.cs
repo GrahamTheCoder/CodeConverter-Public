@@ -86,7 +86,8 @@ internal class CommonConversions
         IEnumerable<CSSyntax.StatementSyntax> WithUsedFunctionsFirst(CSSyntax.StatementSyntax statement)
         {
             if (statement is CSSyntax.LocalFunctionStatementSyntax function && !undeclared.Remove(function)) return Enumerable.Empty<CSSyntax.StatementSyntax>();
-            bool mayJumpPastDeclarations = statement.DescendantNodesAndSelf().Any(n => n.IsKind(CSSyntaxKind.GotoStatement));
+            bool mayJumpPastDeclarations = statement.DescendantNodesAndSelf(n => n is not (CSSyntax.LocalFunctionStatementSyntax or CSSyntax.AnonymousFunctionExpressionSyntax)).OfType<CSSyntax.GotoStatementSyntax>()
+                .Any(g => g.Expression != null && _semanticModel.GetSymbolInfo(g.Expression).Symbol is ILabelSymbol label && label.Locations[0].SourceSpan.Start > statement.Span.End);
             var usedFunctions = mayJumpPastDeclarations ? undeclared.ToArray() : statement.DescendantNodes().OfType<CSSyntax.SimpleNameSyntax>()
                 .Select(name => _semanticModel.GetSymbolInfo(name).ExtractBestMatch<IMethodSymbol>())
                 .Where(method => method.IsLocalFunction())

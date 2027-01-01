@@ -2449,7 +2449,7 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
             if (symbol.IsLocalFunction()) {
                 // It's a variable that already holds a delegate, but "New Action(...)" only takes AddressOf
                 if (_semanticModel.GetAncestorOperationOrNull<INameOfOperation>(originalName) != null
-                    || originalName.Parent is not CSSyntax.ArgumentSyntax { Parent.Parent: CSSyntax.BaseObjectCreationExpressionSyntax }
+                    || !(originalName.Parent is CSSyntax.ArgumentSyntax { Parent.Parent: CSSyntax.BaseObjectCreationExpressionSyntax creation } && _semanticModel.GetOperation(creation) is IDelegateCreationOperation)
                     && SymbolEqualityComparer.Default.Equals(_semanticModel.GetTypeInfo(originalName).ConvertedType, _commonConversions.GetLocalFunctionDelegateTypeOrNull((IMethodSymbol)symbol))) return name;
                 name = SyntaxFactory.MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, name, SyntaxFactory.Token(SyntaxKind.DotToken), SyntaxFactory.IdentifierName("Invoke"));
             }

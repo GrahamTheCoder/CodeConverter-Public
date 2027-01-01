@@ -36,6 +36,7 @@ public class LocalFunctionTests
         Add(Twice(2));
         Add(n: 1); // The VB delegate's parameter has another name
         Assert.Equal(5, count);
+        Assert.Equal("{ count = 5 }", new { count }.ToString()); // So it's the parameter of Twice that needs another name
     }
 
     [Fact]

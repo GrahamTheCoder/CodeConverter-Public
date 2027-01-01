@@ -51,8 +51,8 @@ internal static class SemanticModelSymbolSetExtensions
             .Where(x => !MayShareNameWithVariable(x)).Select(SymbolRenamer.GetName), StringComparer.OrdinalIgnoreCase);
         return symbols.Where(x => !MayShareNameWithVariable(x) || namesOfBlockVariables.Contains(SymbolRenamer.GetName(x)));
 
-        // C# allows the variables of a nested function to hide those outside it
-        IEnumerable<ISymbol> LookupSymbols(CS.CSharpSyntaxNode node) => node.Ancestors().Where(n => n is CSSyntax.LocalFunctionStatementSyntax or CSSyntax.AnonymousFunctionExpressionSyntax).Prepend(node)
+        // C# allows the variables of a nested function to hide those outside it. The outermost is first, so keeps its name
+        IEnumerable<ISymbol> LookupSymbols(CS.CSharpSyntaxNode node) => node.Ancestors().Where(n => n is CSSyntax.LocalFunctionStatementSyntax or CSSyntax.AnonymousFunctionExpressionSyntax).Prepend(node).Reverse()
             .SelectMany(n => semanticModel.LookupSymbols(n.SpanStart)).Distinct<ISymbol>(SymbolEqualityComparer.Default).Where(x => x.MatchesKind(kinds) || x.IsLocalFunction()); // A local function becomes a variable
 
         bool MayShareNameWithVariable(ISymbol symbol) =>
