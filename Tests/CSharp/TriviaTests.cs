@@ -165,52 +165,170 @@ public partial class VisualBasicClass : System.Windows.Forms.Form
     }
 
     [Fact]
-    public async Task Issue15_IfTrueAsync()
+    public async Task Issue863_IfDirectiveAroundStatementsAsync()
     {
-        await TestConversionVisualBasicToCSharpAsync(
-            @"Public Class AClass
-    #If TRUE
-    Private Sub AMethod()
-    End Sub
-    #End If
-End Class",
-            @"
-public partial class AClass
-{
-    /* TODO ERROR: Skipped IfDirectiveTrivia
-#If TRUE
-*/
-    private void AMethod()
-    {
-    }
-    /* TODO ERROR: Skipped EndIfDirectiveTrivia
+        await TestConversionVisualBasicToCSharpAsync(@"Public Class Prog
+    Public Shared Sub Main()
+        Dim x = 1
+#If DEBUG Then ' first
+        x += 1
+        ' last in branch
+#ElseIf A Then
+        x += 2
+#Else
+        x += 3
+#End If ' end
+        If x > 2 Then
+#If DEBUG Then
+            x = 0
 #End If
-*/
-}
-");
+            x += 1
+        End If
+    End Sub
+End Class", @"
+public partial class Prog
+{
+    public static void Main()
+    {
+        int x = 1;
+#if DEBUG // first
+        x += 1;
+        // last in branch
+#elif A
+        x += 2;
+#else
+        x += 3;
+#endif // end
+        if (x > 2)
+        {
+#if DEBUG
+            x = 0;
+#endif
+            x += 1;
+        }
+    }
+}");
     }
 
     [Fact]
-    public async Task Issue15_IfFalseAsync()
+    public async Task Issue863_IfDirectiveAroundPartOfAStatementAsync()
     {
-        await TestConversionVisualBasicToCSharpAsync(
-            @"Public Class AClass
-    #If FALSE
-    Private Sub AMethod()
-    End Sub
-    #End If
-End Class",
-            @"
-public partial class AClass
-{
-    /* TODO ERROR: Skipped IfDirectiveTrivia
-#If FALSE
-*//* TODO ERROR: Skipped DisabledTextTrivia
-    Private Sub AMethod()
-    End Sub
-*/    /* TODO ERROR: Skipped EndIfDirectiveTrivia
+        await TestConversionVisualBasicToCSharpAsync(@"Public Class Prog
+    Public Shared Sub Main()
+        Dim x = 1
+#If DEBUG Then
+        Try
 #End If
-*/
+            x += 1
+#If DEBUG Then
+        Finally
+            x = 0
+        End Try
+#End If
+    End Sub
+End Class", @"
+public partial class Prog
+{
+    public static void Main()
+    {
+        int x = 1;
+#if DEBUG
+        try
+        {
+            x += 1;
+        }
+        finally
+        {
+            x = 0;
+        }
+#else
+        x += 1;
+#endif
+    }
+}", incompatibleWithAutomatedCommentTesting: true);
+    }
+
+    [Fact]
+    public async Task Issue863_IfDirectiveAroundMembersAsync()
+    {
+        await TestConversionVisualBasicToCSharpAsync(@"Public Class Prog
+#If DEBUG Then
+    Inherits List(Of String)
+#End If
+#Region ""Fields""
+#If A Then
+    Private Shared s As String = ""1""
+#Else
+    Private Shared s As Integer = 1
+#End If
+#End Region
+    Public Shared Sub Main()
+        Dim i As Integer = s ' converted differently though it's outside the #If
+#If DEBUG Then
+        i = New Prog().Count()
+#End If
+    End Sub
+End Class", @"using System.Collections.Generic;
+using Microsoft.VisualBasic.CompilerServices; // Install-Package Microsoft.VisualBasic
+
+public partial class Prog
+#if DEBUG
+: List<string>
+#endif
+{
+    #region Fields
+#if A
+    private static string s = ""1"";
+#else
+    private static int s = 1;
+#endif
+    #endregion
+    public static void Main()
+    {
+#if A
+        int i = Conversions.ToInteger(s); // converted differently though it's outside the #If
+#else
+        int i = s; // converted differently though it's outside the #If
+#endif
+#if DEBUG
+        i = new Prog().Count;
+#endif
+    }
+}", incompatibleWithAutomatedCommentTesting: true);
+    }
+
+    [Fact]
+    public async Task Issue863_IfDirectiveConditionsAsync()
+    {
+        await TestConversionVisualBasicToCSharpAsync(@"#Const A = True ' comment
+Public Class Prog
+    Public Shared Sub Main()
+#If Not A OrElse DEBUG AndAlso B <> True Then
+        Console.WriteLine(1)
+#End If
+#If _MyType = ""WindowsForms"" Then
+        Console.WriteLine(2)
+#End If
+#If False Then
+        Console.WriteLine(3)
+#End If
+    End Sub
+End Class", @"#define A // comment
+using System;
+public partial class Prog
+{
+    public static void Main()
+    {
+#if !A || (DEBUG && (B != true))
+        Console.WriteLine(1);
+#endif
+#if false // _MyType = ""WindowsForms""
+        Console.WriteLine(2);
+#endif
+#if false
+        Console.WriteLine(3);
+#endif
+    }
 }");
     }
 

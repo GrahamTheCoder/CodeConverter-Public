@@ -242,7 +242,7 @@ End Class";
         // Can't add a reference to Microsoft.VisualBasic if there's no project file, so hint to install the package
         if (_vbToCsProjectContentsConverter.SourceProject.AssemblyName == FabricatedAssemblyName) {
             var simpleRoot = await simplifiedDocument.GetSyntaxRootAsync();
-            var vbUsings = simpleRoot.ChildNodes().OfType<CSSyntax.UsingDirectiveSyntax>().Where(u => u.Name.ToString().Contains("Microsoft.VisualBasic"));
+            var vbUsings = simpleRoot.ChildNodes().OfType<CSSyntax.UsingDirectiveSyntax>().Where(u => u.Name.ToString().Contains("Microsoft.VisualBasic") && !u.GetTrailingTrivia().ToString().Contains("Install-Package"));
             var commentedRoot = simpleRoot.ReplaceNodes(vbUsings, (_, r) => r.WithTrailingTrivia(CS.SyntaxFactory.Comment(" // Install-Package Microsoft.VisualBasic").Yield().Concat(r.GetTrailingTrivia())));
             simplifiedDocument = simplifiedDocument.WithSyntaxRoot(commentedRoot);
         }
