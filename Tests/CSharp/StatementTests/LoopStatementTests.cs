@@ -988,7 +988,7 @@ If number < 3 Then GoTo Retry", @"{
     var number = default(int);
     if (tries == 0)
         goto Check; // Skips Retry, so number must be declared before this
-    Retry:
+Retry:
     ;
 
     tries += 1;
