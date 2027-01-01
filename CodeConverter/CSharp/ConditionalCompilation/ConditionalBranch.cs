@@ -66,6 +66,13 @@ internal sealed class ConditionalBranch
 
     public bool Contains(int line) => StartLine < line && line < EndLine;
 
+    /// <summary>For code that can differ because of an <c>#If</c> in another file, so these don't contain any of its lines</summary>
+    public static IEnumerable<ConditionalBranch> ForOtherFile(IReadOnlyCollection<ConditionalBranch> siblings)
+    {
+        var copies = new List<ConditionalBranch>();
+        return siblings.Select(s => new ConditionalBranch(null, copies, s.Directive, "", -1, s.Condition) { EndLine = -1 }).ToArray();
+    }
+
     /// <returns>Every branch, outer ones first</returns>
     public static IReadOnlyList<ConditionalBranch> Parse(IReadOnlyList<string> lines, Func<string, int, Condition> parseCondition)
     {

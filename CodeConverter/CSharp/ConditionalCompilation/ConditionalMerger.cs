@@ -78,10 +78,10 @@ internal sealed class ConditionalMerger
     /// <returns>The node's child tokens and nodes, but with each list of statements or members as one item, even if it's empty</returns>
     private static List<object> GetParts(SyntaxNode node)
     {
+        if (node is CompilationUnitSyntax unit) return new List<object> { unit.Usings.ToList<SyntaxNode>(), unit.AttributeLists.ToList<SyntaxNode>(), unit.Members.ToList<SyntaxNode>(), unit.EndOfFileToken };
         var parts = new List<object>();
-        if (node is CompilationUnitSyntax) parts.Add(new List<SyntaxNode>());
         foreach (var child in node.ChildNodesAndTokens()) {
-            if (child.IsKind(SyntaxKind.OpenBraceToken) && node is TypeDeclarationSyntax && parts.Last() is not List<SyntaxNode>) parts.Add(new List<SyntaxNode>());
+            if ((child.IsKind(SyntaxKind.OpenBraceToken) || child.IsKind(SyntaxKind.TypeParameterConstraintClause)) && node is TypeDeclarationSyntax && !parts.Any(p => p is List<SyntaxNode>)) parts.Add(new List<SyntaxNode>());
             if (child.AsNode() is { } childNode && IsListItem(childNode)) {
                 if (parts.LastOrDefault() is not List<SyntaxNode>) parts.Add(new List<SyntaxNode>());
                 ((List<SyntaxNode>)parts.Last()).Add(childNode);
@@ -97,7 +97,7 @@ internal sealed class ConditionalMerger
     }
 
     private static bool IsListItem(SyntaxNode node) =>
-        node is MemberDeclarationSyntax or UsingDirectiveSyntax or SwitchSectionSyntax or AccessorDeclarationSyntax || node is BaseListSyntax && node.Parent is TypeDeclarationSyntax
+        node is MemberDeclarationSyntax or SwitchSectionSyntax or AccessorDeclarationSyntax || node is BaseListSyntax && node.Parent is TypeDeclarationSyntax
         || node is StatementSyntax && node.Parent is BlockSyntax or SwitchSectionSyntax;
 
     /// <returns>The leading trivia for the token after the list</returns>
@@ -108,7 +108,7 @@ internal sealed class ConditionalMerger
 
         var writtenComments = new HashSet<int>();
         var entries = new List<(string Text, IReadOnlyList<ConditionalBranch> Path, int? Line)>();
-        var groupsByItem = items.GroupBy(i => GetSourceLines(i[0].Node)?.Start is { } start ? start : (object)i).Select(g => g.ToArray())
+        var groupsByItem = items.GroupBy(i => GetStartLineOrNull(i[0].Node) is { } start ? start : (object)i).Select(g => g.ToArray())
             .SelectMany(sameSource => DivideItems(sameSource, items, passes) is var groups ? sameSource.Select(i => (Item: i, Groups: groups)) : null).ToDictionary(x => x.Item, x => x.Groups);
         foreach (var item in items) {
             foreach (var group in groupsByItem[item]) {
@@ -353,6 +353,8 @@ internal sealed class ConditionalMerger
         if (text.StartsWith("#", StringComparison.Ordinal) && merged.Length > 0 && merged[merged.Length - 1] != '\n') merged.AppendLine();
         merged.Append(text);
     }
+
+    public static int? GetStartLineOrNull(SyntaxNode node) => GetSourceLines(node)?.Start;
 
     private static Lines? GetSourceLines(SyntaxNode node)
     {

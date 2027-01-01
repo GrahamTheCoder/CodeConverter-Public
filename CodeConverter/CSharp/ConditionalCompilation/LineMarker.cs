@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Microsoft.CodeAnalysis.Text;
 
 namespace ICSharpCode.CodeConverter.CSharp.ConditionalCompilation;
 
@@ -17,5 +18,8 @@ internal static class LineMarker
     public static string Directive(int line, string csharp) => $"{Prefix}{line}={csharp}";
     public static string Skipped(int line) => $"{Prefix}{line}-";
     public static int? GetLine(SyntaxTrivia trivia) => Marker.Match(trivia.ToString()) is { Success: true } match ? int.Parse(match.Groups["line"].Value, CultureInfo.InvariantCulture) : null;
+    private static readonly Regex SkippedMarker = new($@"(//|')[ \t]*{Prefix}(?<line>\d+)-[^\r\n]*");
+    public static string Restore(string text, SourceText source) =>
+        SkippedMarker.Replace(text, m => source.Lines[int.Parse(m.Groups["line"].Value, CultureInfo.InvariantCulture)].ToString().Trim() is { Length: > 0 } line ? "// " + line : m.Value);
     public static string Remove(string text) => Markers.Replace(text, "");
 }

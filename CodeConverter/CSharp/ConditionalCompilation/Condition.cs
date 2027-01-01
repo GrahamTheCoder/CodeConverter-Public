@@ -16,6 +16,9 @@ internal sealed record Condition(string CSharp, IReadOnlyDictionary<string, stri
 
     public static bool IsFixed(string variable) => variable.StartsWith(FixedPrefix, StringComparison.Ordinal);
 
+    /// <summary>Not one from a <c>#Const</c>, or a fixed one</summary>
+    public static bool IsProjectConstant(string variable) => !variable.Contains(':');
+
     /// <param name="evaluateVb">Evaluates an expression with the current constants</param>
     /// <param name="getConstant">The variable for the name of a constant and how C# writes it, or null if C# can't</param>
     /// <param name="id">Distinguishes the fixed variables of this condition from those of others, so that the code in <c>#If False</c> can be converted too</param>

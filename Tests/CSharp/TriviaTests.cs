@@ -292,7 +292,13 @@ public partial class Prog
     [Fact]
     public async Task Issue863_IfDirectiveAroundMembersAsync()
     {
-        await TestConversionVisualBasicToCSharpAsync(@"Public Class Prog
+        await TestConversionVisualBasicToCSharpAsync(@"Imports System.Reflection
+#If DEBUG Then
+<Assembly: AssemblyConfiguration(""Debug"")>
+#Else
+<Assembly: AssemblyConfiguration(""Release"")>
+#End If
+Public Class Prog
 #If DEBUG Then
     Inherits List(Of String)
 #End If
@@ -316,8 +322,13 @@ public partial class Prog
 #End If
     End Sub
 End Class", @"using System.Collections.Generic;
+using System.Reflection;
 using Microsoft.VisualBasic.CompilerServices; // Install-Package Microsoft.VisualBasic
-
+#if DEBUG
+[assembly: AssemblyConfiguration(""Debug"")]
+#else
+[assembly: AssemblyConfiguration(""Release"")]
+#endif
 public partial class Prog
 #if DEBUG
 : List<string>
@@ -349,6 +360,98 @@ public partial class Prog
 #endif
     }
 }", incompatibleWithAutomatedCommentTesting: true);
+    }
+
+    [Fact]
+    public async Task Issue863_IfDirectiveDoesNotChangeLaterGeneratedNamesAsync()
+    {
+        await TestConversionVisualBasicToCSharpAsync(@"Public Class Prog
+    Public Shared Sub Main(args As String())
+#If A Then
+        For i = 1 To args.Count()
+        Next
+#End If
+        For i = 2 To args.Count() ' Has the same generated name with A
+        Next
+    End Sub
+End Class", @"using System;
+using System.Linq;
+
+public partial class Prog
+{
+    public static void Main(string[] args)
+    {
+#if A
+        for (int i = 1, loopTo1 = args.Count(); i <= loopTo1; i++)
+        {
+        }
+#endif
+        for (int i = 2, loopTo = args.Count(); i <= loopTo; i++) // Has the same generated name with A
+        {
+        }
+    }
+}");
+    }
+
+    [Fact]
+    public async Task Issue863_IfDirectiveInAnotherPartOfTheClassAsync()
+    {
+        var workspace = await ThreadSafeWorkspaceHelper.CreateAdhocWorkspace.GetValueAsync();
+        var project = workspace.CurrentSolution.AddProject(ProjectInfo.Create(ProjectId.CreateNewId(), VersionStamp.Default, "Project", "Project", LanguageNames.VisualBasic,
+            compilationOptions: VisualBasicCompiler.CreateCompilationOptions(), metadataReferences: DefaultReferences.NetStandard2)).Projects.Last();
+        project = project.AddDocument("Form.Designer.vb", @"Partial Class Form
+    Friend WithEvents Timer As Timers.Timer
+    Sub New()
+        Timer = New Timers.Timer()
+    End Sub
+End Class", filePath: "Form.Designer.vb").Project;
+        project = project.AddDocument("Form.vb", @"Class Form
+#If A Then
+    Private Sub Tick() Handles Timer.Elapsed ' Wired up where Timer is set
+    End Sub
+#End If
+End Class", filePath: "Form.vb").Project;
+
+        var results = new List<ConversionResult>();
+        await foreach (var result in ProjectConversion.ConvertDocumentsAsync<VBToCSConversion>(project.Documents.ToArray(), new ConversionOptions())) results.Add(result);
+
+        OurAssert.EqualIgnoringNewlines(@"using System.Runtime.CompilerServices;
+
+internal partial class Form
+{
+    private System.Timers.Timer _Timer;
+
+    internal virtual System.Timers.Timer Timer
+    {
+        [MethodImpl(MethodImplOptions.Synchronized)]
+        get
+        {
+            return _Timer;
+        }
+
+        [MethodImpl(MethodImplOptions.Synchronized)]
+        set
+        {
+#if A
+            if (_Timer != null)
+            {
+                _Timer.Elapsed -= (_, __) => Tick();
+            }
+#endif
+            _Timer = value;
+#if A
+            if (_Timer != null)
+            {
+                _Timer.Elapsed += (_, __) => Tick();
+            }
+#endif
+        }
+    }
+    public Form()
+    {
+        Timer = new System.Timers.Timer();
+    }
+}", results.Single(r => r.SourcePathOrNull == "Form.Designer.vb").ConvertedCode);
     }
 
     [Fact]

@@ -14,6 +14,7 @@ namespace ICSharpCode.CodeConverter.CSharp.ConditionalCompilation;
 /// </summary>
 internal sealed class ConditionalPasses
 {
+    private static readonly Regex EmptyIf = new(@"^#if [^\r\n]*\r?\n(#el[^\r\n]*\r?\n)*#endif[^\r\n]*(\r?\n|\z)", RegexOptions.Multiline);
     private readonly IReadOnlyDictionary<DocumentId, ConditionalSource> _sources;
     private readonly List<Pass> _passes;
 
@@ -33,16 +34,17 @@ internal sealed class ConditionalPasses
 
     public static async Task<ConditionalPasses> CreateAsync(Project project, bool enabled, ConversionOptions options, CancellationToken cancellationToken)
     {
-        var texts = new List<(DocumentId Id, SourceText Text)>();
+        var texts = new Dictionary<DocumentId, SourceText>();
         if (enabled && project.ParseOptions is VisualBasicParseOptions) {
             // Results are matched by path
-            foreach (var document in project.Documents.GroupBy(d => d.FilePath).Where(g => g.Count() == 1).Select(g => g.Single())) texts.Add((document.Id, await document.GetTextAsync(cancellationToken)));
+            foreach (var document in project.Documents.GroupBy(d => d.FilePath).Where(g => g.Count() == 1).Select(g => g.Single())) texts.Add(document.Id, await document.GetTextAsync(cancellationToken));
         }
+        var affectedBy = await GetFilesWithPartsOfSameTypesAsync(project, texts.Where(t => ConditionalSource.HasDirective(t.Value)).Select(t => t.Key).ToArray(), cancellationToken);
         var sources = texts.Any() ? CreateSources(new[] { project }) : new();
         if (!sources.Any()) return new ConditionalPasses(sources, new[] { new Pass(project, _ => false, new Dictionary<DocumentId, DocumentId>()) });
 
         var projects = new List<Project> { project };
-        if (options.GetOtherConfigurationsAsync != null && sources.Values.SelectMany(s => s.Branches).SelectMany(b => b.GetVariables()).Any(IsProjectConstant)) {
+        if (options.GetOtherConfigurationsAsync != null && sources.Values.SelectMany(s => s.Branches).SelectMany(b => b.GetVariables()).Any(Condition.IsProjectConstant)) {
             projects.AddRange(await options.GetOtherConfigurationsAsync(project, cancellationToken));
             sources = CreateSources(projects);
         }
@@ -56,8 +58,8 @@ internal sealed class ConditionalPasses
             var names = configurations.SelectMany(p => ((VisualBasicParseOptions)p.ParseOptions).PreprocessorSymbolNames).Concat(new[] { "DEBUG", "TRACE" })
                 .GroupBy(n => n, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             var created = new Dictionary<DocumentId, ConditionalSource>();
-            foreach (var (id, text) in texts) {
-                if (ConditionalSource.CreateOrNull(text, created.Count, (VisualBasicParseOptions)project.ParseOptions, names) is { } source) created.Add(id, source);
+            foreach (var (id, text) in texts.Select(t => (t.Key, t.Value))) {
+                if (ConditionalSource.CreateOrNull(text, created.Count, (VisualBasicParseOptions)project.ParseOptions, names, affectedBy[id].Where(texts.ContainsKey).Select(o => texts[o]).ToArray()) is { } source) created.Add(id, source);
             }
             return created;
         }
@@ -73,8 +75,22 @@ internal sealed class ConditionalPasses
                 .Where(d => d.InPass != null).ToDictionary(d => d.Id, d => d.InPass);
     }
 
-    /// <summary>Not one from a <c>#Const</c>, or a fixed one</summary>
-    private static bool IsProjectConstant(string variable) => !variable.Contains(':');
+    /// <summary>What one part of a type has can change how the others convert, e.g. a <c>Handles</c> is wired up where its control is created</summary>
+    private static async Task<ILookup<DocumentId, DocumentId>> GetFilesWithPartsOfSameTypesAsync(Project project, IReadOnlyCollection<DocumentId> withDirectives, CancellationToken cancellationToken)
+    {
+        var parts = new HashSet<(DocumentId Id, DocumentId AffectedBy)>();
+        if (!withDirectives.Any()) return parts.ToLookup(p => p.Id, p => p.AffectedBy);
+        var compilation = await project.GetCompilationAsync(cancellationToken);
+        foreach (var id in withDirectives) {
+            var tree = await project.GetDocument(id).GetSyntaxTreeAsync(cancellationToken);
+            var semanticModel = compilation.GetSemanticModel(tree);
+            foreach (var type in (await tree.GetRootAsync(cancellationToken)).DescendantNodes(n => n is not VBSyntax.MethodBlockBaseSyntax).OfType<VBSyntax.TypeBlockSyntax>()) {
+                var otherParts = semanticModel.GetDeclaredSymbol(type, cancellationToken).DeclaringSyntaxReferences.Where(r => r.SyntaxTree != tree);
+                parts.UnionWith(otherParts.Select(r => project.GetDocumentId(r.SyntaxTree)).Where(other => other != null).Select(other => (other, id)));
+            }
+        }
+        return parts.ToLookup(p => p.Id, p => p.AffectedBy);
+    }
 
     /// <param name="Within">The branches that have to be turned on at the same time</param>
     /// <param name="Nearest">What a pass for this can be based on</param>
@@ -144,8 +160,13 @@ internal sealed class ConditionalPasses
     {
         var passesByBranch = _sources[sourceId].Branches.ToDictionary(b => b, b => convertedByPass.Keys.Where(pass => b.IsActive(_passes[pass].GetValue)).ToArray());
         var merger = new ConditionalMerger(passesByBranch, convertedByPass.Keys.Where(pass => IsForLiteral(sourceId, pass)).ToArray());
-        return (SyntaxFactory.ParseCompilationUnit(LineMarker.Remove(merger.Merge(convertedByPass)), options: GetParseOptions(0)), merger.Missing);
+        string merged = merger.Merge(GeneratedNames.MakeConsistent(convertedByPass, _sources[sourceId].Text));
+        return (SyntaxFactory.ParseCompilationUnit(LineMarker.Remove(merged), options: GetParseOptions(0)), merger.Missing);
     }
+
+    /// <summary>For when they can't be merged: keeps the lines that weren't for the first pass as comments</summary>
+    public SyntaxNode KeepSkippedLines(DocumentId sourceId, SyntaxNode converted) =>
+        SyntaxFactory.ParseCompilationUnit(LineMarker.Remove(LineMarker.Restore(converted.ToFullString(), _sources[sourceId].Text)), options: GetParseOptions(0));
 
     /// <summary>The merged code is simplified once per pass, since that needs the code to be turned on. What an earlier pass simplified is left alone.</summary>
     public async Task<SyntaxNode> SimplifyAsync(DocumentId sourceId, Document converted, Func<Document, Task<Document>> simplifyAsync, Func<SyntaxNode, Document, SyntaxNode> format)
@@ -193,9 +214,12 @@ internal sealed class ConditionalPasses
         var (unused, used) = (new HashSet<TextSpan>(), new HashSet<TextSpan>());
         foreach (var document in documents) {
             var diagnostics = (await document.GetSemanticModelAsync()).GetDiagnostics();
+            bool hasMissingTypes = diagnostics.Any(d => d.Id is "CS0246" or "CS0103" or "CS0234");
             foreach (var directive in (await document.GetSyntaxRootAsync()).DescendantNodes(n => n is not MemberDeclarationSyntax).OfType<UsingDirectiveSyntax>()) {
                 var ids = diagnostics.Where(d => d.Location.SourceSpan.IntersectsWith(directive.Span)).Select(d => d.Id).ToArray();
-                (ids.Contains("CS8019") && !ids.Contains("CS0246") && !ids.Contains("CS0234") ? unused : used).Add(directive.Span);
+                // One that the main configuration doesn't have can be for types that are missing
+                bool mayBeUsed = document != documents.First() && hasMissingTypes && !unused.Contains(directive.Span);
+                (ids.Contains("CS8019") && !mayBeUsed && !ids.Contains("CS0246") && !ids.Contains("CS0234") ? unused : used).Add(directive.Span);
             }
         }
         return unused.Except(used).ToArray();
@@ -203,7 +227,12 @@ internal sealed class ConditionalPasses
 
     private static string WithoutSpans(string text, IEnumerable<TextSpan> spans)
     {
-        foreach (var line in spans.Select(s => SourceText.From(text).Lines.GetLineFromPosition(s.Start)).OrderByDescending(l => l.Start)) text = text.Remove(line.Start, line.EndIncludingLineBreak - line.Start);
+        foreach (var line in spans.Select(s => SourceText.From(text).Lines.GetLineFromPosition(s.Start)).OrderByDescending(l => l.Start)) {
+            text = text.Remove(line.Start, line.EndIncludingLineBreak - line.Start);
+            // Nothing may be left of the #if it was in
+            var emptied = EmptyIf.Matches(text).Cast<Match>().FirstOrDefault(m => m.Index < line.Start && line.Start < m.Index + m.Length);
+            if (emptied != null) text = text.Remove(emptied.Index, emptied.Length);
+        }
         return text;
     }
 
@@ -220,5 +249,5 @@ internal sealed class ConditionalPasses
     private CSharpParseOptions GetParseOptions(int pass) => CSharpCompiler.ParseOptions.WithPreprocessorSymbols(_passes[pass].DocumentIds.Keys.SelectMany(d => GetActive(d, pass)).Select(b => b.Symbol));
 
     private CSharpParseOptions FinalParseOptions =>
-        CSharpCompiler.ParseOptions.WithPreprocessorSymbols(_sources.Values.SelectMany(s => s.Branches).SelectMany(b => b.GetVariables()).Where(v => !v.Contains(':') && _passes[0].GetValue(v)).Distinct());
+        CSharpCompiler.ParseOptions.WithPreprocessorSymbols(_sources.Values.SelectMany(s => s.Branches).SelectMany(b => b.GetVariables()).Where(v => Condition.IsProjectConstant(v) && _passes[0].GetValue(v)).Distinct());
 }

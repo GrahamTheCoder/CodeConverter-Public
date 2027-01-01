@@ -245,17 +245,16 @@ public class ProjectConversion
 
         bool MergeVersions(string path, DocumentId id)
         {
-            var converted = versions[path].Where(v => v.Value.Wip != null).ToDictionary(v => v.Key, v => v.Value.Wip);
             // The passes differ in the positions they give
             var errors = versions[path].Values.SelectMany(v => v.Errors).Select(LineMarker.Remove).GroupBy(e => Regex.Replace(e, @"\d+", "")).Select(g => g.First()).ToArray();
             try {
+                var converted = versions[path].ToDictionary(v => v.Key, v => v.Value.Wip ?? throw new InvalidOperationException("Another branch wasn't converted"));
                 var (root, missing) = _conditionalPasses.Merge(id, converted);
                 var (isAdded, isIncomplete) = _conditionalPasses.TryAddPasses(id, missing);
                 merged[path] = versions[path][0].With(root, isIncomplete ? errors.Append("Too many combinations of #If to convert them all, so check code that's within more than one").ToArray() : errors);
                 return isAdded;
             } catch (Exception e) {
-                var (mainRoot, _) = _conditionalPasses.Merge(id, new Dictionary<int, SyntaxNode> { [0] = converted[0] });
-                merged[path] = versions[path][0].With(mainRoot, errors.Append("Only the active #If branches could be converted: " + e).ToArray());
+                merged[path] = versions[path][0].With(_conditionalPasses.KeepSkippedLines(id, versions[path][0].Wip), errors.Append("Only the active #If branches could be converted: " + e).ToArray());
                 return false;
             }
         }

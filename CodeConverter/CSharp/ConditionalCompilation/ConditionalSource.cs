@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis.VisualBasic;
 namespace ICSharpCode.CodeConverter.CSharp.ConditionalCompilation;
 
 /// <summary>
-/// A document that has an <c>#If</c>
+/// A document that has an <c>#If</c>, or that can be affected by one in another file
 /// </summary>
 internal sealed class ConditionalSource
 {
@@ -13,7 +13,8 @@ internal sealed class ConditionalSource
     private static readonly Regex ConstRegex = new(@"^\s*#\s*Const\s+(?<name>\w+)\s*=(?<value>[^']*)('(?<comment>.*))?", RegexOptions.IgnoreCase);
     private static readonly Regex RegionRegex = new(@"^\s*#\s*(Region\s+""(?<name>.*)""|End\s+Region\b)", RegexOptions.IgnoreCase);
 
-    private readonly SourceText _text;
+    private readonly int _index;
+    public SourceText Text { get; }
     private readonly VisualBasicParseOptions _parseOptions;
     /// <summary>With each directive on a single line, and without the lines that are within a multi-line string</summary>
     private readonly string[] _lines;
@@ -22,7 +23,7 @@ internal sealed class ConditionalSource
 
     private ConditionalSource(SourceText text, int index, VisualBasicParseOptions parseOptions, IDictionary<string, string> names)
     {
-        (_text, _parseOptions) = (text, parseOptions);
+        (_index, Text, _parseOptions) = (index, text, parseOptions);
         _lines = text.Lines.Select(l => l.ToString()).ToArray();
         foreach (int line in GetLinesWithinTokens(SyntaxFactory.ParseCompilationUnit(text.ToString(), options: parseOptions), includeDisabled: true)) _lines[line] = "";
         for (int i = _lines.Length - 2; i >= 0; i--) {
@@ -38,7 +39,7 @@ internal sealed class ConditionalSource
 
         Branches = ConditionalBranch.Parse(_lines, (condition, line) => Condition.Parse(condition, vb => Evaluate(vb, line, parseOptions), name => GetConstant(name, line), $"{index}:{line}"));
         _directiveLines.UnionWith(Branches.SelectMany(b => new[] { b.StartLine, b.EndLine }));
-        for (int i = 0; i < Branches.Count; i++) Branches[i].Symbol = $"CONDITIONAL_{index}_{i}_";
+        SetSymbols();
 
         Definitions = string.Concat(_constLines.Where(c => GetConstant(c.Key, _lines.Length) != null).Select(c => GetDefinition(c.Key, c.First())));
 
@@ -75,18 +76,38 @@ internal sealed class ConditionalSource
         }
     }
 
-    public IReadOnlyList<ConditionalBranch> Branches { get; }
+    public IReadOnlyList<ConditionalBranch> Branches { get; private set; }
+
+    private void SetSymbols()
+    {
+        for (int i = 0; i < Branches.Count; i++) Branches[i].Symbol = $"CONDITIONAL_{_index}_{i}_";
+    }
 
     /// <summary>The <c>#define</c>s for its <c>#Const</c>s</summary>
     public string Definitions { get; }
 
     /// <param name="names">How to write each constant in C#, to which this adds</param>
-    /// <returns>Null if there's no <c>#If</c></returns>
-    public static ConditionalSource CreateOrNull(SourceText text, int index, VisualBasicParseOptions parseOptions, IDictionary<string, string> names)
+    /// <param name="affectedBy">The documents whose <c>#If</c>s can make this one convert differently</param>
+    /// <returns>Null if no <c>#If</c> affects it</returns>
+    public static ConditionalSource CreateOrNull(SourceText text, int index, VisualBasicParseOptions parseOptions, IDictionary<string, string> names, IReadOnlyCollection<SourceText> affectedBy)
     {
-        if (!text.Lines.Any(l => IsDirective(l.ToString()))) return null;
+        if (!affectedBy.Prepend(text).Any(HasDirective)) return null;
         var source = new ConditionalSource(text, index, parseOptions, names);
+        foreach (var other in affectedBy.Where(HasDirective)) source.AddBranchesOf(new ConditionalSource(other, index, parseOptions, names));
         return source.Branches.Any() ? source : null;
+    }
+
+    public static bool HasDirective(SourceText text) => text.Lines.Any(l => IsDirective(l.ToString()));
+
+    /// <remarks>Only those with the constants of the project, since the others are only for the code they're in</remarks>
+    private void AddBranchesOf(ConditionalSource other)
+    {
+        var existing = new HashSet<string>(Branches.Where(b => b.Parent == null).Select(GetConditions));
+        Branches = Branches.Concat(other.Branches.Where(b => b.Siblings[0] == b && b.Siblings.SelectMany(s => s.GetVariables()).All(Condition.IsProjectConstant) && existing.Add(GetConditions(b)))
+            .SelectMany(b => ConditionalBranch.ForOtherFile(b.Siblings))).ToArray();
+        SetSymbols();
+
+        static string GetConditions(ConditionalBranch branch) => string.Join("\n", branch.Siblings.Select(s => s.Condition?.CSharp));
     }
 
     /// <remarks>A date also starts with #</remarks>
@@ -129,8 +150,8 @@ internal sealed class ConditionalSource
     public SourceText GetText(Func<string, bool> getValue)
     {
         var inactive = Branches.Where(b => !b.IsActive(getValue)).ToArray();
-        var text = _text.WithChanges(_text.Lines.Where(l => _directiveLines.Contains(l.LineNumber) || inactive.Any(b => b.Contains(l.LineNumber)))
-            .Select(l => new TextChange(l.Span, "'" + (IsNeverCode(l) ? LineMarker.Comment(l.LineNumber) + l.ToString().Trim() : LineMarker.Skipped(l.LineNumber)))));
+        var text = Text.WithChanges(Text.Lines.Where(l => _directiveLines.Contains(l.LineNumber) || inactive.Any(b => b.Contains(l.LineNumber)))
+            .Select(l => new TextChange(l.Span, "'" + (IsNeverCode(l) ? LineMarker.Comment(l.LineNumber) + l.ToString().Trim().TrimStart('\'').TrimStart() : LineMarker.Skipped(l.LineNumber)))));
 
         var root = SyntaxFactory.ParseCompilationUnit(text.ToString(), options: _parseOptions);
         var withinTokens = new HashSet<int>(GetLinesWithinTokens(root));
