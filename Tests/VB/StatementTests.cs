@@ -1740,6 +1740,8 @@ End Class");
             Draw(y);
         for(double y = 0d; y < height; y += 20d)
             Draw(y);
+        foreach(var y in new[] { 1d })
+            Draw(y);
     }
     void Draw(double height) {
     }
@@ -1755,12 +1757,16 @@ End Class");
             y += 10R
         End While
 
-        Dim y = 0R
+        Dim lY = 0R
 
-        While y < height
-            Draw(y)
-            y += 20R
+        While lY < height
+            Draw(lY)
+            lY += 20R
         End While
+
+        For Each y In {1R}
+            Draw(y)
+        Next
     End Sub
 
     Private Sub Draw(ByVal height As Double)

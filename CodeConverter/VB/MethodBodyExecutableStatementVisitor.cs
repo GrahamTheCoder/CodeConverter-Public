@@ -328,6 +328,25 @@ internal class MethodBodyExecutableStatementVisitor : CS.CSharpSyntaxVisitor<Syn
         return SyntaxFactory.SingletonList(block);
     }
 
+    /// <summary>
+    /// Whether the loop becomes a <c>For</c> loop. Any other becomes a <c>While</c> loop, with its variables declared before it
+    /// </summary>
+    public static bool IsSimpleForLoop(CSSyntax.ForStatementSyntax node, out int step)
+    {
+        step = node.Incrementors.Count != 1 ? 0 : node.Incrementors[0] switch {
+            CSSyntax.PostfixUnaryExpressionSyntax { Operand: CSSyntax.IdentifierNameSyntax } postfix => postfix.IsKind(CS.SyntaxKind.PostIncrementExpression) ? 1 : -1,
+            CSSyntax.AssignmentExpressionSyntax { Left: CSSyntax.IdentifierNameSyntax, Right: CSSyntax.LiteralExpressionSyntax { Token.Value: int value } } assignment =>
+                assignment.IsKind(CS.SyntaxKind.AddAssignmentExpression) ? value : assignment.IsKind(CS.SyntaxKind.SubtractAssignmentExpression) ? -value : 0,
+            _ => 0
+        };
+        bool startsAtValue = node.Declaration != null
+            ? node.Declaration.Variables.Count == 1 && node.Declaration.Variables[0].Initializer != null
+            : node.Initializers.Count == 1 && node.Initializers[0] is CSSyntax.AssignmentExpressionSyntax { Left: CSSyntax.IdentifierNameSyntax } initializer && initializer.IsKind(CS.SyntaxKind.SimpleAssignmentExpression);
+        return startsAtValue && step != 0 && node.Condition is CSSyntax.BinaryExpressionSyntax { Left: CSSyntax.IdentifierNameSyntax } condition &&
+               (step > 0 ? condition.IsKind(CS.SyntaxKind.LessThanExpression, CS.SyntaxKind.LessThanOrEqualExpression)
+                   : condition.IsKind(CS.SyntaxKind.GreaterThanExpression, CS.SyntaxKind.GreaterThanOrEqualExpression));
+    }
+
     private bool ConvertForToSimpleForNextWithoutStatements(CSSyntax.ForStatementSyntax node, out ForBlockSyntax blockWithoutStatements)
     {
         //   ForStatement -> ForNextStatement when for-loop is simple
@@ -343,74 +362,41 @@ internal class MethodBodyExecutableStatementVisitor : CS.CSharpSyntaxVisitor<Syn
         // for (name = start; name >= end; name -= step)
 
         blockWithoutStatements = null;
-
-        // check if the form is valid and collect TypeReference, name, start, end and step
-        bool hasVariable = node.Declaration != null && node.Declaration.Variables.Count == 1;
-        if (!hasVariable && node.Initializers.Count != 1)
-            return false;
-        if (node.Incrementors.Count != 1)
-            return false;
-        var iterator = node.Incrementors.FirstOrDefault()?.Accept(_nodesVisitor) as AssignmentStatementSyntax;
-        if (iterator == null || !iterator.IsKind(SyntaxKind.AddAssignmentStatement, SyntaxKind.SubtractAssignmentStatement))
-            return false;
-        var iteratorIdentifier = iterator.Left as IdentifierNameSyntax;
-        if (iteratorIdentifier == null)
-            return false;
-        var stepExpression = iterator.Right as LiteralExpressionSyntax;
-        if (stepExpression == null || !(stepExpression.Token.Value is int))
-            return false;
-        int step = (int)stepExpression.Token.Value;
-        if (iterator.OperatorToken.IsKind(SyntaxKind.MinusEqualsToken))
-            step = -step;
-
-        var condition = node.Condition as CSSyntax.BinaryExpressionSyntax;
-        if (condition == null || !(condition.Left is CSSyntax.IdentifierNameSyntax))
-            return false;
-        if (((CSSyntax.IdentifierNameSyntax)condition.Left).Identifier.IsEquivalentTo(iteratorIdentifier.Identifier))
-            return false;
+        if (!IsSimpleForLoop(node, out int step)) return false;
+        bool hasVariable = node.Declaration != null;
+        var condition = (CSSyntax.BinaryExpressionSyntax)node.Condition;
 
         ExpressionSyntax end;
         var rightExpression = (ExpressionSyntax)condition.Right.Accept(_nodesVisitor);
         var rightVal = (rightExpression is LiteralExpressionSyntax && _semanticModel.GetConstantValue(condition.Right) is {Value: int r}) ? r : default(int?);
-        if (iterator.IsKind(SyntaxKind.SubtractAssignmentStatement)) {
+        if (step < 0) {
             if (condition.IsKind(CS.SyntaxKind.GreaterThanOrEqualExpression)) {
                 end = rightExpression;
-            } else if (condition.IsKind(CS.SyntaxKind.GreaterThanExpression)) {
+            } else {
                 end = rightVal.HasValue ? _commonConversions.Literal(rightVal.Value + 1) 
                     : SyntaxFactory.BinaryExpression(SyntaxKind.AddExpression, rightExpression, SyntaxFactory.Token(SyntaxKind.PlusToken), _commonConversions.Literal(1));
-            } else {
-                return false;
             }
         } else {
             if (condition.IsKind(CS.SyntaxKind.LessThanOrEqualExpression)) {
                 end = rightExpression;
-            } else if (condition.IsKind(CS.SyntaxKind.LessThanExpression)) {
-
+            } else {
                 end = rightVal.HasValue ? _commonConversions.Literal(rightVal.Value - 1)
                     : SyntaxFactory.BinaryExpression(SyntaxKind.SubtractExpression, rightExpression, SyntaxFactory.Token(SyntaxKind.MinusToken), _commonConversions.Literal(1));
-            } else return false;
+            }
         }
 
         VisualBasicSyntaxNode variable;
         ExpressionSyntax start;
         if (hasVariable) {
             var v = node.Declaration.Variables[0];
-            start = (ExpressionSyntax)v.Initializer?.Value.Accept(_nodesVisitor);
-            if (start == null)
-                return false;
+            start = (ExpressionSyntax)v.Initializer.Value.Accept(_nodesVisitor);
             variable = SyntaxFactory.VariableDeclarator(
                 SyntaxFactory.SingletonSeparatedList(SyntaxFactory.ModifiedIdentifier(_commonConversions.ConvertIdentifier(v.Identifier))),
                 node.Declaration.Type.IsVar ? _commonConversions.CreateInferredAsClauseOrNull(node.Declaration.Type) : SyntaxFactory.SimpleAsClause((TypeSyntax)node.Declaration.Type.Accept(_nodesVisitor)),
                 null
             );
         } else {
-            var initializer = node.Initializers.FirstOrDefault() as CSSyntax.AssignmentExpressionSyntax;
-            if (initializer == null || !initializer.IsKind(CS.SyntaxKind.SimpleAssignmentExpression))
-                return false;
-            if (!(initializer.Left is CSSyntax.IdentifierNameSyntax))
-                return false;
-            if (((CSSyntax.IdentifierNameSyntax)initializer.Left).Identifier.IsEquivalentTo(iteratorIdentifier.Identifier))
-                return false;
+            var initializer = (CSSyntax.AssignmentExpressionSyntax)node.Initializers.Single();
             variable = initializer.Left.Accept(_nodesVisitor);
             start = (ExpressionSyntax)initializer.Right.Accept(_nodesVisitor);
         }
