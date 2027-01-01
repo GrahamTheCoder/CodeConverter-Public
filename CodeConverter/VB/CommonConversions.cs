@@ -71,7 +71,37 @@ internal class CommonConversions
         MethodBodyExecutableStatementVisitor iteratorState = null)
     {
         var methodBodyVisitor = CreateMethodBodyVisitor(iteratorState);
-        return SyntaxFactory.List(statements.SelectMany(s => ConvertStatement(s, methodBodyVisitor)));
+        return SyntaxFactory.List(DeclareLocalFunctionsBeforeUse(statements).SelectMany(s => ConvertStatement(s, methodBodyVisitor)));
+    }
+
+    /// <summary>
+    /// A local function becomes a variable holding a lambda, which has to be declared before the first statement that uses it.
+    /// C# ensures that any variable whose value the function needs is already assigned at that point.
+    /// </summary>
+    public IEnumerable<CSSyntax.StatementSyntax> DeclareLocalFunctionsBeforeUse(SyntaxList<CSSyntax.StatementSyntax> statements)
+    {
+        var undeclared = statements.OfType<CSSyntax.LocalFunctionStatementSyntax>().ToList();
+        return undeclared.Any() ? statements.SelectMany(WithUsedFunctionsFirst) : statements;
+
+        IEnumerable<CSSyntax.StatementSyntax> WithUsedFunctionsFirst(CSSyntax.StatementSyntax statement)
+        {
+            if (statement is CSSyntax.LocalFunctionStatementSyntax function && !undeclared.Remove(function)) return Enumerable.Empty<CSSyntax.StatementSyntax>();
+            var usedFunctions = statement.DescendantNodes().OfType<CSSyntax.SimpleNameSyntax>()
+                .Select(name => _semanticModel.GetSymbolInfo(name).ExtractBestMatch<IMethodSymbol>())
+                .Where(method => method.IsLocalFunction())
+                .SelectMany(method => undeclared.Where(f => method.DeclaringSyntaxReferences.Any(r => r.Span == f.Span))).Distinct().ToArray();
+            return usedFunctions.SelectMany(WithUsedFunctionsFirst).Append(statement).ToArray();
+        }
+    }
+
+    /// <returns>Null when the function needs something a <c>Func</c> or <c>Action</c> can't do</returns>
+    public INamedTypeSymbol GetLocalFunctionDelegateTypeOrNull(IMethodSymbol function)
+    {
+        if (function.IsGenericMethod || function.ReturnsByRef || function.ReturnsByRefReadonly || function.Parameters.Any(p => p.RefKind != RefKind.None || p.IsParams || p.IsOptional)) return null;
+        var typeArguments = function.Parameters.Select(p => p.Type).Concat(function.ReturnsVoid ? Enumerable.Empty<ITypeSymbol>() : function.ReturnType.Yield()).ToArray();
+        var name = "System." + (function.ReturnsVoid ? "Action" : "Func");
+        return typeArguments.Any() ? _semanticModel.Compilation.GetTypeByMetadataName($"{name}`{typeArguments.Length}")?.Construct(typeArguments)
+            : _semanticModel.Compilation.GetTypeByMetadataName(name);
     }
 
     private SyntaxList<StatementSyntax> ConvertStatement(Microsoft.CodeAnalysis.CSharp.Syntax.StatementSyntax statement, CS.CSharpSyntaxVisitor<SyntaxList<StatementSyntax>> methodBodyVisitor)
@@ -85,7 +115,8 @@ internal class CommonConversions
     private SyntaxList<StatementSyntax> InsertRequiredDeclarations(
         SyntaxList<StatementSyntax> convertedStatements, CS.CSharpSyntaxNode originaNode)
     {
-        var descendantNodes = originaNode.DescendantNodes().ToList();
+        // A nested function declares its own
+        var descendantNodes = originaNode.DescendantNodes(n => n is not (CSSyntax.AnonymousFunctionExpressionSyntax or CSSyntax.LocalFunctionStatementSyntax)).ToList();
         var declarationExpressions = descendantNodes.OfType<CSSyntax.DeclarationExpressionSyntax>()
             .Where(e => !e.Parent.IsKind(CSSyntaxKind.ForEachVariableStatement)) //Handled inline for tuple loop
             .ToList();
@@ -288,14 +319,13 @@ internal class CommonConversions
             (ExpressionSyntax)expr.Accept(_nodesVisitor), SyntaxFactory.Token(SyntaxKind.MinusToken), SyntaxFactory.NumericLiteralExpression(SyntaxFactory.Literal(1)));
     }
 
-    public LambdaExpressionSyntax ConvertLambdaExpression(CSSyntax.AnonymousFunctionExpressionSyntax node, CS.CSharpSyntaxNode body, IEnumerable<ParameterSyntax> parameters, SyntaxTokenList modifiers)
+    public LambdaExpressionSyntax ConvertLambdaExpression(bool isSub, CS.CSharpSyntaxNode body, IEnumerable<ParameterSyntax> parameters, SyntaxTokenList modifiers)
     {
         var parameterList = SyntaxFactory.ParameterList(SyntaxFactory.SeparatedList(parameters.Select(p => (Microsoft.CodeAnalysis.VisualBasic.Syntax.ParameterSyntax)p.Accept(_nodesVisitor))));
         LambdaHeaderSyntax header;
         EndBlockStatementSyntax endBlock;
         SyntaxKind multiLineExpressionKind;
         SyntaxKind singleLineExpressionKind;
-        bool isSub = ReturnsVoid(node);
         if (isSub) {
             header = SyntaxFactory.SubLambdaHeader(SyntaxFactory.List<AttributeListSyntax>(),
                 ConvertModifiers(modifiers, TokenContext.Local), parameterList, null);
@@ -315,10 +345,7 @@ internal class CommonConversions
         } else if (body.Kind() == CSSyntaxKind.ThrowExpression) {
             var csThrowExpression = (CSSyntax.ThrowExpressionSyntax)body;
             var vbThrowExpression = (ExpressionSyntax)csThrowExpression.Expression.Accept(_nodesVisitor);
-            var vbThrowStatement = SyntaxFactory.ThrowStatement(SyntaxFactory.Token(SyntaxKind.ThrowKeyword), vbThrowExpression);
-
-            return SyntaxFactory.MultiLineFunctionLambdaExpression(header,
-                SyntaxFactory.SingletonList<StatementSyntax>(vbThrowStatement), endBlock);
+            statements = SyntaxFactory.SingletonList<StatementSyntax>(SyntaxFactory.ThrowStatement(SyntaxFactory.Token(SyntaxKind.ThrowKeyword), vbThrowExpression));
         } else if (!isSub && SwitchExpressionConverter.IsSwitchExpression((CSSyntax.ExpressionSyntax)body, out var switchExpression)) {
             statements = InsertRequiredDeclarations(SyntaxFactory.SingletonList(SwitchExpressionConverter.ConvertOrErrorComment(switchExpression, SyntaxFactory.ReturnStatement)), body);
         } else {
@@ -391,8 +418,6 @@ internal class CommonConversions
     {
         if (statementSyntax is ReturnStatementSyntax returnStmt)
             expression = returnStmt.Expression;
-        else if (statementSyntax is YieldStatementSyntax yieldStmt)
-            expression = yieldStmt.Expression;
         else
             expression = null;
         return expression != null;

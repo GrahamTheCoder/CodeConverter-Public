@@ -70,7 +70,7 @@ internal static class SymbolRenamer
     {
         var canRename = symbolGroup.Where(s => s.IsDefinedInSource() && s.CanBeReferencedByName && s is not IParameterSymbol { IsImplicitlyDeclared: true }).ToArray();
         var specialSymbolUsingName = canRename.Length < symbolGroup.Count;
-        var methodSymbols = canRename.OfType<IMethodSymbol>().ToArray();
+        var methodSymbols = canRename.OfType<IMethodSymbol>().Where(m => !m.IsLocalFunction()).ToArray();
         var canKeepOneNormalMemberName = !specialSymbolUsingName && !methodSymbols.Any();
         symbolGroup = canRename.Except(methodSymbols).ToArray();
         (ISymbol Original, string NewName)[] methodsWithNewNames = GetMethodSymbolsWithNewNames(methodSymbols.ToArray(), names, specialSymbolUsingName, caseSensitive);

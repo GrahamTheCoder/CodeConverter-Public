@@ -322,6 +322,8 @@ internal static class SymbolExtensions
         return (symbol as ITypeSymbol)?.IsAttribute() == true;
     }
 
+    public static bool IsLocalFunction(this ISymbol symbol) => symbol is IMethodSymbol { MethodKind: MethodKind.LocalFunction };
+
     public static bool IsStaticType(this ISymbol symbol)
     {
         return symbol != null && symbol.Kind == SymbolKind.NamedType && symbol.IsStatic;

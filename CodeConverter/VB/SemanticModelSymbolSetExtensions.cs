@@ -51,7 +51,7 @@ internal static class SemanticModelSymbolSetExtensions
             .Where(x => !MayShareNameWithVariable(x)).Select(SymbolRenamer.GetName), StringComparer.OrdinalIgnoreCase);
         return symbols.Where(x => !MayShareNameWithVariable(x) || namesOfBlockVariables.Contains(SymbolRenamer.GetName(x)));
 
-        IEnumerable<ISymbol> LookupSymbols(CS.CSharpSyntaxNode node) => semanticModel.LookupSymbols(node.SpanStart).Where(x => x.MatchesKind(kinds));
+        IEnumerable<ISymbol> LookupSymbols(CS.CSharpSyntaxNode node) => semanticModel.LookupSymbols(node.SpanStart).Where(x => x.MatchesKind(kinds) || x.IsLocalFunction()); // A local function becomes a variable
 
         bool MayShareNameWithVariable(ISymbol symbol) =>
             symbol is ITypeParameterSymbol { TypeParameterKind: TypeParameterKind.Type } || methodSymbol.ReturnsVoid && SymbolEqualityComparer.Default.Equals(symbol, member);
@@ -69,7 +69,7 @@ internal static class SemanticModelSymbolSetExtensions
         return body.DescendantNodesAndSelf().Where(IsScope).Where(x => !x.DescendantNodes().Any(IsScope)).Cast<CS.CSharpSyntaxNode>();
     }
 
-    private static bool IsScope(SyntaxNode node) => node is CSSyntax.BlockSyntax || IsBodyOfVariableDeclaringStatement(node) || IsFirstSwitchSection(node);
+    private static bool IsScope(SyntaxNode node) => node is CSSyntax.BlockSyntax or CSSyntax.ExpressionSyntax { Parent.Parent: CSSyntax.LocalFunctionStatementSyntax } || IsBodyOfVariableDeclaringStatement(node) || IsFirstSwitchSection(node);
 
     /// <remarks>One section is enough for the locals its statements declare, since all sections of a switch statement see those. A case label's pattern variables aren't covered.</remarks>
     private static bool IsFirstSwitchSection(SyntaxNode node) =>

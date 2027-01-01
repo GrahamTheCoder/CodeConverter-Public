@@ -2011,17 +2011,17 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
     public override VisualBasicSyntaxNode VisitAnonymousMethodExpression(CSSyntax.AnonymousMethodExpressionSyntax node)
     {
         var parameterListParameters = node.ParameterList?.Parameters ?? Enumerable.Empty<CSSyntax.ParameterSyntax>();// May have no parameter list
-        return _commonConversions.ConvertLambdaExpression(node, node.Block, parameterListParameters, SyntaxFactory.TokenList(node.AsyncKeyword));
+        return _commonConversions.ConvertLambdaExpression(_commonConversions.ReturnsVoid(node), node.Block, parameterListParameters, SyntaxFactory.TokenList(node.AsyncKeyword));
     }
 
     public override VisualBasicSyntaxNode VisitSimpleLambdaExpression(CSSyntax.SimpleLambdaExpressionSyntax node)
     {
-        return _commonConversions.ConvertLambdaExpression(node, node.Body, new[] { node.Parameter }, SyntaxFactory.TokenList(node.AsyncKeyword));
+        return _commonConversions.ConvertLambdaExpression(_commonConversions.ReturnsVoid(node), node.Body, new[] { node.Parameter }, SyntaxFactory.TokenList(node.AsyncKeyword));
     }
 
     public override VisualBasicSyntaxNode VisitParenthesizedLambdaExpression(CSSyntax.ParenthesizedLambdaExpressionSyntax node)
     {
-        return _commonConversions.ConvertLambdaExpression(node, node.Body, node.ParameterList.Parameters, SyntaxFactory.TokenList(node.AsyncKeyword));
+        return _commonConversions.ConvertLambdaExpression(_commonConversions.ReturnsVoid(node), node.Body, node.ParameterList.Parameters, SyntaxFactory.TokenList(node.AsyncKeyword));
     }
 
     public override VisualBasicSyntaxNode VisitAwaitExpression(CSSyntax.AwaitExpressionSyntax node)
@@ -2443,6 +2443,12 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
         var symbolInfo = _semanticModel.GetSymbolInfo(originalName);
         var symbol = symbolInfo.Symbol ?? symbolInfo.CandidateSymbols.FirstOrDefault();
         if (symbol.IsKind(SymbolKind.Method)) {
+            if (symbol.IsLocalFunction()) {
+                // It's a variable that already holds a delegate
+                if (_semanticModel.GetAncestorOperationOrNull<INameOfOperation>(originalName) != null
+                    || SymbolEqualityComparer.Default.Equals(_semanticModel.GetTypeInfo(originalName).ConvertedType, _commonConversions.GetLocalFunctionDelegateTypeOrNull((IMethodSymbol)symbol))) return name;
+                name = SyntaxFactory.MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, name, SyntaxFactory.Token(SyntaxKind.DotToken), SyntaxFactory.IdentifierName("Invoke"));
+            }
             var addressOf = SyntaxFactory.AddressOfExpression(name);
 
             var formalParameterTypeOrNull = GetOverloadedFormalParameterTypeOrNull(originalName);
