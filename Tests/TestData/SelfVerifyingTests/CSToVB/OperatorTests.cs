@@ -56,6 +56,7 @@ public class OperatorTests
         Assert.Equal(-100, _100 - _200);
         Assert.Equal(20000, _200 * _100);
         Assert.Equal(1600, _200 << 3);
+        Assert.Equal(512, (_200 & _100) << 3); // The And must already be an Integer
         Assert.Equal(0, _200 >> 9);
     }
 }

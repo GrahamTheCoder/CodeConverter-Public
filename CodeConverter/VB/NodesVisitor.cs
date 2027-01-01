@@ -1793,8 +1793,8 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
                 vbLeft = WithUnsignedConversion(node.Left, vbLeft);
                 vbRight = WithUnsignedConversion(node.Right, vbRight);
             }
-            // C# promotes these to int, VB's result has the type of the operands (for a shift, of the left one), which the result may not fit
-            if (kind is not (SyntaxKind.AndExpression or SyntaxKind.OrExpression or SyntaxKind.ExclusiveOrExpression or SyntaxKind.ModuloExpression) && IsNarrowerThanInteger(leftTypeInfo.Type) && (IsNarrowerThanInteger(rightTypeInfo.Type) || node.IsKind(CS.SyntaxKind.LeftShiftExpression, CS.SyntaxKind.RightShiftExpression))) {
+            // C# promotes these to int, VB's result has the type of the operands (for a shift, of the left one), which this or a later result may not fit
+            if (IsNarrowerThanInteger(leftTypeInfo.Type) && (IsNarrowerThanInteger(rightTypeInfo.Type) || node.IsKind(CS.SyntaxKind.LeftShiftExpression, CS.SyntaxKind.RightShiftExpression))) {
                 vbLeft = SyntaxFactory.PredefinedCastExpression(SyntaxFactory.Token(SyntaxKind.CIntKeyword), vbLeft);
             }
         }
