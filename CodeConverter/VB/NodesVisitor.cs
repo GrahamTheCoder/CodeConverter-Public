@@ -1816,6 +1816,8 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
         var expr = (ExpressionSyntax)node.Expression.Accept(TriviaConvertingVisitor);
         if (destType.IsIntegralType() && sourceType.IsFractionalNumericType()) {
             expr = TruncateFractionalSource(node, expr);
+        } else if (GetWrappedConstantOrNull(node) is { } wrappedConstant) {
+            expr = wrappedConstant;
         }
         Func<SyntaxKind, VisualBasicSyntaxNode> toNumber = kind => {
             if (sourceType?.SpecialType == SpecialType.System_Char)
@@ -1861,6 +1863,19 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
             default:
                 return SyntaxFactory.CTypeExpression(expr, (TypeSyntax)node.Type.Accept(TriviaConvertingVisitor));
         }
+    }
+
+    /// <summary>
+    /// VB has no unchecked cast, so a constant that C# wraps to fit an integer or enum, e.g. <c>unchecked((int)0xFFCFCFCF)</c>, is replaced by the result.
+    /// A negative Integer or Long is in hex, e.g. VB reads <c>&amp;HFFCFCFCF</c> as a negative Integer. In decimal, members couldn't be accessed on it without parentheses, which the simplifier removes.
+    /// </summary>
+    private ExpressionSyntax GetWrappedConstantOrNull(CSSyntax.CastExpressionSyntax node)
+    {
+        if (!_semanticModel.GetTypeInfo(node.Expression).Type.IsIntegralOrEnumType() || !_semanticModel.GetTypeInfo(node).Type.IsIntegralOrEnumType()) return null;
+        var (source, result) = (_semanticModel.GetConstantValue(node.Expression).Value, _semanticModel.GetConstantValue(node).Value);
+        if (source == null || result == null || Convert.ToDecimal(source) == Convert.ToDecimal(result)) return null;
+        string hex = result is int and < 0 or long and < 0 ? $"0x{result:X}" : null;
+        return _commonConversions.Literal(result, hex);
     }
 
     /// <remarks>

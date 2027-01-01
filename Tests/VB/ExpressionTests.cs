@@ -19,12 +19,9 @@ public class ExpressionTests : ConverterTestBase
     }
 }", @"Friend Module Hash
     Friend Function Combine(newKey As Integer, currentKey As Integer) As Integer
-        Return currentKey * CInt(&HA5555529UI) + newKey
+        Return currentKey * CInt(&HA5555529) + newKey
     End Function
-End Module
-
-1 target compilation errors:
-BC30439: Constant expression not representable in type 'Integer'.");
+End Module");
     }
 
     [Fact]
