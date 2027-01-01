@@ -556,14 +556,14 @@ internal partial class TestClass
         ;
         ;
 #error Cannot convert ResumeStatementSyntax - see comment for details
-        /* Cannot convert ResumeStatementSyntax, CONVERSION ERROR: Conversion for ResumeNextStatement not implemented, please report this issue in 'Resume Next' at character 270
+    /* Cannot convert ResumeStatementSyntax, CONVERSION ERROR: Conversion for ResumeNextStatement not implemented, please report this issue in 'Resume Next' at character 270
 
 
-        Input:
+    Input:
 
-                Resume Next
+            Resume Next
 
-         */
+     */
     Second:
         ;
         ;
@@ -937,14 +937,14 @@ internal partial class TestClass
         ;
         ;
 #error Cannot convert ResumeStatementSyntax - see comment for details
-        /* Cannot convert ResumeStatementSyntax, CONVERSION ERROR: Conversion for ResumeNextStatement not implemented, please report this issue in 'Resume Next' at character 625
+    /* Cannot convert ResumeStatementSyntax, CONVERSION ERROR: Conversion for ResumeNextStatement not implemented, please report this issue in 'Resume Next' at character 625
 
 
-        Input:
+    Input:
 
-                Resume Next
+            Resume Next
 
-         */
+     */
     Second:
         ;
         ;
@@ -1076,13 +1076,13 @@ internal partial class TestClass
         int code = Information.Err().Number;
         ;
 #error Cannot convert ResumeStatementSyntax - see comment for details
-        /* Cannot convert ResumeStatementSyntax, CONVERSION ERROR: Conversion for ResumeNextStatement not implemented, please report this issue in 'Resume Next' at character 269
+    /* Cannot convert ResumeStatementSyntax, CONVERSION ERROR: Conversion for ResumeNextStatement not implemented, please report this issue in 'Resume Next' at character 269
 
 
-        Input:
-                Resume Next
+    Input:
+            Resume Next
 
-         */
+     */
     After:
         ;
 

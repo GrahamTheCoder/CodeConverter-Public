@@ -34,11 +34,11 @@
     <Service Include="{82A7F48D-3B50-4B1E-B82E-3ADA8210C358}" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Remove="TestData\**" />
+    <Compile Remove="TestData\**" /><Compile Remove="VB/MultiFileSolutionAndProjectTests.cs" /><Compile Remove="CSharp/MarkupFileTests.cs" /><Compile Remove="LanguageAgnostic/ProcessRunnerTests.cs" /><Compile Remove="CSharp/MultiFileSolutionAndProjectTests.cs" /><Compile Remove="TestRunners/MultiFileTestFixture.cs" />
     <EmbeddedResource Remove="TestData\**" />
     <None Include="TestData\**\*.*" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\CodeConv\CodeConv.csproj" />
+    <ProjectReference Include="..\CodeConverter\CodeConverter.csproj" />
   </ItemGroup>
 </Project>
