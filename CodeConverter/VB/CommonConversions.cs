@@ -283,9 +283,7 @@ internal class CommonConversions
         if (constant.HasValue && constant.Value is int)
             return SyntaxFactory.NumericLiteralExpression(SyntaxFactory.Literal((int)constant.Value - 1));
 
-        return SyntaxFactory.BinaryExpression(
-            SyntaxKind.SubtractExpression,
-            (ExpressionSyntax)expr.Accept(_nodesVisitor), SyntaxFactory.Token(SyntaxKind.MinusToken), SyntaxFactory.NumericLiteralExpression(SyntaxFactory.Literal(1)));
+        return VBUtil.CreateBinaryExpression(SyntaxKind.SubtractExpression, (ExpressionSyntax)expr.Accept(_nodesVisitor), SyntaxFactory.NumericLiteralExpression(SyntaxFactory.Literal(1)));
     }
 
     public LambdaExpressionSyntax ConvertLambdaExpression(CSSyntax.AnonymousFunctionExpressionSyntax node, CS.CSharpSyntaxNode body, IEnumerable<ParameterSyntax> parameters, SyntaxTokenList modifiers)

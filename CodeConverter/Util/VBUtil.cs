@@ -39,6 +39,7 @@ internal static class VBUtil
             SyntaxKind.ModuloExpression => 8,
             SyntaxKind.IntegerDivideExpression => 9,
             SyntaxKind.MultiplyExpression or SyntaxKind.DivideExpression => 10,
+            SyntaxKind.UnaryMinusExpression or SyntaxKind.UnaryPlusExpression => 11,
             _ => int.MaxValue
         };
 

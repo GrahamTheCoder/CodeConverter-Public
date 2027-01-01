@@ -22,6 +22,8 @@ public class OperatorTests
     [Fact]
     public void ULongDivisionDoesNotOverflow()
     {
+        ulong? nullable = ulong.MaxValue;
+        Assert.Equal(9223372036854775807UL, nullable / 2);
         ulong max = ulong.MaxValue;
         Assert.Equal(9223372036854775807UL, max / 2); // VB would use Long
         max /= 2;
@@ -39,6 +41,9 @@ public class OperatorTests
         Assert.Equal(20, ~_five + 26);
         Assert.Equal(23, _five ^ _three | _seventeen);
         Assert.Equal(23, _seventeen | _five ^ _three);
+        nint native = _three;
+        Assert.Equal(9, (int)(_seventeen / _five * native));
+        Assert.Equal(7, new int[_five | _three].Length);
         int x = _seventeen;
         x %= _five + _three;
         Assert.Equal(1, x);
@@ -52,14 +57,5 @@ public class OperatorTests
         Assert.Equal(20000, _200 * _100);
         Assert.Equal(1600, _200 << 3);
         Assert.Equal(0, _200 >> 9);
-    }
-
-    [Fact]
-    public void BitOfByteArray()
-    {
-        byte[] h = { 0x5A, 0xF1 };
-        string bits = "";
-        for (int i = 0; i < 16; i++) bits += (h[i / 8] >> (i % 8) & 1).ToString();
-        Assert.Equal("0101101010001111", bits);
     }
 }

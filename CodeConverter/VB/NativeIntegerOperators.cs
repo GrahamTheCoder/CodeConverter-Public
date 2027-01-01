@@ -70,9 +70,8 @@ internal class NativeIntegerOperators
         if (kind == SyntaxKind.None) return null;
 
         var isShift = operatorKind is BinaryOperatorKind.LeftShift or BinaryOperatorKind.RightShift;
-        var binary = SyntaxFactory.BinaryExpression(kind,
+        var binary = VBUtil.CreateBinaryExpression(kind,
             ConvertOperand(vbLeft, leftType, operatorType),
-            SyntaxFactory.Token(kind.GetExpressionOperatorTokenKind()),
             isShift ? vbRight : ConvertOperand(vbRight, rightType, operatorType));
         return IsNativeInteger(resultType) ? ToNativeInteger(binary, resultType) : binary;
     }

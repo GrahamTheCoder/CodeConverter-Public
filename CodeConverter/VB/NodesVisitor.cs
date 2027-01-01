@@ -1456,7 +1456,7 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
         if (kind == SyntaxKind.DivideAssignmentStatement && _semanticModel.GetOperation(node) is ICompoundAssignmentOperation { OperatorMethod: null } division &&
             IsIntegral(division.Target) && IsIntegral(division.Value)) {
             kind = SyntaxKind.IntegerDivideAssignmentStatement;
-            right = WithULongConversion(node.Right, right);
+            right = WithUnsignedConversion(node.Right, right);
         }
         return SyntaxFactory.AssignmentStatement(
             kind,
@@ -1790,24 +1790,28 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
         if (_semanticModel.GetOperation(node) is IBinaryOperation { OperatorMethod: null } operation && IsIntegral(operation)) {
             if (kind == SyntaxKind.DivideExpression) {
                 kind = SyntaxKind.IntegerDivideExpression;
-                vbLeft = WithULongConversion(node.Left, vbLeft);
-                vbRight = WithULongConversion(node.Right, vbRight);
+                vbLeft = WithUnsignedConversion(node.Left, vbLeft);
+                vbRight = WithUnsignedConversion(node.Right, vbRight);
             }
-            // C# promotes these to int, VB's result has the type of the operands (for a shift, of the left one), so can overflow
-            if (IsNarrowerThanInteger(leftTypeInfo.Type) && (IsNarrowerThanInteger(rightTypeInfo.Type) || node.IsKind(CS.SyntaxKind.LeftShiftExpression, CS.SyntaxKind.RightShiftExpression))) {
+            // C# promotes these to int, VB's result has the type of the operands (for a shift, of the left one), which the result may not fit
+            if (kind is not (SyntaxKind.AndExpression or SyntaxKind.OrExpression or SyntaxKind.ExclusiveOrExpression or SyntaxKind.ModuloExpression) && IsNarrowerThanInteger(leftTypeInfo.Type) && (IsNarrowerThanInteger(rightTypeInfo.Type) || node.IsKind(CS.SyntaxKind.LeftShiftExpression, CS.SyntaxKind.RightShiftExpression))) {
                 vbLeft = SyntaxFactory.PredefinedCastExpression(SyntaxFactory.Token(SyntaxKind.CIntKeyword), vbLeft);
             }
         }
         return VBUtil.CreateBinaryExpression(kind, vbLeft, vbRight);
     }
 
-    /// <summary>VB divides a ULong by a signed integer as Long, which a large ULong overflows</summary>
-    private ExpressionSyntax WithULongConversion(CSSyntax.ExpressionSyntax node, ExpressionSyntax converted)
+    /// <summary>C# allows a signed operand with an unsigned type only if it's a constant, which takes that type. VB would use Long, which a large ULong overflows</summary>
+    private ExpressionSyntax WithUnsignedConversion(CSSyntax.ExpressionSyntax node, ExpressionSyntax converted)
     {
         var typeInfo = _semanticModel.GetTypeInfo(node);
-        return typeInfo.ConvertedType?.SpecialType == SpecialType.System_UInt64 && typeInfo.Type?.SpecialType != SpecialType.System_UInt64
-            ? SyntaxFactory.PredefinedCastExpression(SyntaxFactory.Token(SyntaxKind.CULngKeyword), converted)
-            : converted;
+        if (typeInfo.Type?.SpecialType is not (SpecialType.System_SByte or SpecialType.System_Int16 or SpecialType.System_Int32 or SpecialType.System_Int64)) return converted;
+        var convertedType = typeInfo.ConvertedType.GetNullableUnderlyingType() ?? typeInfo.ConvertedType;
+        return convertedType?.SpecialType switch {
+            SpecialType.System_UInt32 => SyntaxFactory.PredefinedCastExpression(SyntaxFactory.Token(SyntaxKind.CUIntKeyword), converted),
+            SpecialType.System_UInt64 => SyntaxFactory.PredefinedCastExpression(SyntaxFactory.Token(SyntaxKind.CULngKeyword), converted),
+            _ => converted
+        };
     }
 
     private static bool IsIntegral(IOperation operation) => (operation.Type.GetNullableUnderlyingType() ?? operation.Type).IsIntegralType();
