@@ -1,4 +1,5 @@
 using ICSharpCode.CodeConverter.Util.FromRoslyn;
+using Microsoft.CodeAnalysis.Operations;
 using Microsoft.CodeAnalysis.VisualBasic;
 using Microsoft.CodeAnalysis.VisualBasic.Syntax;
 using ExpressionSyntax = Microsoft.CodeAnalysis.VisualBasic.Syntax.ExpressionSyntax;
@@ -21,7 +22,7 @@ internal class SwitchConverter
     private readonly SemanticModel _semanticModel;
     private readonly CommentConvertingVisitorWrapper<VisualBasicSyntaxNode> _nodesVisitor;
     private readonly CommonConversions _commonConversions;
-    private readonly HashSet<string> _generatedNames = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<SyntaxNode, HashSet<string>> _namesByMember = new();
 
     /// <remarks>Has either a constant or a pattern, unless it's the default</remarks>
     public readonly record struct Label(CSharpSyntaxNode Source, CSSyntax.ExpressionSyntax Constant, CSSyntax.PatternSyntax Pattern, CSSyntax.WhenClauseSyntax When)
@@ -72,15 +73,26 @@ internal class SwitchConverter
 
     public SyntaxList<StatementSyntax> Convert(CSSyntax.ExpressionSyntax governingExpression, IReadOnlyCollection<Block> blocks, SyntaxToken openBrace = default, SyntaxToken closeBrace = default)
     {
+        // Case Else is last, so a later pattern would take the values of the default section's other labels
+        if (blocks.Where(b => b.IsDefault).SelectMany(b => b.Labels).FirstOrDefault(l => !l.IsDefault).Source is { } withDefault
+            && blocks.Any(b => !b.IsDefault && b.Labels.Any(l => l.Constant == null && l.Source.SpanStart > withDefault.SpanStart))) {
+            throw new NotSupportedException($"The label '{withDefault}' of the default section is not supported before a pattern");
+        }
+
         var governingType = _semanticModel.GetTypeInfo(governingExpression).Type;
         var governing = Convert(governingExpression);
+        // A user-defined conversion, e.g. from a class to String
+        var convertedType = (_semanticModel.GetOperation(governingExpression.Parent) as ISwitchOperation)?.Value.Type ?? governingType;
+        bool isConverted = !SymbolEqualityComparer.Default.Equals(convertedType, governingType);
+        if (isConverted) (governingType, governing) = (convertedType, (ExpressionSyntax)_commonConversions.VbSyntaxGenerator.ConvertExpression(convertedType, governing));
         var clauses = blocks.Where(b => !b.IsDefault).ToDictionary(b => b, b => b.Labels.Select(l => GetCaseClausesOrNull(l, governingType)).ToArray());
         var statements = new List<StatementSyntax>();
         IEnumerable<CaseBlockSyntax> caseBlocks;
         if (clauses.Values.All(c => c.All(l => l != null))) {
             caseBlocks = blocks.Select(b => b.IsDefault ? CaseElse(b, b.Statements) : Case(b, clauses[b], b.Statements));
         } else {
-            if (_semanticModel.GetSymbolInfo(governingExpression).Symbol is not (ILocalSymbol or IParameterSymbol)) {
+            var symbol = _semanticModel.GetSymbolInfo(governingExpression).Symbol;
+            if (isConverted || symbol is not (ILocalSymbol or IParameterSymbol) || blocks.SelectMany(b => b.Labels).Any(l => l.When != null && _commonConversions.PatternConverter.IsWritten(l.When, symbol))) {
                 var name = SyntaxFactory.IdentifierName(GetUniqueName("switchValue", governingExpression));
                 statements.Add(DeclareVariable(name.Identifier, governing));
                 governing = name;
@@ -140,9 +152,13 @@ internal class SwitchConverter
 
     private string GetUniqueName(string baseName, CSharpSyntaxNode node)
     {
-        var names = new HashSet<string>(node.GetAncestor<CSSyntax.MemberDeclarationSyntax>().DescendantTokens().Where(t => t.IsKind(CS.SyntaxKind.IdentifierToken)).Select(t => t.ValueText), StringComparer.OrdinalIgnoreCase);
-        var name = NameGenerator.Generic.GenerateUniqueName(baseName, n => !names.Contains(n) && !_generatedNames.Contains(n));
-        _generatedNames.Add(name);
+        var member = node.GetAncestor<CSSyntax.MemberDeclarationSyntax>();
+        if (!_namesByMember.TryGetValue(member, out var names)) {
+            names = new HashSet<string>(member.DescendantTokens().Where(t => t.IsKind(CS.SyntaxKind.IdentifierToken)).Select(t => t.ValueText), StringComparer.OrdinalIgnoreCase);
+            _namesByMember.Add(member, names);
+        }
+        var name = NameGenerator.Generic.GenerateUniqueName(baseName, n => !names.Contains(n));
+        names.Add(name);
         return name;
     }
 

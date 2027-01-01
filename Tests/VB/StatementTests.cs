@@ -2309,6 +2309,15 @@ class TestClass
             case var none: return none ?? 0;
         }
     }
+
+    public int WhenChangesValue(int n)
+    {
+        switch (n) {
+            case 1 when n++ > 1: return 1; // Later cases still test the original n
+            case 1: return 2;
+        }
+        return 0;
+    }
 }", @"Imports System
 
 Friend Class TestClass
@@ -2336,7 +2345,7 @@ _Select0_CaseDefault:
             Case TypeOf obj Is TDerived
                 Dim tObj = DirectCast(obj, TDerived)
                 Return matchFunc1(tObj)
-            Case TypeOf obj Is TBase AndAlso defaultFunc IsNot Nothing
+            Case obj IsNot Nothing AndAlso defaultFunc IsNot Nothing
                 Dim tObj = obj
                 Return defaultFunc(tObj)
             Case Else
@@ -2358,7 +2367,63 @@ _Select0_CaseDefault:
                 Return If(none, 0)
         End Select
     End Function
+
+    Public Function WhenChangesValue(n As Integer) As Integer
+        Dim switchValue = n
+
+        Select Case True
+            Case switchValue = 1 AndAlso Math.Min(Threading.Interlocked.Increment(n), n - 1) > 1
+                Return 1 ' Later cases still test the original n
+            Case switchValue = 1
+                Return 2
+        End Select
+        Return 0
+    End Function
 End Class");
+    }
+
+    [Fact]
+    public async Task SelectCase_OnConvertedValueAsync()
+    {
+        await TestConversionCSharpToVisualBasicAsync(@"class Wrapper
+{
+    public static implicit operator string(Wrapper w) => """";
+
+    public int M()
+    {
+        switch (this) {
+            case ""a"": return 1;
+            case """": return 2;
+        }
+        return 3;
+    }
+}", @"Friend Class Wrapper
+    Public Shared Widening Operator CType(w As Wrapper) As String
+        Return """"
+    End Operator
+
+    Public Function M() As Integer
+        Dim switchValue = CType(Me, String)
+
+        Select Case True
+            Case Equals(switchValue, ""a"")
+                Return 1
+            Case Equals(switchValue, """")
+                Return 2
+        End Select
+        Return 3
+    End Function
+End Class");
+    }
+
+    [Theory]
+    [InlineData("default: case 5: return 1; case int i: return i;")] // Case Else is last, so Case i would take 5
+    [InlineData("case int i when ++i > 5: return i;")] // There's nowhere to keep the new i
+    public async Task SelectCase_WithUnsupportedPatternIsNotConvertedAsync(string sections)
+    {
+        var convertedCode = await ConvertAsync<CSToVBConversion>($"class TestClass {{ int M(object o) {{ switch (o) {{ {sections} }} return 0; }} }}");
+
+        Assert.Contains("Cannot convert SwitchStatementSyntax", convertedCode);
     }
 
     [Fact]

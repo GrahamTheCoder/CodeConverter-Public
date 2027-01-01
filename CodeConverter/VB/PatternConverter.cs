@@ -1,4 +1,5 @@
 using ICSharpCode.CodeConverter.Util.FromRoslyn;
+using Microsoft.CodeAnalysis.Operations;
 using Microsoft.CodeAnalysis.VisualBasic;
 using Microsoft.CodeAnalysis.VisualBasic.Syntax;
 using ExpressionSyntax = Microsoft.CodeAnalysis.VisualBasic.Syntax.ExpressionSyntax;
@@ -44,13 +45,18 @@ internal class PatternConverter
 
     public ExpressionSyntax ConvertWhenClause(CSSyntax.WhenClauseSyntax whenClause, IReadOnlyCollection<Variable> variables)
     {
-        foreach (var variable in variables) _undeclaredVariables[_semanticModel.GetDeclaredSymbol(variable.Designation)] = variable.Value;
+        var symbols = variables.Select(v => _semanticModel.GetDeclaredSymbol(v.Designation)).ToArray();
+        if (symbols.FirstOrDefault(s => IsWritten(whenClause, s)) is { } written) throw new NotSupportedException($"Setting '{written.Name}' in '{whenClause}' is not supported");
+        foreach (var (symbol, variable) in symbols.Zip(variables, (s, v) => (s, v))) _undeclaredVariables[symbol] = variable.Value;
         try {
             return Convert(whenClause.Condition);
         } finally {
-            _undeclaredVariables.Clear();
+            foreach (var symbol in symbols) _undeclaredVariables.Remove(symbol);
         }
     }
+
+    public bool IsWritten(CSSyntax.WhenClauseSyntax whenClause, ISymbol symbol) =>
+        _semanticModel.AnalyzeDataFlow(whenClause.Condition).WrittenInside.Contains(symbol, SymbolEqualityComparer.Default);
 
     /// <param name="variables">Those declared by the pattern are added</param>
     /// <returns>Null if it always matches</returns>
@@ -81,7 +87,9 @@ internal class PatternConverter
             case CSSyntax.BinaryPatternSyntax binary: {
                 RequireRepeatable(value);
                 var left = ConvertToCondition(binary.Left, value, variables);
-                var right = ConvertToCondition(binary.Right, value, variables);
+                // After "long and", a constant on the right is a long
+                var rightType = (_semanticModel.GetOperation(SkipParens(binary.Right)) as IPatternOperation)?.InputType;
+                var right = ConvertToCondition(binary.Right, rightType == null ? value : new TestedValue(ConvertToType(value, rightType), rightType), variables);
                 return binary.IsKind(CS.SyntaxKind.AndPattern) ? And(left, right)
                     : left == null || right == null ? null
                     : SyntaxFactory.OrElseExpression(left, right);
@@ -91,6 +99,8 @@ internal class PatternConverter
             default:
                 throw NotSupported(pattern);
         }
+
+        static CSSyntax.PatternSyntax SkipParens(CSSyntax.PatternSyntax p) => p is CSSyntax.ParenthesizedPatternSyntax parenthesized ? SkipParens(parenthesized.Pattern) : p;
 
         void AddVariable(CSSyntax.VariableDesignationSyntax designation, ExpressionSyntax variableValue)
         {
@@ -121,8 +131,7 @@ internal class PatternConverter
         RequireRepeatable(value);
         // Without a type, it's only a check for null
         var type = pattern.Type != null ? GetSymbol(pattern.Type) : value.Type.GetNullableUnderlyingType() ?? value.Type;
-        var condition = pattern.Type != null || value.Type.IsValueType ? TestType(value, type)
-            : SyntaxFactory.IsNotExpression(value.Expression, SyntaxFactory.NothingLiteralExpression(SyntaxFactory.Token(SyntaxKind.NothingKeyword)));
+        var condition = pattern.Type != null || value.Type.IsValueType ? TestType(value, type) : IsNotNothing(value);
         var converted = ConvertToType(value, type);
         foreach (var property in pattern.PropertyPatternClause?.Subpatterns ?? default) {
             var name = property.NameColon?.Name ?? throw NotSupported(pattern);
@@ -142,6 +151,7 @@ internal class PatternConverter
     /// <returns>Null if it's always of that type</returns>
     private ExpressionSyntax TestType(TestedValue value, ITypeSymbol type) =>
         IsUnderlyingType(value.Type, type) ? HasValue(value)
+        : value.Type is not { IsValueType: true } && SymbolEqualityComparer.Default.Equals(value.Type, type) ? IsNotNothing(value)
         : value.Type is not { IsValueType: true } ? SyntaxFactory.TypeOfIsExpression(value.Expression, TypeSyntax(type)) // Needs a reference
         : SymbolEqualityComparer.Default.Equals(value.Type, type) ? null
         : throw new NotSupportedException($"Testing whether a value of type '{value.Type}' is '{type}' is not supported");
@@ -199,15 +209,19 @@ internal class PatternConverter
     }
 
     /// <remarks>
-    /// Visual Basic can negate a type test and a Nothing test in place, which reads far better
+    /// Visual Basic can negate a type test, a Nothing test and an equals in place, which reads far better
     /// than wrapping the whole condition in Not.
     /// </remarks>
     public static ExpressionSyntax Negate(ExpressionSyntax converted) => converted switch {
         TypeOfExpressionSyntax typeOf when typeOf.IsKind(SyntaxKind.TypeOfIsExpression) => SyntaxFactory.TypeOfIsNotExpression(typeOf.Expression, typeOf.Type),
         BinaryExpressionSyntax binary when binary.IsKind(SyntaxKind.IsNotExpression) => SyntaxFactory.IsExpression(binary.Left, binary.Right),
         BinaryExpressionSyntax binary when binary.IsKind(SyntaxKind.IsExpression) => SyntaxFactory.IsNotExpression(binary.Left, binary.Right),
+        BinaryExpressionSyntax binary when binary.IsKind(SyntaxKind.EqualsExpression) => SyntaxFactory.NotEqualsExpression(binary.Left, binary.Right),
         _ => SyntaxFactory.NotExpression(SyntaxFactory.ParenthesizedExpression(converted))
     };
+
+    private static ExpressionSyntax IsNotNothing(TestedValue value) =>
+        SyntaxFactory.IsNotExpression(value.Expression, SyntaxFactory.NothingLiteralExpression(SyntaxFactory.Token(SyntaxKind.NothingKeyword)));
 
     private static ExpressionSyntax HasValue(TestedValue value) => Member(value.Expression, nameof(Nullable<int>.HasValue));
 

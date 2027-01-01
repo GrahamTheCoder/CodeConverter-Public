@@ -446,6 +446,7 @@ End Class");
         bool neither = o is not (string or null);
         bool property = o is string { Length: > 5 and not 7 };
         bool notNull = o is { };
+        bool longConstant = o is long and > 5; // 5 is a long here
     }
 }", @"Friend Class TestClass
     Private Shared Sub M(o As Object, l As Long?, c As Char)
@@ -454,8 +455,9 @@ End Class");
         Dim nullableConstant = l.HasValue AndAlso l.Value = 5
         Dim either = c = ""a""c OrElse c >= ""x""c AndAlso c <= ""z""c
         Dim neither = Not (TypeOf o Is String OrElse o Is Nothing)
-        Dim [property] = TypeOf o Is String AndAlso DirectCast(o, String).Length > 5 AndAlso Not DirectCast(o, String).Length = 7
+        Dim [property] = TypeOf o Is String AndAlso DirectCast(o, String).Length > 5 AndAlso DirectCast(o, String).Length <> 7
         Dim notNull = o IsNot Nothing
+        Dim longConstant = TypeOf o Is Long AndAlso DirectCast(o, Long) > 5 ' 5 is a long here
     End Sub
 End Class");
     }
