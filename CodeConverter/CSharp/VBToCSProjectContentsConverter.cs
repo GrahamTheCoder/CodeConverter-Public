@@ -150,7 +150,11 @@ internal class VBToCSProjectContentsConverter : IProjectContentsConverter
         string rootPrefix = string.IsNullOrEmpty(RootNamespace) ? "" : RootNamespace + ".";
 
         markup = ReplaceAttributeValue(markup, @"\sx:Class", name => csNameByVbName[rootPrefix + name].FirstOrDefault() ?? name);
-        foreach (var (vb, cs) in types.SelectMany(t => t.vb.GetMembers().Zip(t.cs.GetMembers(), (vb, cs) => (vb, cs))).Where(m => m.vb.Name != m.cs.Name)) {
+        // The fields generated from XAML are WithEvents. ASP.NET controls are too, but have an ID instead of a name
+        bool isXaml = SourceProject.GetDocument(codeBehindId).GetMarkupPath().EndsWith(".xaml", StringComparison.OrdinalIgnoreCase);
+        var renamedElements = types.SelectMany(t => t.vb.GetMembers().Zip(t.cs.GetMembers(), (vb, cs) => (vb, cs)))
+            .Where(m => isXaml && m.vb is IPropertySymbol { IsWithEvents: true } && m.vb.Name != m.cs.Name);
+        foreach (var (vb, cs) in renamedElements) {
             markup = Regex.Replace(markup, $@"(?<=(?:{ElementNameAttribute}\s*=\s*[""']?|\bx:Reference\s+)){Regex.Escape(vb.Name)}(?=[""',}}\s])", cs.Name);
         }
         markup = ReplaceAttributeValue(markup, inDirective + "Inherits", name => csNameByVbName[name].FirstOrDefault() ?? name);
