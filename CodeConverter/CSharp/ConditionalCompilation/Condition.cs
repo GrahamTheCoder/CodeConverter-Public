@@ -13,20 +13,22 @@ internal sealed record Condition(string CSharp, IReadOnlyDictionary<string, stri
     public static bool IsFixed(string variable) => variable.StartsWith(FixedPrefix, StringComparison.Ordinal);
 
     /// <param name="evaluateVb">Evaluates an expression with the current constants</param>
-    /// <param name="getVariable">The variable for the name of a constant</param>
+    /// <param name="getConstant">The variable for the name of a constant and how C# writes it, or null if C# can't</param>
     /// <param name="id">Distinguishes the fixed variables of this condition from those of others, so that the code in <c>#If False</c> can be converted too</param>
-    public static Condition Parse(string text, Func<string, bool> evaluateVb, Func<string, string> getVariable, string id)
+    public static Condition Parse(string text, Func<string, bool> evaluateVb, Func<string, (string Variable, string CSharp)?> getConstant, string id)
     {
         bool isUnsupported = false;
-        var condition = Convert(SyntaxFactory.ParseExpression(text));
+        var expression = SyntaxFactory.ParseExpression(text);
+        var condition = Convert(expression);
+        // VB's operators are bitwise, e.g. Not 3 is still true
+        if (condition.Evaluate(variable => evaluateVb(condition.Variables[variable])) != evaluateVb(text)) (condition, isUnsupported) = (Fixed(expression), true);
         return isUnsupported ? condition with { Unsupported = text } : condition;
 
         Condition Convert(ExpressionSyntax node)
         {
             switch (node) {
-                case IdentifierNameSyntax name:
-                    string variable = getVariable(name.Identifier.ValueText);
-                    return new(name.Identifier.ValueText, new Dictionary<string, string> { [variable] = name.Identifier.ValueText }, getValue => getValue(variable));
+                case IdentifierNameSyntax name when getConstant(name.Identifier.ValueText) is { } constant:
+                    return new(constant.CSharp, new Dictionary<string, string> { [constant.Variable] = name.Identifier.ValueText }, getValue => getValue(constant.Variable));
                 case LiteralExpressionSyntax:
                     return Fixed(node);
                 case ParenthesizedExpressionSyntax p:
@@ -37,9 +39,9 @@ internal sealed record Condition(string CSharp, IReadOnlyDictionary<string, stri
                     return CombineBinary(b, "&&", (x, y) => x && y);
                 case BinaryExpressionSyntax b when b.IsKind(SyntaxKind.OrExpression) || b.IsKind(SyntaxKind.OrElseExpression):
                     return CombineBinary(b, "||", (x, y) => x || y);
-                case BinaryExpressionSyntax b when b.IsKind(SyntaxKind.EqualsExpression) && (IsBoolean(b.Left) || IsBoolean(b.Right)):
+                case BinaryExpressionSyntax b when b.IsKind(SyntaxKind.EqualsExpression) && IsBooleanComparison(b):
                     return CombineBinary(b, "==", (x, y) => x == y);
-                case BinaryExpressionSyntax b when b.IsKind(SyntaxKind.ExclusiveOrExpression) || b.IsKind(SyntaxKind.NotEqualsExpression) && (IsBoolean(b.Left) || IsBoolean(b.Right)):
+                case BinaryExpressionSyntax b when b.IsKind(SyntaxKind.ExclusiveOrExpression) || b.IsKind(SyntaxKind.NotEqualsExpression) && IsBooleanComparison(b):
                     return CombineBinary(b, "!=", (x, y) => x != y);
                 default:
                     isUnsupported = true;
@@ -62,6 +64,9 @@ internal sealed record Condition(string CSharp, IReadOnlyDictionary<string, stri
             string Operand(ExpressionSyntax vb, Condition cs) => vb is BinaryExpressionSyntax && !vb.IsKind(node.Kind()) ? $"({cs.CSharp})" : cs.CSharp;
         }
     }
+
+    private static bool IsBooleanComparison(BinaryExpressionSyntax node) =>
+        IsBoolean(node.Left) || IsBoolean(node.Right) || node is { Left: IdentifierNameSyntax, Right: IdentifierNameSyntax };
 
     private static bool IsBoolean(ExpressionSyntax node) => node.IsKind(SyntaxKind.TrueLiteralExpression) || node.IsKind(SyntaxKind.FalseLiteralExpression);
 

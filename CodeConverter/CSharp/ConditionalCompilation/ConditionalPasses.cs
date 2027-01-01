@@ -15,32 +15,52 @@ namespace ICSharpCode.CodeConverter.CSharp.ConditionalCompilation;
 internal sealed class ConditionalPasses
 {
     private readonly IReadOnlyDictionary<DocumentId, ConditionalSource> _sources;
-    private readonly IReadOnlyList<Pass> _passes;
+    private readonly List<Pass> _passes;
 
-    private ConditionalPasses(IReadOnlyDictionary<DocumentId, ConditionalSource> sources, IReadOnlyList<Pass> passes) => (_sources, _passes) = (sources, passes);
+    private ConditionalPasses(IReadOnlyDictionary<DocumentId, ConditionalSource> sources, IEnumerable<Pass> passes) => (_sources, _passes) = (sources, passes.ToList());
 
     /// <param name="Project">The source for this pass</param>
     /// <param name="DocumentIds">By the id of the same file in the first pass</param>
-    private sealed record Pass(Project Project, Func<string, bool> GetValue, IReadOnlyDictionary<DocumentId, DocumentId> DocumentIds);
+    /// <param name="OnlyFor">The document that needs this pass, if the others don't</param>
+    private sealed record Pass(Project Project, Func<string, bool> GetValue, IReadOnlyDictionary<DocumentId, DocumentId> DocumentIds, DocumentId OnlyFor = null)
+    {
+        public Pass WithValues(Func<string, bool> getValue, IReadOnlyDictionary<DocumentId, ConditionalSource> sources, DocumentId onlyFor = null) =>
+            new(DocumentIds.Aggregate(Project, (p, d) => p.GetDocument(d.Value).WithText(sources[d.Key].GetText(getValue)).Project), getValue, DocumentIds, onlyFor);
+    }
 
     /// <summary>The source for each pass</summary>
     public IReadOnlyList<Project> Projects => _passes.Select(p => p.Project).ToArray();
 
     public static async Task<ConditionalPasses> CreateAsync(Project project, bool enabled, ConversionOptions options, CancellationToken cancellationToken)
     {
-        var sources = new Dictionary<DocumentId, ConditionalSource>();
-        if (enabled && project.ParseOptions is VisualBasicParseOptions parseOptions) {
-            foreach (var document in project.Documents) {
-                if (ConditionalSource.CreateOrNull(await document.GetTextAsync(cancellationToken), sources.Count, parseOptions) is { } source) sources.Add(document.Id, source);
-            }
+        var texts = new List<(DocumentId Id, SourceText Text)>();
+        if (enabled && project.ParseOptions is VisualBasicParseOptions) {
+            // Results are matched by path
+            foreach (var document in project.Documents.GroupBy(d => d.FilePath).Where(g => g.Count() == 1).Select(g => g.Single())) texts.Add((document.Id, await document.GetTextAsync(cancellationToken)));
         }
+        var sources = texts.Any() ? CreateSources(new[] { project }) : new();
         if (!sources.Any()) return new ConditionalPasses(sources, new[] { new Pass(project, _ => false, new Dictionary<DocumentId, DocumentId>()) });
 
-        var configurations = options.GetOtherConfigurationsAsync == null ? Array.Empty<Project>() : await options.GetOtherConfigurationsAsync(project, cancellationToken);
-        var configurationPasses = new[] { project }.Concat(configurations).Select(p => CreatePass(p, GetValues(p))).ToArray();
+        var projects = new List<Project> { project };
+        if (options.GetOtherConfigurationsAsync != null && sources.Values.SelectMany(s => s.Branches).SelectMany(b => b.GetVariables()).Any(IsProjectConstant)) {
+            projects.AddRange(await options.GetOtherConfigurationsAsync(project, cancellationToken));
+            sources = CreateSources(projects);
+        }
+        var configurationPasses = projects.Select(p => new Pass(p, null, GetDocumentIds(p)).WithValues(GetValues(p), sources)).ToArray();
         var remaining = sources.SelectMany(s => s.Value.Branches.Where(b => !configurationPasses.Any(p => p.DocumentIds.ContainsKey(s.Key) && b.IsActive(p.GetValue)))).ToArray();
-        var passes = configurationPasses.Concat(GetPassesFor(remaining, GetValues(project)).Select(getValue => CreatePass(project, getValue)));
-        return new ConditionalPasses(sources, passes.GroupBy(p => string.Concat(p.DocumentIds.Keys.SelectMany(id => GetActive(sources[id], p)).Select(b => b.Symbol))).Select(g => g.First()).ToArray());
+        var passes = configurationPasses.Concat(GetPassesFor(remaining, configurationPasses[0].GetValue).Select(getValue => configurationPasses[0].WithValues(getValue, sources)));
+        return new ConditionalPasses(sources, passes.GroupBy(p => string.Concat(p.DocumentIds.Keys.SelectMany(id => GetActive(sources[id], p)).Select(b => b.Symbol))).Select(g => g.First()));
+
+        Dictionary<DocumentId, ConditionalSource> CreateSources(IEnumerable<Project> configurations)
+        {
+            var names = configurations.SelectMany(p => ((VisualBasicParseOptions)p.ParseOptions).PreprocessorSymbolNames).Concat(new[] { "DEBUG", "TRACE" })
+                .GroupBy(n => n, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            var created = new Dictionary<DocumentId, ConditionalSource>();
+            foreach (var (id, text) in texts) {
+                if (ConditionalSource.CreateOrNull(text, created.Count, (VisualBasicParseOptions)project.ParseOptions, names) is { } source) created.Add(id, source);
+            }
+            return created;
+        }
 
         Func<string, bool> GetValues(Project p)
         {
@@ -48,13 +68,13 @@ internal sealed class ConditionalPasses
             return name => values[name];
         }
 
-        Pass CreatePass(Project p, Func<string, bool> getValue)
-        {
-            var documentIds = sources.Keys.Select(id => (Id: id, InPass: p.GetDocument(id)?.Id ?? p.Documents.FirstOrDefault(d => d.FilePath == project.GetDocument(id).FilePath)?.Id))
+        Dictionary<DocumentId, DocumentId> GetDocumentIds(Project p) =>
+            sources.Keys.Select(id => (Id: id, InPass: p.GetDocument(id)?.Id ?? p.Documents.FirstOrDefault(d => d.FilePath == project.GetDocument(id).FilePath)?.Id))
                 .Where(d => d.InPass != null).ToDictionary(d => d.Id, d => d.InPass);
-            return new Pass(documentIds.Aggregate(p, (x, d) => x.GetDocument(d.Value).WithText(sources[d.Key].GetText(getValue)).Project), getValue, documentIds);
-        }
     }
+
+    /// <summary>Not one from a <c>#Const</c>, or a fixed one</summary>
+    private static bool IsProjectConstant(string variable) => !variable.Contains(':');
 
     /// <summary>
     /// For branches that no configuration turns on. Each pass differs from the first in as few constants as will turn one on, so that any other difference in the result can be put down to those.
@@ -66,8 +86,7 @@ internal sealed class ConditionalPasses
         HashSet<string> fixedChanges = null;
         foreach (var branch in branches) {
             if (changesByPass.Any(c => branch.IsActive(WithChanges(c)))) continue;
-            // None if the branch can never be turned on, e.g. a second one with the same condition
-            var changes = GetSubsetsSmallestFirst(branch.GetVariables().Distinct(StringComparer.OrdinalIgnoreCase).ToArray()).FirstOrDefault(c => branch.IsActive(WithChanges(c)));
+            var changes = GetChangesOrNull(branch, mainValues, branch.IsActive);
             if (changes == null) continue;
             if (!changes.All(Condition.IsFixed)) {
                 changesByPass.Add(changes);
@@ -79,31 +98,53 @@ internal sealed class ConditionalPasses
         }
         return changesByPass.Select(WithChanges).ToArray();
 
-        Func<string, bool> WithChanges(HashSet<string> changes) => name => mainValues(name) != changes.Contains(name);
+        Func<string, bool> WithChanges(HashSet<string> changes) => ConditionalPasses.WithChanges(mainValues, changes);
     }
 
-    private static IEnumerable<HashSet<string>> GetSubsetsSmallestFirst(string[] items)
+    /// <summary>
+    /// Code that's repeated for some branch, since an <c>#If</c> covers part of it, can contain others that none of its passes turned on. This adds the passes for those.
+    /// </summary>
+    /// <returns>Whether any were added</returns>
+    public bool TryAddPasses(DocumentId sourceId, IEnumerable<ConditionalMerger.MissingBranch> missing)
     {
-        const int maxItems = 12;
-        return Enumerable.Range(0, 1 << Math.Min(items.Length, maxItems))
-            .Select(bits => new HashSet<string>(items.Take(maxItems).Where((_, i) => (bits >> i & 1) == 1), StringComparer.OrdinalIgnoreCase)).OrderBy(s => s.Count);
+        const int maxPasses = 20;
+        int before = _passes.Count;
+        foreach (var (pass, branch, within) in missing) {
+            if (GetDistinctPasses(sourceId).Count >= maxPasses) break;
+            if (GetDistinctPasses(sourceId).Any(p => IsSuitable(_passes[p].GetValue))) continue;
+            if (GetChangesOrNull(branch, _passes[pass].GetValue, IsSuitable) is { } changes) _passes.Add(_passes[pass].WithValues(WithChanges(_passes[pass].GetValue, changes), _sources, sourceId));
+
+            bool IsSuitable(Func<string, bool> getValue) => within.Append(branch).All(b => b.IsActive(getValue));
+        }
+        return _passes.Count > before;
+    }
+
+    private static Func<string, bool> WithChanges(Func<string, bool> getValue, HashSet<string> changes) => name => getValue(name) != changes.Contains(name);
+
+    /// <returns>The fewest variables of the branch to change, or null if none will do, e.g. for a second branch with the same condition</returns>
+    private static HashSet<string> GetChangesOrNull(ConditionalBranch branch, Func<string, bool> getValue, Func<Func<string, bool>, bool> isSuitable)
+    {
+        var variables = branch.GetVariables().Distinct(StringComparer.OrdinalIgnoreCase).Take(12).ToArray();
+        return Enumerable.Range(0, 1 << variables.Length).Select(bits => new HashSet<string>(variables.Where((_, i) => (bits >> i & 1) == 1), StringComparer.OrdinalIgnoreCase))
+            .OrderBy(s => s.Count).FirstOrDefault(changes => isSuitable(WithChanges(getValue, changes)));
     }
 
     public bool HasBranches(DocumentId sourceId) => _sources.ContainsKey(sourceId);
 
     /// <returns>The indexes of the passes that turn on a different set of this document's branches</returns>
     public IReadOnlyList<int> GetDistinctPasses(DocumentId sourceId) =>
-        Enumerable.Range(0, _passes.Count).Where(p => _passes[p].DocumentIds.ContainsKey(sourceId)).GroupBy(p => string.Concat(GetActive(sourceId, p).Select(b => b.Symbol))).Select(g => g.First()).ToArray();
+        Enumerable.Range(0, _passes.Count).Where(p => _passes[p].DocumentIds.ContainsKey(sourceId) && (_passes[p].OnlyFor ?? sourceId) == sourceId).GroupBy(p => string.Concat(GetActive(sourceId, p).Select(b => b.Symbol))).Select(g => g.First()).ToArray();
 
     public DocumentId GetDocumentId(DocumentId sourceId, int pass) => _passes[pass].DocumentIds[sourceId];
 
     private IEnumerable<ConditionalBranch> GetActive(DocumentId sourceId, int pass) => GetActive(_sources[sourceId], _passes[pass]);
     private static IEnumerable<ConditionalBranch> GetActive(ConditionalSource source, Pass pass) => source.Branches.Where(b => b.IsActive(pass.GetValue));
 
-    public SyntaxNode Merge(DocumentId sourceId, IReadOnlyDictionary<int, SyntaxNode> convertedByPass)
+    public (SyntaxNode Root, IReadOnlyCollection<ConditionalMerger.MissingBranch> Missing) Merge(DocumentId sourceId, IReadOnlyDictionary<int, SyntaxNode> convertedByPass)
     {
         var passesByBranch = _sources[sourceId].Branches.ToDictionary(b => b, b => convertedByPass.Keys.Where(pass => b.IsActive(_passes[pass].GetValue)).ToArray());
-        return SyntaxFactory.ParseCompilationUnit(LineMarker.Remove(new ConditionalMerger(passesByBranch).Merge(convertedByPass)), options: GetParseOptions(0));
+        var merger = new ConditionalMerger(passesByBranch);
+        return (SyntaxFactory.ParseCompilationUnit(LineMarker.Remove(merger.Merge(convertedByPass)), options: GetParseOptions(0)), merger.Missing);
     }
 
     /// <summary>The merged code is simplified once per pass, since that needs the code to be turned on. What an earlier pass simplified is left alone.</summary>

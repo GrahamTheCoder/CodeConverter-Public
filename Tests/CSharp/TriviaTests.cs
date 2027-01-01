@@ -180,7 +180,9 @@ public partial class VisualBasicClass : System.Windows.Forms.Form
 #ElseIf A Then
         x += 2
 #Else
-        x += 3
+        x += ""
+' not a comment, and not code when it's turned off
+"".Length
 #End If ' end
         If x > 2 Then
 #If DEBUG Then
@@ -201,7 +203,9 @@ public partial class Prog
 #elif A
         x += 2;
 #else
-        x += 3;
+        x += @""
+' not a comment, and not code when it's turned off
+"".Length;
 #endif // end
         if (x > 2)
         {
@@ -224,6 +228,9 @@ public partial class Prog
         Try
 #End If
             x += 1
+#If A Then
+            x += 2 ' Needed in both versions
+#End If
 #If DEBUG Then
         Finally
             x = 0
@@ -240,6 +247,9 @@ public partial class Prog
         try
         {
             x += 1;
+#if A
+            x += 2; // Needed in both versions
+#endif
         }
         finally
         {
@@ -247,6 +257,11 @@ public partial class Prog
         }
 #else
         x += 1;
+#endif
+#if A
+#if !DEBUG
+        x += 2; // Needed in both versions
+#endif
 #endif
     }
 }", incompatibleWithAutomatedCommentTesting: true);
@@ -259,13 +274,19 @@ public partial class Prog
 #If DEBUG Then
     Inherits List(Of String)
 #End If
-#Region ""Fields""
 #If A Then
+#Region ""Fields""
     Private Shared s As String = ""1""
+#End Region
 #Else
     Private Shared s As Integer = 1
 #End If
-#End Region
+    Private Enum E
+        One ' one
+#If A Then
+        Two ' two
+#End If
+    End Enum
     Public Shared Sub Main()
         Dim i As Integer = s ' converted differently though it's outside the #If
 #If DEBUG Then
@@ -280,13 +301,20 @@ public partial class Prog
 : List<string>
 #endif
 {
-    #region Fields
 #if A
+    #region Fields
     private static string s = ""1"";
+    #endregion
 #else
     private static int s = 1;
 #endif
-    #endregion
+    private enum E
+    {
+        One, // one
+#if A
+        Two, // two
+#endif
+    }
     public static void Main()
     {
 #if A
@@ -305,9 +333,11 @@ public partial class Prog
     public async Task Issue863_IfDirectiveConditionsAsync()
     {
         await TestConversionVisualBasicToCSharpAsync(@"#Const A = True ' comment
+#Const Flags = 3
+#Const Either = DEBUG OrElse B
 Public Class Prog
     Public Shared Sub Main()
-#If Not A OrElse DEBUG AndAlso B <> True Then
+#If Not a OrElse DEBUG AndAlso B <> True Then
         Console.WriteLine(1)
 #End If
 #If _MyType = ""WindowsForms"" Then
@@ -316,8 +346,20 @@ Public Class Prog
 #If False Then
         Console.WriteLine(3)
 #End If
+#If Flags And 4 Then ' not the same as &&
+        Console.WriteLine(4)
+#End If
+#If Either Then
+        Console.WriteLine(5)
+#End If
     End Sub
 End Class", @"#define A // comment
+#define Flags
+#if DEBUG || B
+#define Either
+#else
+#undef Either
+#endif
 using System;
 public partial class Prog
 {
@@ -331,6 +373,12 @@ public partial class Prog
 #endif
 #if false
         Console.WriteLine(3);
+#endif
+#if false // Flags And 4 // not the same as &&
+        Console.WriteLine(4);
+#endif
+#if Either
+        Console.WriteLine(5);
 #endif
     }
 }");

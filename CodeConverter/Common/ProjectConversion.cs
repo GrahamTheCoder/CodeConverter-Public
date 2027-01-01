@@ -222,17 +222,40 @@ public class ProjectConversion
     {
         var sourceIdByPath = firstPassResults.Where(r => r.Wip != null).Select(r => (r.SourcePath, Id: GetConditionalSourceIdOrNull(r.SourcePath))).Where(x => x.Id != null).ToDictionary(x => x.SourcePath, x => x.Id);
         if (!sourceIdByPath.Any()) return firstPassResults;
-        var convertedByPass = new List<WipFileConversion<SyntaxNode>[]> { firstPassResults };
-        for (int i = 1; i < _conditionalPasses.Projects.Count; i++) {
-            var languageConversion = new VBToCSConversion { ConversionOptions = _languageConversion.ConversionOptions };
-            var converter = await languageConversion.CreateProjectContentsConverterAsync(_conditionalPasses.Projects[i], progress, _cancellationToken);
-            var documents = sourceIdByPath.Values.Where(id => _conditionalPasses.GetDistinctPasses(id).Contains(i)).Select(id => converter.SourceProject.GetDocument(_conditionalPasses.GetDocumentId(id, i))).ToArray();
-            convertedByPass.Add(await documents.ParallelSelectAwaitAsync(d => FirstPassAsync(d, converter), Env.MaxDop, _cancellationToken).ToArraySafeAsync(_cancellationToken));
+        var versions = firstPassResults.Where(r => sourceIdByPath.ContainsKey(r.SourcePath)).ToDictionary(r => r.SourcePath, r => new Dictionary<int, WipFileConversion<SyntaxNode>> { [0] = r });
+        var merged = new Dictionary<string, WipFileConversion<SyntaxNode>>();
+        bool passesAdded = true;
+        for (int i = 1; passesAdded; ) {
+            for (; i < _conditionalPasses.Projects.Count; i++) {
+                var languageConversion = new VBToCSConversion { ConversionOptions = _languageConversion.ConversionOptions };
+                var converter = await languageConversion.CreateProjectContentsConverterAsync(_conditionalPasses.Projects[i], progress, _cancellationToken);
+                var documents = sourceIdByPath.Values.Where(id => _conditionalPasses.GetDistinctPasses(id).Contains(i)).Select(id => converter.SourceProject.GetDocument(_conditionalPasses.GetDocumentId(id, i))).ToArray();
+                foreach (var result in await documents.ParallelSelectAwaitAsync(d => FirstPassAsync(d, converter), Env.MaxDop, _cancellationToken).ToArraySafeAsync(_cancellationToken)) versions[result.SourcePath].Add(i, result);
+            }
+
+            passesAdded = false;
+            foreach (var (path, id) in sourceIdByPath.Select(s => (s.Key, s.Value))) {
+                if (merged.ContainsKey(path) && !_conditionalPasses.GetDistinctPasses(id).Contains(i - 1)) continue;
+                passesAdded |= MergeVersions(path, id);
+            }
         }
-        var versions = convertedByPass.SelectMany((results, pass) => results.Select(Result => (Pass: pass, Result))).ToLookup(x => x.Result.SourcePath);
-        return firstPassResults.Select(r => !sourceIdByPath.TryGetValue(r.SourcePath, out var id) ? r : r.With(
-            _conditionalPasses.Merge(id, versions[r.SourcePath].Where(v => v.Result.Wip != null).ToDictionary(v => v.Pass, v => v.Result.Wip)),
-            versions[r.SourcePath].SelectMany(v => v.Result.Errors).Distinct().ToArray())).ToArray();
+        return firstPassResults.Select(r => merged.TryGetValue(r.SourcePath, out var m) ? m : r).ToArray();
+
+        bool MergeVersions(string path, DocumentId id)
+        {
+            var converted = versions[path].Where(v => v.Value.Wip != null).ToDictionary(v => v.Key, v => v.Value.Wip);
+            // The passes differ in the positions they give
+            var errors = versions[path].Values.SelectMany(v => v.Errors).Select(LineMarker.Remove).GroupBy(e => Regex.Replace(e, @"\d+", "")).Select(g => g.First()).ToArray();
+            try {
+                var (root, missing) = _conditionalPasses.Merge(id, converted);
+                merged[path] = versions[path][0].With(root, errors);
+                return _conditionalPasses.TryAddPasses(id, missing);
+            } catch (Exception e) {
+                var (mainRoot, _) = _conditionalPasses.Merge(id, new Dictionary<int, SyntaxNode> { [0] = converted[0] });
+                merged[path] = versions[path][0].With(mainRoot, errors.Append("Only the active #If branches could be converted: " + e).ToArray());
+                return false;
+            }
+        }
     }
 
     private DocumentId GetConditionalSourceIdOrNull(string sourcePath) =>

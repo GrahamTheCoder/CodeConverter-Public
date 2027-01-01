@@ -21,6 +21,14 @@ internal sealed class ConditionalMerger
     private readonly record struct Version(int Pass, SyntaxNode Node);
     private readonly record struct Lines(int Start, int End);
 
+    /// <param name="Pass">One that converted the code which has the branch</param>
+    /// <param name="Within">The branches that code is for</param>
+    public readonly record struct MissingBranch(int Pass, ConditionalBranch Branch, IReadOnlyList<ConditionalBranch> Within);
+
+    /// <summary>The branches within code that no pass turned on together with the ones that code is for</summary>
+    public List<MissingBranch> Missing { get; } = new();
+    private IReadOnlyList<ConditionalBranch> _within = NoBranches;
+
     public string Merge(IReadOnlyDictionary<int, SyntaxNode> rootByPass) => Merge(rootByPass.Select(r => new Version(r.Key, r.Value)).ToArray());
 
     /// <summary>Whether they differ only within a list of statements or members</summary>
@@ -73,7 +81,10 @@ internal sealed class ConditionalMerger
             if (child.AsNode() is { } childNode && IsListItem(childNode)) {
                 if (parts.LastOrDefault() is not List<SyntaxNode>) parts.Add(new List<SyntaxNode>());
                 ((List<SyntaxNode>)parts.Last()).Add(childNode);
-            } else if (!(child.IsKind(SyntaxKind.CommaToken) && node is EnumDeclarationSyntax)) {
+            } else if (child.IsKind(SyntaxKind.CommaToken) && node is EnumDeclarationSyntax) {
+                var members = (List<SyntaxNode>)parts.Last();
+                members[members.Count - 1] = members.Last().WithTrailingTrivia(members.Last().GetTrailingTrivia().Concat(child.GetLeadingTrivia()).Concat(child.GetTrailingTrivia()));
+            } else {
                 parts.Add(child.IsToken ? child.AsToken() : child.AsNode());
                 if (child.IsKind(SyntaxKind.OpenBraceToken)) parts.Add(new List<SyntaxNode>());
             }
@@ -94,14 +105,19 @@ internal sealed class ConditionalMerger
         var writtenComments = new HashSet<int>();
         var entries = new List<(string Text, IReadOnlyList<ConditionalBranch> Path, int? Line)>();
         foreach (var item in items) {
-            if (GetPathOrNull(item, passes) is { } path) {
+            if (item.Count < passes.Length && GetCommonIfOrNull(items, item, passes) is { } siblings) {
+                foreach (var branch in siblings) {
+                    var versions = item.Where(v => _passesByBranch[branch].Contains(v.Pass)).ToArray();
+                    if (versions.Any()) AddItem(versions, new[] { branch });
+                }
+            } else if (GetPathOrNull(item, passes) is { } path) {
                 AddItem(item, path);
             } else {
                 // No branch is turned on by exactly those passes, but there's always one for each
                 foreach (var version in item) AddItem(new[] { version }, GetPathOrNull(new[] { version }, passes));
             }
         }
-        var endTrivia = AddComments(endTokens.Select(t => t.LeadingTrivia).ToArray(), NoBranches);
+        var endTrivia = AddComments(endTokens.Select((t, i) => (passes[i], t.LeadingTrivia)).ToArray(), NoBranches);
 
         // At most one of an #if's branches is turned on, so their order makes no difference
         for (int end = entries.Count - 1; end > 0; end--) {
@@ -120,34 +136,61 @@ internal sealed class ConditionalMerger
 
         void AddItem(IReadOnlyList<Version> item, IReadOnlyList<ConditionalBranch> path)
         {
-            var leadingTrivia = AddComments(item.Select(v => v.Node.GetLeadingTrivia()).ToArray(), path);
+            var lines = GetSourceLines(item[0].Node);
+            var leadingTrivia = AddComments(item.Select(v => (v.Pass, v.Node.GetLeadingTrivia())).ToArray(), path);
+            var outer = _within;
+            _within = outer.Concat(path).ToArray();
+            Missing.AddRange(_passesByBranch.Where(b => lines?.Start < b.Key.StartLine && b.Key.EndLine <= lines?.End && !b.Key.IsFixed && !item.Any(v => b.Value.Contains(v.Pass)))
+                .Select(b => new MissingBranch(item[0].Pass, b.Key, _within)));
             string text = Merge(item.Select(v => v with { Node = v.Node.WithLeadingTrivia(leadingTrivia) }).ToArray());
-            if (item[0].Node is EnumMemberDeclarationSyntax) text = text.TrimEnd() + "," + Environment.NewLine;
-            entries.Add((text, path, GetSourceLines(item[0].Node)?.Start));
+            _within = outer;
+            if (item[0].Node is EnumMemberDeclarationSyntax) {
+                string trailing = item[0].Node.GetTrailingTrivia().ToFullString();
+                text = text.Substring(0, text.Length - trailing.Length) + "," + trailing.TrimEnd() + Environment.NewLine;
+            }
+            entries.Add((text, path, lines?.Start));
         }
 
-        // Comments that the first version hasn't got, or that belong to another branch, are written before the rest
-        SyntaxTriviaList AddComments(IReadOnlyList<SyntaxTriviaList> triviaByVersion, IReadOnlyList<ConditionalBranch> path)
+        // Comments that the first version hasn't got, or that belong to another branch, are written separately, and so are any before those
+        SyntaxTriviaList AddComments(IReadOnlyList<(int Pass, SyntaxTriviaList Trivia)> triviaByVersion, IReadOnlyList<ConditionalBranch> path)
         {
-            var toKeep = new HashSet<int>();
-            foreach (var comment in triviaByVersion.SelectMany((trivia, i) => trivia.Select(t => (Text: t.ToString(), Line: LineMarker.GetLine(t), IsFirst: i == 0))).Where(c => c.Line.HasValue).OrderBy(c => c.Line).ThenByDescending(c => c.IsFirst)) {
+            var toKeep = new List<(string Text, int Line)>();
+            foreach (var comment in triviaByVersion.SelectMany((version, i) => version.Trivia.Select(t => (Text: t.ToString(), Line: LineMarker.GetLine(t), IsFirst: i == 0))).Where(c => c.Line.HasValue).OrderBy(c => c.Line).ThenByDescending(c => c.IsFirst)) {
                 int line = comment.Line.Value;
                 if (!writtenComments.Add(line)) continue;
                 var branches = _passesByBranch.Keys.Where(b => b.Contains(line)).ToArray();
                 var commentPath = GetPathOrNull(new Lines(line, line), passes.Where(p => branches.All(b => _passesByBranch[b].Contains(p))).ToArray(), passes) ?? path;
-                if (comment.IsFirst && commentPath.SequenceEqual(path)) toKeep.Add(line);
-                else entries.Add((comment.Text + Environment.NewLine, commentPath, line));
+                if (comment.IsFirst && commentPath.SequenceEqual(path)) {
+                    toKeep.Add((comment.Text, line));
+                } else {
+                    foreach (var earlier in toKeep) InsertComment(earlier.Text, path, earlier.Line);
+                    toKeep.Clear();
+                    InsertComment(comment.Text, commentPath, line);
+                }
             }
+
+            var documentationByPasses = triviaByVersion.ToLookup(v => string.Concat(v.Trivia.Where(IsDocumentation).Select(t => t + Environment.NewLine)), v => v.Pass);
+            bool isDocumentationShared = documentationByPasses.Count == 1;
+            if (!isDocumentationShared) entries.AddRange(documentationByPasses.Where(d => d.Key != "").Select(d => (d.Key, GetPathOrNull(null, d.ToArray(), passes) ?? path, (int?)null)));
 
             var kept = new List<SyntaxTrivia>();
             bool removed = false;
-            foreach (var trivia in triviaByVersion[0]) {
+            foreach (var trivia in triviaByVersion[0].Trivia) {
                 if (removed && trivia.IsKind(SyntaxKind.EndOfLineTrivia)) { removed = false; continue; }
-                removed = LineMarker.GetLine(trivia) is { } line && !toKeep.Contains(line);
+                removed = LineMarker.GetLine(trivia) is { } line ? !toKeep.Any(c => c.Line == line) : !isDocumentationShared && IsDocumentation(trivia);
                 if (!removed) kept.Add(trivia);
             }
             return SyntaxFactory.TriviaList(kept);
         }
+
+        void InsertComment(string text, IReadOnlyList<ConditionalBranch> path, int line)
+        {
+            int index = entries.Count;
+            while (index > 0 && entries[index - 1].Line > line) index--;
+            entries.Insert(index, (text + Environment.NewLine, path, line));
+        }
+
+        static bool IsDocumentation(SyntaxTrivia trivia) => trivia.ToString().StartsWith("///", StringComparison.Ordinal);
     }
 
     /// <summary>Adds the next version to the items of the others: the longest common subsequence shares items, and the rest are in the order of their source</summary>
@@ -181,6 +224,17 @@ internal sealed class ConditionalMerger
     /// <summary>The order only matters if both can be turned on at once, which two conversions of a statement outside any <c>#If</c> can't be</summary>
     private bool IsBefore(Lines? lines, Lines? other) =>
         lines?.Start < other?.Start && _passesByBranch.Keys.Any(b => b.Contains(lines.Value.Start) || b.Contains(other.Value.Start));
+
+    /// <summary>
+    /// Versions of the same source, when that's outside any <c>#If</c>, all use the branches of a single one. So whatever the constants, exactly one of them is turned on.
+    /// </summary>
+    private IReadOnlyList<ConditionalBranch> GetCommonIfOrNull(List<List<Version>> items, List<Version> item, int[] passes)
+    {
+        if (GetSourceLines(item[0].Node) is not { } lines || item[0].Node is UsingDirectiveSyntax || _passesByBranch.Keys.Any(b => b.Contains(lines.Start))) return null;
+        var itemsForSource = items.Where(i => GetSourceLines(i[0].Node)?.Start == lines.Start).Select(i => i.Select(v => v.Pass).ToArray()).ToArray();
+        return _passesByBranch.Keys.Where(b => b.Parent == null).Select(b => b.Siblings).Distinct().OrderBy(s => s[0].IsFixed).ThenBy(s => s.Count)
+            .FirstOrDefault(siblings => siblings.Select(s => _passesByBranch[s].Intersect(passes).ToArray()).All(p => itemsForSource.All(i => !i.Intersect(p).Any() || !p.Except(i).Any())));
+    }
 
     /// <returns>The branches, outer ones first, which out of <paramref name="passes"/> turn on exactly those that have the item</returns>
     private IReadOnlyList<ConditionalBranch> GetPathOrNull(IReadOnlyCollection<Version> item, int[] passes)

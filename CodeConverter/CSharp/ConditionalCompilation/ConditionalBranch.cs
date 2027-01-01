@@ -7,7 +7,7 @@ namespace ICSharpCode.CodeConverter.CSharp.ConditionalCompilation;
 /// </summary>
 internal sealed class ConditionalBranch
 {
-    private static readonly Regex DirectiveRegex = new(@"^\s*#\s*(?<kind>If|ElseIf|Else|End\s+If)\b(?<condition>[^']*?)(\bThen\b)?\s*('(?<comment>.*))?$", RegexOptions.IgnoreCase);
+    private static readonly Regex DirectiveRegex = new(@"^\s*#\s*(?<kind>If|Else\s*If|Else|End\s*If)\b(?<condition>[^']*?)(\bThen\b)?\s*('(?<comment>.*))?$", RegexOptions.IgnoreCase);
 
     private ConditionalBranch(ConditionalBranch parent, List<ConditionalBranch> siblings, string directive, string comment, int startLine, Condition condition)
     {
@@ -47,14 +47,14 @@ internal sealed class ConditionalBranch
         for (int i = 0; i < lines.Count; i++) {
             var match = DirectiveRegex.Match(lines[i]);
             if (!match.Success) continue;
-            string kind = match.Groups["kind"].Value.ToLowerInvariant();
+            string kind = GetKind(lines[i]);
             string comment = match.Groups["comment"].Value.TrimEnd();
             bool isIf = kind == "if", isElse = kind == "else";
             if (!isIf && !open.Any()) return Array.Empty<ConditionalBranch>();
 
             var previous = isIf ? null : open.Pop();
             if (previous != null) previous.EndLine = i;
-            if (kind.StartsWith("end", StringComparison.Ordinal)) {
+            if (kind == "endif") {
                 if (previous.Condition != null) all.Add(new ConditionalBranch(previous.Parent, previous.Siblings, "else", "", i, null) { EndLine = i });
                 foreach (var sibling in previous.Siblings) sibling.EndComment = ToCSharpComment(comment);
                 continue;
@@ -67,6 +67,9 @@ internal sealed class ConditionalBranch
         }
         return open.Any() ? Array.Empty<ConditionalBranch>() : all;
     }
+
+    /// <returns>if, elseif, else, endif or null</returns>
+    public static string GetKind(string line) => DirectiveRegex.Match(line) is { Success: true } match ? Regex.Replace(match.Groups["kind"].Value, @"\s", "").ToLowerInvariant() : null;
 
     public static string ToCSharpComment(string comment) => comment == "" ? "" : " // " + comment.TrimStart();
 }
