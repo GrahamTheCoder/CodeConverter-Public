@@ -9,8 +9,8 @@ public class LocalFunctionTests
     public void UsedBeforeItsDeclaration()
     {
         int start = 10;
-        Assert.Equal(16, Total(3)); // VB must declare both variables holding the functions before this line, Next first
-        int Total(int n) => n == 0 ? start : n + Next(n);
+        Assert.Equal(13, Total(3)); // VB must declare both variables holding the functions before this line, Next first
+        int Total(int n) => start + Next(n);
         int Next(int n) { return Enumerable.Range(0, n).Sum(); }
     }
 
