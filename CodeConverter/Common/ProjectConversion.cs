@@ -224,6 +224,7 @@ public class ProjectConversion
         if (!sourceIdByPath.Any()) return firstPassResults;
         var versions = firstPassResults.Where(r => sourceIdByPath.ContainsKey(r.SourcePath)).ToDictionary(r => r.SourcePath, r => new Dictionary<int, WipFileConversion<SyntaxNode>> { [0] = r });
         var merged = new Dictionary<string, WipFileConversion<SyntaxNode>>();
+        var mergedCounts = new Dictionary<string, int>();
         bool passesAdded = true;
         for (int i = 1; passesAdded; ) {
             for (; i < _conditionalPasses.Projects.Count; i++) {
@@ -235,7 +236,8 @@ public class ProjectConversion
 
             passesAdded = false;
             foreach (var (path, id) in sourceIdByPath.Select(s => (s.Key, s.Value))) {
-                if (merged.ContainsKey(path) && !_conditionalPasses.GetDistinctPasses(id).Contains(i - 1)) continue;
+                if (mergedCounts.TryGetValue(path, out int count) && count == versions[path].Count) continue;
+                mergedCounts[path] = versions[path].Count;
                 passesAdded |= MergeVersions(path, id);
             }
         }
@@ -248,8 +250,9 @@ public class ProjectConversion
             var errors = versions[path].Values.SelectMany(v => v.Errors).Select(LineMarker.Remove).GroupBy(e => Regex.Replace(e, @"\d+", "")).Select(g => g.First()).ToArray();
             try {
                 var (root, missing) = _conditionalPasses.Merge(id, converted);
-                merged[path] = versions[path][0].With(root, errors);
-                return _conditionalPasses.TryAddPasses(id, missing);
+                var (isAdded, isIncomplete) = _conditionalPasses.TryAddPasses(id, missing);
+                merged[path] = versions[path][0].With(root, isIncomplete ? errors.Append("Too many combinations of #If to convert them all, so check code that's within more than one").ToArray() : errors);
+                return isAdded;
             } catch (Exception e) {
                 var (mainRoot, _) = _conditionalPasses.Merge(id, new Dictionary<int, SyntaxNode> { [0] = converted[0] });
                 merged[path] = versions[path][0].With(mainRoot, errors.Append("Only the active #If branches could be converted: " + e).ToArray());

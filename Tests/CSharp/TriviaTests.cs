@@ -224,6 +224,16 @@ public partial class Prog
         await TestConversionVisualBasicToCSharpAsync(@"Public Class Prog
     Public Shared Sub Main()
         Dim x = 1
+#If A Or B Then
+        x = 2 ' On in the same passes as the next one, but a different condition
+#End If
+#If A Then
+        If x > 2 Then
+#Else
+        If x > 1 Then
+#End If
+            x = 3
+        End If
 #If DEBUG Then
         Try
 #End If
@@ -243,6 +253,20 @@ public partial class Prog
     public static void Main()
     {
         int x = 1;
+#if A || B
+        x = 2; // On in the same passes as the next one, but a different condition
+#endif
+#if A
+        if (x > 2)
+        {
+            x = 3;
+        }
+#else
+        if (x > 1)
+        {
+            x = 3;
+        }
+#endif
 #if DEBUG
         try
         {
@@ -257,9 +281,7 @@ public partial class Prog
         }
 #else
         x += 1;
-#endif
 #if A
-#if !DEBUG
         x += 2; // Needed in both versions
 #endif
 #endif
@@ -342,6 +364,9 @@ Public Class Prog
 #End If
 #If _MyType = ""WindowsForms"" Then
         Console.WriteLine(2)
+#ElseIf _MyType = ""Console"" Then
+        Console.WriteLine(
+            #1/2/2020#) ' Not a directive
 #End If
 #If False Then
         Console.WriteLine(3)
@@ -370,6 +395,8 @@ public partial class Prog
 #endif
 #if false // _MyType = ""WindowsForms""
         Console.WriteLine(2);
+#elif false // _MyType = ""Console""
+        Console.WriteLine(DateTime.Parse(""2020-01-02"")); // Not a directive
 #endif
 #if false
         Console.WriteLine(3);
@@ -379,6 +406,63 @@ public partial class Prog
 #endif
 #if Either
         Console.WriteLine(5);
+#endif
+    }
+}");
+    }
+
+    [Fact]
+    public async Task Issue863_IfDirectivesNoConfigurationTurnsOnAsync()
+    {
+        await TestConversionVisualBasicToCSharpAsync(@"Public Class Prog
+#If A Then
+    Private Shared a As String = ""1""
+#End If
+#If B Then
+    Private Shared s As String = ""7""
+#Else
+    Private Shared s As Integer = 7
+#End If
+#If False Then
+    Private Shared s As Date ' Mustn't affect how the use of s is converted
+#End If
+    Public Shared Sub Main()
+        Dim i As Integer = s ' One pass turns on both A and B, but this only depends on B
+#If A AndAlso Not B Then
+        i = 2 ' Can't share that pass
+#End If
+#If False Then
+        Not code (
+#End If
+    End Sub
+End Class", @"using System;
+using Microsoft.VisualBasic.CompilerServices; // Install-Package Microsoft.VisualBasic
+
+public partial class Prog
+{
+#if A
+    private static string a = ""1"";
+#endif
+#if B
+    private static string s = ""7"";
+#else
+    private static int s = 7;
+#endif
+#if false
+    private static DateTime s; // Mustn't affect how the use of s is converted
+#endif
+    public static void Main()
+    {
+#if B
+        int i = Conversions.ToInteger(s); // One pass turns on both A and B, but this only depends on B
+#else
+        int i = s; // One pass turns on both A and B, but this only depends on B
+#endif
+#if A && !B
+        i = 2; // Can't share that pass
+#endif
+#if false
+// Not code (
 #endif
     }
 }");

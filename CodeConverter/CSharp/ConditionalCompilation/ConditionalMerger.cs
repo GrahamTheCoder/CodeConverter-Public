@@ -16,7 +16,11 @@ internal sealed class ConditionalMerger
 
     private readonly HashSet<ConditionalBranch> _inSource = new();
 
-    public ConditionalMerger(IReadOnlyDictionary<ConditionalBranch, int[]> passesByBranch) => _passesByBranch = passesByBranch;
+    private readonly IReadOnlyCollection<int> _passesForLiterals;
+
+    /// <param name="passesForLiterals">Those that turn on an <c>#If False</c></param>
+    public ConditionalMerger(IReadOnlyDictionary<ConditionalBranch, int[]> passesByBranch, IReadOnlyCollection<int> passesForLiterals) =>
+        (_passesByBranch, _passesForLiterals) = (passesByBranch, passesForLiterals);
 
     private readonly record struct Version(int Pass, SyntaxNode Node);
     private readonly record struct Lines(int Start, int End);
@@ -25,7 +29,7 @@ internal sealed class ConditionalMerger
     /// <param name="Within">The branches that code is for</param>
     public readonly record struct MissingBranch(int Pass, ConditionalBranch Branch, IReadOnlyList<ConditionalBranch> Within);
 
-    /// <summary>The branches within code that no pass turned on together with the ones that code is for</summary>
+    /// <summary>The branches within code that no pass turned on together with the ones that code is for, or that would show which <c>#If</c> made a difference</summary>
     public List<MissingBranch> Missing { get; } = new();
     private IReadOnlyList<ConditionalBranch> _within = NoBranches;
 
@@ -104,17 +108,12 @@ internal sealed class ConditionalMerger
 
         var writtenComments = new HashSet<int>();
         var entries = new List<(string Text, IReadOnlyList<ConditionalBranch> Path, int? Line)>();
+        var groupsByItem = items.GroupBy(i => GetSourceLines(i[0].Node)?.Start is { } start ? start : (object)i).Select(g => g.ToArray())
+            .SelectMany(sameSource => DivideItems(sameSource, items, passes) is var groups ? sameSource.Select(i => (Item: i, Groups: groups)) : null).ToDictionary(x => x.Item, x => x.Groups);
         foreach (var item in items) {
-            if (item.Count < passes.Length && GetCommonIfOrNull(items, item, passes) is { } siblings) {
-                foreach (var branch in siblings) {
-                    var versions = item.Where(v => _passesByBranch[branch].Contains(v.Pass)).ToArray();
-                    if (versions.Any()) AddItem(versions, new[] { branch });
-                }
-            } else if (GetPathOrNull(item, passes) is { } path) {
-                AddItem(item, path);
-            } else {
-                // No branch is turned on by exactly those passes, but there's always one for each
-                foreach (var version in item) AddItem(new[] { version }, GetPathOrNull(new[] { version }, passes));
+            foreach (var group in groupsByItem[item]) {
+                var versions = item.Where(v => group.Passes.Contains(v.Pass)).ToArray();
+                if (versions.Any()) AddItem(versions, group.Path);
             }
         }
         var endTrivia = AddComments(endTokens.Select((t, i) => (passes[i], t.LeadingTrivia)).ToArray(), NoBranches);
@@ -137,11 +136,9 @@ internal sealed class ConditionalMerger
         void AddItem(IReadOnlyList<Version> item, IReadOnlyList<ConditionalBranch> path)
         {
             var lines = GetSourceLines(item[0].Node);
-            var leadingTrivia = AddComments(item.Select(v => (v.Pass, v.Node.GetLeadingTrivia())).ToArray(), path);
             var outer = _within;
             _within = outer.Concat(path).ToArray();
-            Missing.AddRange(_passesByBranch.Where(b => lines?.Start < b.Key.StartLine && b.Key.EndLine <= lines?.End && !b.Key.IsFixed && !item.Any(v => b.Value.Contains(v.Pass)))
-                .Select(b => new MissingBranch(item[0].Pass, b.Key, _within)));
+            var leadingTrivia = AddComments(item.Select(v => (v.Pass, v.Node.GetLeadingTrivia())).ToArray(), path);
             string text = Merge(item.Select(v => v with { Node = v.Node.WithLeadingTrivia(leadingTrivia) }).ToArray());
             _within = outer;
             if (item[0].Node is EnumMemberDeclarationSyntax) {
@@ -159,7 +156,7 @@ internal sealed class ConditionalMerger
                 int line = comment.Line.Value;
                 if (!writtenComments.Add(line)) continue;
                 var branches = _passesByBranch.Keys.Where(b => b.Contains(line)).ToArray();
-                var commentPath = GetPathOrNull(new Lines(line, line), passes.Where(p => branches.All(b => _passesByBranch[b].Contains(p))).ToArray(), passes) ?? path;
+                var commentPath = branches.SkipWhile(b => passes.All(_passesByBranch[b].Contains)).ToArray();
                 if (comment.IsFirst && commentPath.SequenceEqual(path)) {
                     toKeep.Add((comment.Text, line));
                 } else {
@@ -171,7 +168,10 @@ internal sealed class ConditionalMerger
 
             var documentationByPasses = triviaByVersion.ToLookup(v => string.Concat(v.Trivia.Where(IsDocumentation).Select(t => t + Environment.NewLine)), v => v.Pass);
             bool isDocumentationShared = documentationByPasses.Count == 1;
-            if (!isDocumentationShared) entries.AddRange(documentationByPasses.Where(d => d.Key != "").Select(d => (d.Key, GetPathOrNull(null, d.ToArray(), passes) ?? path, (int?)null)));
+            if (!isDocumentationShared) {
+                string GetDocumentation(int pass) => documentationByPasses.Single(d => d.Contains(pass)).Key;
+                entries.AddRange(Divide(triviaByVersion.Select(v => v.Pass).ToArray(), GetDocumentation, null).Select(g => (GetDocumentation(g.Passes[0]), (IReadOnlyList<ConditionalBranch>)path.Concat(g.Path).ToArray(), (int?)null)).Where(d => d.Item1 != ""));
+            }
 
             var kept = new List<SyntaxTrivia>();
             bool removed = false;
@@ -221,46 +221,103 @@ internal sealed class ConditionalMerger
         return aligned;
     }
 
+    /// <summary>Nothing outside an <c>#If False</c> can depend on it, so there, any pass that turns one on is ignored</summary>
+    private int[] GetRelevantPasses(Lines? lines, int[] passes)
+    {
+        if (lines is not { } l || _passesByBranch.Keys.Any(b => b.IsForLiteral && (b.Contains(l.Start) || l.Start < b.StartLine && b.EndLine <= l.End))) return passes;
+        var relevant = passes.Except(_passesForLiterals).ToArray();
+        return relevant.Any() ? relevant : passes;
+    }
+
     /// <summary>The order only matters if both can be turned on at once, which two conversions of a statement outside any <c>#If</c> can't be</summary>
     private bool IsBefore(Lines? lines, Lines? other) =>
         lines?.Start < other?.Start && _passesByBranch.Keys.Any(b => b.Contains(lines.Value.Start) || b.Contains(other.Value.Start));
 
-    /// <summary>
-    /// Versions of the same source, when that's outside any <c>#If</c>, all use the branches of a single one. So whatever the constants, exactly one of them is turned on.
-    /// </summary>
-    private IReadOnlyList<ConditionalBranch> GetCommonIfOrNull(List<List<Version>> items, List<Version> item, int[] passes)
+    /// <param name="sameSource">What a statement or member became: one item if it's the same in every pass, and none for a pass that turns it off</param>
+    private Group[] DivideItems(IReadOnlyList<List<Version>> sameSource, IReadOnlyList<List<Version>> all, int[] passes)
     {
-        if (GetSourceLines(item[0].Node) is not { } lines || item[0].Node is UsingDirectiveSyntax || _passesByBranch.Keys.Any(b => b.Contains(lines.Start))) return null;
-        var itemsForSource = items.Where(i => GetSourceLines(i[0].Node)?.Start == lines.Start).Select(i => i.Select(v => v.Pass).ToArray()).ToArray();
-        return _passesByBranch.Keys.Where(b => b.Parent == null).Select(b => b.Siblings).Distinct().OrderBy(s => s[0].IsFixed).ThenBy(s => s.Count)
-            .FirstOrDefault(siblings => siblings.Select(s => _passesByBranch[s].Intersect(passes).ToArray()).All(p => itemsForSource.All(i => !i.Intersect(p).Any() || !p.Except(i).Any())));
-    }
-
-    /// <returns>The branches, outer ones first, which out of <paramref name="passes"/> turn on exactly those that have the item</returns>
-    private IReadOnlyList<ConditionalBranch> GetPathOrNull(IReadOnlyCollection<Version> item, int[] passes)
-    {
-        var lines = GetSourceLines(item.First().Node);
+        var itemLines = sameSource.Select(i => GetSourceLines(i[0].Node)).ToArray();
+        Lines? lines = itemLines[0] is { } first ? new Lines(first.Start, itemLines.Max(l => l.Value.End)) : null;
         // Harmless where it's not needed
-        if (item.First().Node is UsingDirectiveSyntax && !_passesByBranch.Keys.Any(b => b.Contains(lines?.Start ?? -1))) return NoBranches;
-        return GetPathOrNull(lines, item.Select(v => v.Pass).ToArray(), passes);
+        if (sameSource[0][0].Node is UsingDirectiveSyntax && !_passesByBranch.Keys.Any(b => b.Contains(lines?.Start ?? -1))) return new[] { new Group(NoBranches, passes) };
+        // It's within one of these, rather than separate, in the passes that turn on the start of it
+        var enclosing = all.Select(i => GetSourceLines(i[0].Node)).Where(l => l?.Start < lines?.Start && lines?.End <= l?.End);
+        return Divide(GetRelevantPasses(lines, passes), pass => string.Concat(sameSource.Select(item => item.Any(v => v.Pass == pass) ? 1 : 0)), lines, enclosing.ToArray());
     }
 
-    private IReadOnlyList<ConditionalBranch> GetPathOrNull(Lines? lines, int[] wanted, int[] passes)
-    {
-        var path = new List<ConditionalBranch>();
-        var suitable = _passesByBranch.Keys.Where(b => wanted.All(_passesByBranch[b].Contains)).OrderBy(b => b.IsFixed).ToArray();
-        foreach (var branch in suitable.Where(b => lines is { } l && b.Contains(l.Start) && b.Contains(l.End))) Narrow(branch);
-        if (passes.Length > wanted.Length && suitable.FirstOrDefault(b => _passesByBranch[b].Intersect(passes).Count() == wanted.Length) is { } exact) Narrow(exact);
-        foreach (var branch in suitable) Narrow(branch);
-        return passes.Length == wanted.Length ? path : null;
+    /// <param name="Passes">What turns on the branches of <paramref name="Path"/>, which all have the same version</param>
+    private readonly record struct Group(IReadOnlyList<ConditionalBranch> Path, int[] Passes);
 
-        void Narrow(ConditionalBranch branch)
-        {
-            var narrowed = passes.Intersect(_passesByBranch[branch]).ToArray();
-            if (narrowed.Length == passes.Length || passes.Length == wanted.Length) return;
-            passes = narrowed;
-            path.Add(branch);
+    /// <summary>
+    /// Divides the passes by one <c>#If</c> at a time, outer ones first, until those left have the same version. So whatever the constants, exactly one group's branches are turned on.
+    /// Where no pass has the constants that would show what a group needs, that's <see cref="Missing"/>.
+    /// </summary>
+    private Group[] Divide(int[] passes, Func<int, string> getVersion, Lines? lines, params Lines?[] enclosing)
+    {
+        var groups = new List<Group>();
+        var ifs = _passesByBranch.Keys.Select(b => b.Siblings).Distinct().ToArray();
+        var inside = ifs.Where(s => lines is { } l && l.Start < s[0].StartLine && s.Last().EndLine <= l.End).ToArray();
+        // Any that's for an #If False within it, then those around it, or around part of it
+        var around = inside.Where(s => s.Any(b => b.IsForLiteral)).Concat(ifs.Where(s => enclosing.Prepend(lines).Any(x => x is { } l && s.Any(b => b.Contains(l.Start) || b.Contains(l.End))))).Distinct().ToList();
+        var relevant = new HashSet<List<ConditionalBranch>>(around.Concat(inside));
+        DivideRest(passes, NoBranches);
+        foreach (var group in groups) {
+            foreach (var siblings in relevant.Where(s => !s.Any(b => group.Path.Contains(b) || _within.Contains(b)))) AddMissing(group.Passes, siblings, group.Path);
         }
+        return groups.ToArray();
+
+        void DivideRest(int[] left, IReadOnlyList<ConditionalBranch> path)
+        {
+            bool isSame = left.Select(getVersion).Distinct().Count() == 1;
+            var suitable = isSame ? Array.Empty<List<ConditionalBranch>>() : ifs.Where(s => !s.Any(b => left.All(_passesByBranch[b].Contains)) && (s[0].Parent == null || left.All(_passesByBranch[s[0].Parent].Contains)))
+                .OrderBy(s => around.Contains(s) ? around.IndexOf(s) : int.MaxValue).ThenBy(s => s.Any(b => b.IsFixed)).ThenByDescending(IsEnough).ThenBy(s => GetParents(s, path).Count()).ThenBy(s => s.Count).ToArray();
+            if (!suitable.Any()) {
+                groups.Add(new Group(path, left.Where(p => getVersion(p) == getVersion(left[0])).ToArray()));
+                return;
+            }
+
+            var siblings = suitable[0];
+            if (!around.Contains(siblings) && IsEnough(siblings)) {
+                // Another one might be what makes the difference
+                int other = left.First(p => getVersion(p) != getVersion(left[0]));
+                foreach (var alternative in suitable.Skip(1).Where(IsEnough)) {
+                    this.AddMissing(left[0], GetActive(alternative, other), path.Append(GetActive(siblings, left[0])));
+                    this.AddMissing(other, GetActive(alternative, left[0]), path.Append(GetActive(siblings, other)));
+                }
+            }
+
+            foreach (var parent in GetParents(siblings, path)) {
+                AddMissing(left, parent.Siblings, path);
+                path = path.Append(parent).ToArray();
+            }
+            relevant.Add(siblings);
+            AddMissing(left, siblings, path);
+            foreach (var branch in siblings) {
+                var active = left.Intersect(_passesByBranch[branch]).ToArray();
+                if (active.Any()) DivideRest(active, path.Append(branch).ToArray());
+            }
+
+            bool IsEnough(List<ConditionalBranch> s) => s.All(b => left.Intersect(_passesByBranch[b]).Select(getVersion).Distinct().Count() <= 1);
+        }
+
+        IEnumerable<ConditionalBranch> GetParents(List<ConditionalBranch> siblings, IReadOnlyList<ConditionalBranch> path)
+        {
+            var parents = new Stack<ConditionalBranch>();
+            for (var parent = siblings[0].Parent; parent != null && !path.Contains(parent) && !_within.Contains(parent); parent = parent.Parent) parents.Push(parent);
+            return parents;
+        }
+
+        void AddMissing(int[] from, List<ConditionalBranch> siblings, IEnumerable<ConditionalBranch> path)
+        {
+            foreach (var branch in siblings.Where(b => !from.Intersect(_passesByBranch[b]).Any())) this.AddMissing(from[0], branch, path);
+        }
+
+        ConditionalBranch GetActive(List<ConditionalBranch> siblings, int pass) => siblings.Single(s => _passesByBranch[s].Contains(pass));
+    }
+
+    private void AddMissing(int pass, ConditionalBranch branch, IEnumerable<ConditionalBranch> path)
+    {
+        if (!branch.IsFixed) Missing.Add(new MissingBranch(pass, branch, _within.Concat(path).ToArray()));
     }
 
     /// <param name="line">The source of what comes next. Only an <c>#if</c> around that has its comments, not one that reuses its condition elsewhere.</param>

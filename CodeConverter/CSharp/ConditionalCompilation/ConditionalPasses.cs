@@ -24,8 +24,8 @@ internal sealed class ConditionalPasses
     /// <param name="OnlyFor">The document that needs this pass, if the others don't</param>
     private sealed record Pass(Project Project, Func<string, bool> GetValue, IReadOnlyDictionary<DocumentId, DocumentId> DocumentIds, DocumentId OnlyFor = null)
     {
-        public Pass WithValues(Func<string, bool> getValue, IReadOnlyDictionary<DocumentId, ConditionalSource> sources, DocumentId onlyFor = null) =>
-            new(DocumentIds.Aggregate(Project, (p, d) => p.GetDocument(d.Value).WithText(sources[d.Key].GetText(getValue)).Project), getValue, DocumentIds, onlyFor);
+        public Pass WithValues(Func<string, bool> getValue, IReadOnlyDictionary<DocumentId, ConditionalSource> sources) =>
+            new(DocumentIds.Aggregate(Project, (p, d) => p.GetDocument(d.Value).WithText(sources[d.Key].GetText(getValue)).Project), getValue, DocumentIds);
     }
 
     /// <summary>The source for each pass</summary>
@@ -47,8 +47,8 @@ internal sealed class ConditionalPasses
             sources = CreateSources(projects);
         }
         var configurationPasses = projects.Select(p => new Pass(p, null, GetDocumentIds(p)).WithValues(GetValues(p), sources)).ToArray();
-        var remaining = sources.SelectMany(s => s.Value.Branches.Where(b => !configurationPasses.Any(p => p.DocumentIds.ContainsKey(s.Key) && b.IsActive(p.GetValue)))).ToArray();
-        var passes = configurationPasses.Concat(GetPassesFor(remaining, configurationPasses[0].GetValue).Select(getValue => configurationPasses[0].WithValues(getValue, sources)));
+        var needed = sources.SelectMany(s => s.Value.Branches.Select(b => new Needed(s.Key, b, Array.Empty<ConditionalBranch>(), configurationPasses.Where(p => p.DocumentIds.ContainsKey(s.Key)).ToArray())));
+        var passes = configurationPasses.Concat(GetPassesFor(needed.Where(n => !n.Nearest.Any(p => n.IsMetBy(p.GetValue))), sources));
         return new ConditionalPasses(sources, passes.GroupBy(p => string.Concat(p.DocumentIds.Keys.SelectMany(id => GetActive(sources[id], p)).Select(b => b.Symbol))).Select(g => g.First()));
 
         Dictionary<DocumentId, ConditionalSource> CreateSources(IEnumerable<Project> configurations)
@@ -76,57 +76,54 @@ internal sealed class ConditionalPasses
     /// <summary>Not one from a <c>#Const</c>, or a fixed one</summary>
     private static bool IsProjectConstant(string variable) => !variable.Contains(':');
 
-    /// <summary>
-    /// For branches that no configuration turns on. Each pass differs from the first in as few constants as will turn one on, so that any other difference in the result can be put down to those.
-    /// Nothing outside an <c>#If False</c> can depend on it, so one pass does for all of those.
-    /// </summary>
-    private static IReadOnlyList<Func<string, bool>> GetPassesFor(IReadOnlyCollection<ConditionalBranch> branches, Func<string, bool> mainValues)
+    /// <param name="Within">The branches that have to be turned on at the same time</param>
+    /// <param name="Nearest">What a pass for this can be based on</param>
+    private sealed record Needed(DocumentId Id, ConditionalBranch Branch, IReadOnlyList<ConditionalBranch> Within, IReadOnlyList<Pass> Nearest)
     {
-        var changesByPass = new List<HashSet<string>>();
-        HashSet<string> fixedChanges = null;
-        foreach (var branch in branches) {
-            if (changesByPass.Any(c => branch.IsActive(WithChanges(c)))) continue;
-            var changes = GetChangesOrNull(branch, mainValues, branch.IsActive);
-            if (changes == null) continue;
-            if (!changes.All(Condition.IsFixed)) {
-                changesByPass.Add(changes);
-            } else if (fixedChanges == null) {
-                changesByPass.Add(fixedChanges = changes);
-            } else {
-                fixedChanges.UnionWith(changes);
+        public IReadOnlyCollection<ConditionalBranch> All { get; } = Within.Prepend(Branch).ToArray();
+        public bool IsMetBy(Func<string, bool> getValue) => All.All(b => b.IsActive(getValue));
+    }
+
+    /// <summary>
+    /// Few passes that between them turn on everything that's needed, each based on the one that needs the fewest changes.
+    /// What's within an <c>#If False</c> has its own, since old code can redeclare what the rest uses.
+    /// </summary>
+    private static IEnumerable<Pass> GetPassesFor(IEnumerable<Needed> needed, IReadOnlyDictionary<DocumentId, ConditionalSource> sources)
+    {
+        var created = new List<(Pass Base, Func<string, bool> GetValue, Needed[] Needed)>();
+        var changes = needed.Where(n => n.Branch.CanBeActive).Select(n => (Needed: n, Nearest: n.Nearest.Select(p => (Pass: p, Changes: ConditionalBranch.GetChangesOrNull(n.All, p.GetValue))).Where(x => x.Changes != null).OrderBy(x => x.Changes.Count).FirstOrDefault()));
+        // Nested ones are first, since they turn on the others too
+        foreach (var (toAdd, (nearest, _)) in changes.Where(c => c.Nearest.Pass != null).OrderByDescending(c => c.Nearest.Changes.Count)) {
+            int index = created.FindIndex(c => c.Base.DocumentIds.ContainsKey(toAdd.Id) && c.Needed[0].Branch.IsForLiteral == toAdd.Branch.IsForLiteral && AddOrNull(c) != null);
+            if (index >= 0) created[index] = AddOrNull(created[index]).Value;
+            else created.Add(AddOrNull((nearest, nearest.GetValue, Array.Empty<Needed>())).Value);
+
+            (Pass, Func<string, bool>, Needed[])? AddOrNull((Pass Base, Func<string, bool> GetValue, Needed[] Needed) pass)
+            {
+                // Only the fewest changes are tried, so now and then this takes one pass more than it has to
+                var changes = ConditionalBranch.GetChangesOrNull(toAdd.All, pass.GetValue);
+                if (changes == null) return null;
+                var getValue = ConditionalBranch.WithChanges(pass.GetValue, changes);
+                return pass.Needed.All(n => n.IsMetBy(getValue)) ? (pass.Base, getValue, pass.Needed.Append(toAdd).ToArray()) : null;
             }
         }
-        return changesByPass.Select(WithChanges).ToArray();
-
-        Func<string, bool> WithChanges(HashSet<string> changes) => ConditionalPasses.WithChanges(mainValues, changes);
+        return created.Select(c => c.Base.WithValues(c.GetValue, sources));
     }
 
     /// <summary>
-    /// Code that's repeated for some branch, since an <c>#If</c> covers part of it, can contain others that none of its passes turned on. This adds the passes for those.
+    /// Code that's repeated for some branch, since an <c>#If</c> covers part of it, can contain others that none of its passes turned on.
+    /// And code outside any can be converted differently when several changed at once. This adds the passes for those.
     /// </summary>
-    /// <returns>Whether any were added</returns>
-    public bool TryAddPasses(DocumentId sourceId, IEnumerable<ConditionalMerger.MissingBranch> missing)
+    /// <returns>Whether any were added, and whether there are too many to add them all</returns>
+    public (bool IsAdded, bool IsIncomplete) TryAddPasses(DocumentId sourceId, IEnumerable<ConditionalMerger.MissingBranch> missing)
     {
-        const int maxPasses = 20;
-        int before = _passes.Count;
-        foreach (var (pass, branch, within) in missing) {
-            if (GetDistinctPasses(sourceId).Count >= maxPasses) break;
-            if (GetDistinctPasses(sourceId).Any(p => IsSuitable(_passes[p].GetValue))) continue;
-            if (GetChangesOrNull(branch, _passes[pass].GetValue, IsSuitable) is { } changes) _passes.Add(_passes[pass].WithValues(WithChanges(_passes[pass].GetValue, changes), _sources, sourceId));
-
-            bool IsSuitable(Func<string, bool> getValue) => within.Append(branch).All(b => b.IsActive(getValue));
-        }
-        return _passes.Count > before;
-    }
-
-    private static Func<string, bool> WithChanges(Func<string, bool> getValue, HashSet<string> changes) => name => getValue(name) != changes.Contains(name);
-
-    /// <returns>The fewest variables of the branch to change, or null if none will do, e.g. for a second branch with the same condition</returns>
-    private static HashSet<string> GetChangesOrNull(ConditionalBranch branch, Func<string, bool> getValue, Func<Func<string, bool>, bool> isSuitable)
-    {
-        var variables = branch.GetVariables().Distinct(StringComparer.OrdinalIgnoreCase).Take(12).ToArray();
-        return Enumerable.Range(0, 1 << variables.Length).Select(bits => new HashSet<string>(variables.Where((_, i) => (bits >> i & 1) == 1), StringComparer.OrdinalIgnoreCase))
-            .OrderBy(s => s.Count).FirstOrDefault(changes => isSuitable(WithChanges(getValue, changes)));
+        const int maxPasses = 30;
+        var existing = GetDistinctPasses(sourceId);
+        var needed = missing.Select(m => new Needed(sourceId, m.Branch, m.Within, new[] { _passes[m.Pass] })).Where(n => !existing.Any(p => n.IsMetBy(_passes[p].GetValue) && (!IsForLiteral(sourceId, p) || n.All.Any(b => b.IsForLiteral))));
+        var toAdd = GetPassesFor(needed, _sources).Select(p => p with { OnlyFor = sourceId }).ToArray();
+        int room = Math.Max(0, maxPasses - existing.Count);
+        _passes.AddRange(toAdd.Take(room));
+        return (toAdd.Any() && room > 0, toAdd.Length > room);
     }
 
     public bool HasBranches(DocumentId sourceId) => _sources.ContainsKey(sourceId);
@@ -140,10 +137,13 @@ internal sealed class ConditionalPasses
     private IEnumerable<ConditionalBranch> GetActive(DocumentId sourceId, int pass) => GetActive(_sources[sourceId], _passes[pass]);
     private static IEnumerable<ConditionalBranch> GetActive(ConditionalSource source, Pass pass) => source.Branches.Where(b => b.IsActive(pass.GetValue));
 
+    /// <summary>Whether it turns on an <c>#If False</c></summary>
+    private bool IsForLiteral(DocumentId sourceId, int pass) => GetActive(sourceId, pass).Any(b => b.IsForLiteral);
+
     public (SyntaxNode Root, IReadOnlyCollection<ConditionalMerger.MissingBranch> Missing) Merge(DocumentId sourceId, IReadOnlyDictionary<int, SyntaxNode> convertedByPass)
     {
         var passesByBranch = _sources[sourceId].Branches.ToDictionary(b => b, b => convertedByPass.Keys.Where(pass => b.IsActive(_passes[pass].GetValue)).ToArray());
-        var merger = new ConditionalMerger(passesByBranch);
+        var merger = new ConditionalMerger(passesByBranch, convertedByPass.Keys.Where(pass => IsForLiteral(sourceId, pass)).ToArray());
         return (SyntaxFactory.ParseCompilationUnit(LineMarker.Remove(merger.Merge(convertedByPass)), options: GetParseOptions(0)), merger.Missing);
     }
 
@@ -171,7 +171,7 @@ internal sealed class ConditionalPasses
     {
         foreach (var branch in _sources[sourceId].Branches.Where(b => b.Condition != null)) {
             string condition = branch.Condition.CSharp;
-            string negated = condition.Contains(' ') ? $"!({condition})" : $"!{condition}";
+            string negated = condition.Contains(' ') ? $"!({condition})" : condition[0] == '!' ? condition.Substring(1) : $"!{condition}";
             text = Regex.Replace(text, $@"#if {branch.Symbol}([^\r\n]*\r?\n)[ \t]*#else\r?\n", $"#if {negated}$1").Replace(branch.Symbol, condition);
         }
         return SyntaxFactory.ParseCompilationUnit(_sources[sourceId].Definitions + text, options: FinalParseOptions);

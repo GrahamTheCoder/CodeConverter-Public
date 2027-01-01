@@ -9,6 +9,10 @@ namespace ICSharpCode.CodeConverter.CSharp.ConditionalCompilation;
 internal sealed record Condition(string CSharp, IReadOnlyDictionary<string, string> Variables, Func<Func<string, bool>, bool> Evaluate, string Unsupported = null)
 {
     private const string FixedPrefix = "fixed:";
+    private const string LiteralPrefix = FixedPrefix + "literal:";
+
+    /// <summary>For the whole of a condition such as <c>False</c>, so that a pass can convert the code as if it were <c>True</c></summary>
+    public static bool IsLiteral(string variable) => variable.StartsWith(LiteralPrefix, StringComparison.Ordinal);
 
     public static bool IsFixed(string variable) => variable.StartsWith(FixedPrefix, StringComparison.Ordinal);
 
@@ -20,6 +24,7 @@ internal sealed record Condition(string CSharp, IReadOnlyDictionary<string, stri
         bool isUnsupported = false;
         var expression = SyntaxFactory.ParseExpression(text);
         var condition = Convert(expression);
+        if (!condition.Variables.Any()) return Fixed(expression, LiteralPrefix);
         // VB's operators are bitwise, e.g. Not 3 is still true
         if (condition.Evaluate(variable => evaluateVb(condition.Variables[variable])) != evaluateVb(text)) (condition, isUnsupported) = (Fixed(expression), true);
         return isUnsupported ? condition with { Unsupported = text } : condition;
@@ -30,7 +35,8 @@ internal sealed record Condition(string CSharp, IReadOnlyDictionary<string, stri
                 case IdentifierNameSyntax name when getConstant(name.Identifier.ValueText) is { } constant:
                     return new(constant.CSharp, new Dictionary<string, string> { [constant.Variable] = name.Identifier.ValueText }, getValue => getValue(constant.Variable));
                 case LiteralExpressionSyntax:
-                    return Fixed(node);
+                    bool value = evaluateVb(node.ToString());
+                    return new(value ? "true" : "false", new Dictionary<string, string>(), _ => value);
                 case ParenthesizedExpressionSyntax p:
                     return Combine(x => $"({x})", x => x, Convert(p.Expression));
                 case UnaryExpressionSyntax u when u.IsKind(SyntaxKind.NotExpression):
@@ -49,9 +55,9 @@ internal sealed record Condition(string CSharp, IReadOnlyDictionary<string, stri
             }
         }
 
-        Condition Fixed(ExpressionSyntax node)
+        Condition Fixed(ExpressionSyntax node, string prefix = FixedPrefix)
         {
-            string variable = $"{FixedPrefix}{id}:{node.SpanStart}";
+            string variable = $"{prefix}{id}:{node.SpanStart}";
             return new(evaluateVb(node.ToString()) ? "true" : "false", new Dictionary<string, string> { [variable] = node.ToString() }, getValue => getValue(variable));
         }
 

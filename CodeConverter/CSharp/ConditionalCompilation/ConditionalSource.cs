@@ -9,6 +9,7 @@ namespace ICSharpCode.CodeConverter.CSharp.ConditionalCompilation;
 /// </summary>
 internal sealed class ConditionalSource
 {
+    private static readonly Regex DirectiveRegex = new(@"^\s*#\s*[a-z]", RegexOptions.IgnoreCase);
     private static readonly Regex ConstRegex = new(@"^\s*#\s*Const\s+(?<name>\w+)\s*=(?<value>[^']*)('(?<comment>.*))?", RegexOptions.IgnoreCase);
     private static readonly Regex RegionRegex = new(@"^\s*#\s*(Region\s+""(?<name>.*)""|End\s+Region\b)", RegexOptions.IgnoreCase);
 
@@ -41,11 +42,21 @@ internal sealed class ConditionalSource
 
         Definitions = string.Concat(_constLines.Where(c => GetConstant(c.Key, _lines.Length) != null).Select(c => GetDefinition(c.Key, c.First())));
 
+        var values = GetValues(parseOptions).GroupBy(v => v.Key, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().Value, StringComparer.OrdinalIgnoreCase);
+        foreach (var branch in Branches) branch.SetWhatTurnsItOn(v => values[v]);
+        foreach (var branch in Branches.Where(b => b.IsForLiteral && b.CanBeActive)) {
+            var changes = ConditionalBranch.GetChangesOrNull(new[] { branch }, v => values[v]);
+            branch.IsCode = CountErrors(ConditionalBranch.WithChanges(v => values[v], changes)) <= CountErrors(v => values[v]);
+        }
+
+        int CountErrors(Func<string, bool> getValue) =>
+            SyntaxFactory.ParseCompilationUnit(GetText(getValue).ToString(), options: parseOptions).GetDiagnostics().Count(d => d.Severity == DiagnosticSeverity.Error);
+
         string GetDefinition(string name, int line)
         {
             var match = ConstRegex.Match(_lines[line]);
             var value = Condition.Parse(match.Groups["value"].Value.Trim(), vb => Evaluate(vb, line, parseOptions), n => GetConstant(n, line), $"{index}:{line}");
-            string comment = ConditionalBranch.ToCSharpComment(match.Groups["comment"].Value.TrimEnd());
+            string comment = ConditionalBranch.ToCSharpComment(value.Unsupported ?? "") + ConditionalBranch.ToCSharpComment(match.Groups["comment"].Value.TrimEnd());
             bool isFixed = value.Unsupported != null || value.Variables.Keys.All(Condition.IsFixed);
             return isFixed ? $"#{(Evaluate(name, _lines.Length, parseOptions) ? "define" : "undef")} {name}{comment}\r\n"
                 : $"#if {value.CSharp}{comment}\r\n#define {name}\r\n#else\r\n#undef {name}\r\n#endif\r\n";
@@ -78,7 +89,8 @@ internal sealed class ConditionalSource
         return source.Branches.Any() ? source : null;
     }
 
-    private static bool IsDirective(string line) => line.TrimStart().StartsWith("#", StringComparison.Ordinal);
+    /// <remarks>A date also starts with #</remarks>
+    private static bool IsDirective(string line) => DirectiveRegex.IsMatch(line);
 
     /// <summary>The value of every variable its conditions use</summary>
     public IEnumerable<KeyValuePair<string, bool>> GetValues(VisualBasicParseOptions parseOptions) =>
@@ -98,6 +110,7 @@ internal sealed class ConditionalSource
         for (int i = 0; i < line; i++) {
             if (ConditionalBranch.GetKind(_lines[i]) is not { } kind) continue;
             if (kind == "if") open.Push(new List<int>());
+            else if (!open.Any()) continue;
             if (kind == "endif") open.Pop();
             else open.Peek().Add(i);
         }
@@ -117,7 +130,7 @@ internal sealed class ConditionalSource
     {
         var inactive = Branches.Where(b => !b.IsActive(getValue)).ToArray();
         var text = _text.WithChanges(_text.Lines.Where(l => _directiveLines.Contains(l.LineNumber) || inactive.Any(b => b.Contains(l.LineNumber)))
-            .Select(l => new TextChange(l.Span, "'" + LineMarker.Skipped(l.LineNumber))));
+            .Select(l => new TextChange(l.Span, "'" + (IsNeverCode(l) ? LineMarker.Comment(l.LineNumber) + l.ToString().Trim() : LineMarker.Skipped(l.LineNumber)))));
 
         var root = SyntaxFactory.ParseCompilationUnit(text.ToString(), options: _parseOptions);
         var withinTokens = new HashSet<int>(GetLinesWithinTokens(root));
@@ -127,6 +140,8 @@ internal sealed class ConditionalSource
             .Select(c => new TextChange(new TextSpan(c.Trivia.SpanStart, c.Trivia.ToString().StartsWith("REM", StringComparison.OrdinalIgnoreCase) ? 3 : 1), "'" + LineMarker.Comment(c.Line.LineNumber)));
         return text.WithChanges(directives.Concat(comments).OrderBy(x => x.Span.Start));
     }
+
+    private bool IsNeverCode(TextLine line) => !_directiveLines.Contains(line.LineNumber) && line.ToString().Trim() != "" && Branches.Any(b => b.Contains(line.LineNumber) && !b.CanBeActive);
 
     /// <returns>A comment for one that C# has no equivalent of, e.g. <c>#Disable Warning BC42024</c></returns>
     private static string GetMarkedDirective(string directive, int line)

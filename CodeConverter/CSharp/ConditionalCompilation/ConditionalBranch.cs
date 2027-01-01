@@ -34,8 +34,35 @@ internal sealed class ConditionalBranch
     public IEnumerable<string> GetVariables() =>
         Siblings.Where(s => s.Condition != null).SelectMany(s => s.Condition.Variables.Keys).Concat(Parent?.GetVariables() ?? Enumerable.Empty<string>());
 
-    /// <summary>Whether the C# has a fixed value in place of part of the condition, so that no configuration changes it</summary>
-    public bool IsFixed => GetVariables().Any(Condition.IsFixed);
+    /// <summary>Whether the C# has a fixed value in place of part of the condition, so that no configuration turns it on</summary>
+    public bool IsFixed { get; private set; }
+
+    /// <summary>False for a second branch with the same condition, or if it <see cref="IsCode">isn't code</see></summary>
+    public bool CanBeActive => IsCode && Parent?.CanBeActive != false && (_canBeActive ??= GetChangesOrNull(new[] { this }, _ => false) != null);
+    private bool? _canBeActive;
+    /// <summary>What's within an <c>#If False</c> can be any text</summary>
+    public bool IsCode { get; set; } = true;
+    /// <summary>Whether it's only turned on by converting an <c>#If False</c> as if it were <c>True</c></summary>
+    public bool IsForLiteral { get; private set; }
+
+    public void SetWhatTurnsItOn(Func<string, bool> getValue)
+    {
+        IsForLiteral = NeedsAny(Condition.IsLiteral);
+        IsFixed = NeedsAny(Condition.IsFixed);
+
+        bool NeedsAny(Func<string, bool> isKind) => GetVariables().Any(isKind) && GetChangesOrNull(new[] { this }, getValue, v => !isKind(v)) == null;
+    }
+
+    /// <returns>The fewest variables to change so that all of the branches are turned on, or null if none will do</returns>
+    public static HashSet<string> GetChangesOrNull(IReadOnlyCollection<ConditionalBranch> branches, Func<string, bool> getValue, Func<string, bool> canChange = null)
+    {
+        var variables = branches.Where(b => !b.IsActive(getValue)).Concat(branches).SelectMany(b => b.GetVariables()).Where(canChange ?? (_ => true)).Distinct(StringComparer.OrdinalIgnoreCase).Take(12).ToArray();
+        return Enumerable.Range(0, 1 << variables.Length).Select(bits => new HashSet<string>(variables.Where((_, i) => (bits >> i & 1) == 1), StringComparer.OrdinalIgnoreCase))
+            .OrderBy(s => s.Count).FirstOrDefault(changes => WithChanges(getValue, changes) is var changed && branches.All(b => b.IsActive(changed)));
+    }
+
+    public static Func<string, bool> WithChanges(Func<string, bool> getValue, HashSet<string> changes) =>
+        changes.Count == 0 ? getValue : name => getValue(name) != changes.Contains(name);
 
     public bool Contains(int line) => StartLine < line && line < EndLine;
 
