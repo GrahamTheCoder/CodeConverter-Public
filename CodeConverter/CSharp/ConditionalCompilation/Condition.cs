@@ -4,11 +4,13 @@ using Microsoft.CodeAnalysis.VisualBasic.Syntax;
 namespace ICSharpCode.CodeConverter.CSharp.ConditionalCompilation;
 
 /// <param name="CSharp">The equivalent condition</param>
-/// <param name="Variables">The names of constants, and a <see cref="FixedPrefix">fixed</see> one for anything whose value no configuration changes</param>
-/// <param name="Unsupported">The VB, if part of it has no equivalent, e.g. <c>_MyType = "WindowsForms"</c>, so just has its current value in <paramref name="CSharp"/></param>
-internal sealed record Condition(string CSharp, IReadOnlyCollection<string> Variables, Func<Func<string, bool>, bool> Evaluate, string Unsupported = null)
+/// <param name="Variables">The VB for each: the constants, and a <see cref="IsFixed">fixed</see> one for anything that just has its current value in <paramref name="CSharp"/></param>
+/// <param name="Unsupported">The VB, if part of it has no equivalent, e.g. <c>_MyType = "WindowsForms"</c></param>
+internal sealed record Condition(string CSharp, IReadOnlyDictionary<string, string> Variables, Func<Func<string, bool>, bool> Evaluate, string Unsupported = null)
 {
-    public const string FixedPrefix = "fixed:";
+    private const string FixedPrefix = "fixed:";
+
+    public static bool IsFixed(string variable) => variable.StartsWith(FixedPrefix, StringComparison.Ordinal);
 
     /// <param name="evaluateVb">Evaluates an expression with the current constants</param>
     /// <param name="getVariable">The variable for the name of a constant</param>
@@ -24,7 +26,7 @@ internal sealed record Condition(string CSharp, IReadOnlyCollection<string> Vari
             switch (node) {
                 case IdentifierNameSyntax name:
                     string variable = getVariable(name.Identifier.ValueText);
-                    return new(name.Identifier.ValueText, new[] { variable }, getValue => getValue(variable));
+                    return new(name.Identifier.ValueText, new Dictionary<string, string> { [variable] = name.Identifier.ValueText }, getValue => getValue(variable));
                 case LiteralExpressionSyntax:
                     return Fixed(node);
                 case ParenthesizedExpressionSyntax p:
@@ -47,15 +49,14 @@ internal sealed record Condition(string CSharp, IReadOnlyCollection<string> Vari
 
         Condition Fixed(ExpressionSyntax node)
         {
-            bool value = evaluateVb(node.ToString());
-            string variable = $"{FixedPrefix}{value}:{id}:{node.SpanStart}";
-            return new(value ? "true" : "false", new[] { variable }, getValue => getValue(variable));
+            string variable = $"{FixedPrefix}{id}:{node.SpanStart}";
+            return new(evaluateVb(node.ToString()) ? "true" : "false", new Dictionary<string, string> { [variable] = node.ToString() }, getValue => getValue(variable));
         }
 
         Condition CombineBinary(BinaryExpressionSyntax node, string csOperator, Func<bool, bool, bool> evaluate)
         {
             var (left, right) = (Convert(node.Left), Convert(node.Right));
-            return new($"{Operand(node.Left, left)} {csOperator} {Operand(node.Right, right)}", left.Variables.Concat(right.Variables).ToArray(), getValue => evaluate(left.Evaluate(getValue), right.Evaluate(getValue)));
+            return new($"{Operand(node.Left, left)} {csOperator} {Operand(node.Right, right)}", left.Variables.Concat(right.Variables).GroupBy(v => v.Key).ToDictionary(g => g.Key, g => g.First().Value), getValue => evaluate(left.Evaluate(getValue), right.Evaluate(getValue)));
 
             // Precedence differs, e.g. for Xor and for Not
             string Operand(ExpressionSyntax vb, Condition cs) => vb is BinaryExpressionSyntax && !vb.IsKind(node.Kind()) ? $"({cs.CSharp})" : cs.CSharp;

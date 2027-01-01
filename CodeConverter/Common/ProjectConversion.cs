@@ -213,7 +213,7 @@ public class ProjectConversion
 
     /// <remarks>A selection is converted with the current constants only</remarks>
     private static async Task<ConditionalPasses> CreateConditionalPassesAsync(Project project, ILanguageConversion languageConversion, CancellationToken cancellationToken) =>
-        await ConditionalPasses.CreateAsync(project, languageConversion is VBToCSConversion { ConversionOptions: not SingleConversionOptions { SelectedTextSpan.Length: > 0 } }, cancellationToken);
+        await ConditionalPasses.CreateAsync(project, languageConversion is VBToCSConversion { ConversionOptions: not SingleConversionOptions { SelectedTextSpan.Length: > 0 } }, languageConversion.ConversionOptions, cancellationToken);
 
     /// <summary>
     /// Converts documents containing #If again with other constants, and merges the results before simplification, while they can still be matched by source line
@@ -226,7 +226,7 @@ public class ProjectConversion
         for (int i = 1; i < _conditionalPasses.Projects.Count; i++) {
             var languageConversion = new VBToCSConversion { ConversionOptions = _languageConversion.ConversionOptions };
             var converter = await languageConversion.CreateProjectContentsConverterAsync(_conditionalPasses.Projects[i], progress, _cancellationToken);
-            var documents = sourceIdByPath.Values.Where(id => _conditionalPasses.GetDistinctPasses(id).Contains(i)).Select(converter.SourceProject.GetDocument).ToArray();
+            var documents = sourceIdByPath.Values.Where(id => _conditionalPasses.GetDistinctPasses(id).Contains(i)).Select(id => converter.SourceProject.GetDocument(_conditionalPasses.GetDocumentId(id, i))).ToArray();
             convertedByPass.Add(await documents.ParallelSelectAwaitAsync(d => FirstPassAsync(d, converter), Env.MaxDop, _cancellationToken).ToArraySafeAsync(_cancellationToken));
         }
         var versions = convertedByPass.SelectMany((results, pass) => results.Select(Result => (Pass: pass, Result))).ToLookup(x => x.Result.SourcePath);

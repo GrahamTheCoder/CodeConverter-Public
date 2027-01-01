@@ -1,8 +1,12 @@
-﻿using System.Text.RegularExpressions;
+﻿using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using ICSharpCode.CodeConverter.Common;
 using ICSharpCode.CodeConverter.CSharp;
 using ICSharpCode.CodeConverter.Tests.TestRunners;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.VisualBasic;
 using Xunit;
 
 namespace ICSharpCode.CodeConverter.Tests.CSharp;
@@ -330,6 +334,49 @@ public partial class Prog
 #endif
     }
 }");
+    }
+
+    [Fact]
+    public async Task Issue863_IfDirectiveWithOtherConfigurationsAsync()
+    {
+        var constants = new[] { "A", "B" }.Select(c => new KeyValuePair<string, object>(c, true));
+        var options = new TextConversionOptions(DefaultReferences.With()) {
+            ShowCompilationErrors = true,
+            GetOtherConfigurationsAsync = (project, _) => Task.FromResult<IReadOnlyCollection<Project>>(new[] { project.WithParseOptions(((VisualBasicParseOptions)project.ParseOptions).WithPreprocessorSymbols(constants)) })
+        };
+        await AssertConvertedCodeResultEqualsAsync<VBToCSConversion>(@"Public Class Prog
+#If A Then
+    Private Shared v As String = ""7""
+#Else
+    Private Shared v As Integer = 7
+#End If
+    Public Shared Sub Main()
+#If B Then
+        Dim n As Integer = v ' Only ever built with A
+#End If
+#If C Then
+        Dim m As Integer = v ' No configuration has C, so the first one's constants apply
+#End If
+    End Sub
+End Class", @"using Microsoft.VisualBasic.CompilerServices; // Install-Package Microsoft.VisualBasic
+
+public partial class Prog
+{
+#if A
+    private static string v = ""7"";
+#else
+    private static int v = 7;
+#endif
+    public static void Main()
+    {
+#if B
+        int n = Conversions.ToInteger(v); // Only ever built with A
+#endif
+#if C
+        int m = v; // No configuration has C, so the first one's constants apply
+#endif
+    }
+}", options);
     }
 
     [Fact]

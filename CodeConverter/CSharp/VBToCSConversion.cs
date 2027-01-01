@@ -151,7 +151,7 @@ public class VBToCSConversion : ILanguageConversion
 
         if (defineConstants != null) {
             // CS uses semi-colon as separator, VB uses comma
-            var values = defineConstants.Value.Split(new[] { "," }, StringSplitOptions.RemoveEmptyEntries).ToList();
+            var values = defineConstants.Value.Split(new[] { "," }, StringSplitOptions.RemoveEmptyEntries).Select(WithoutValue).Where(v => v != null).ToList();
 
             // DefineDebug and DefineTrace are ignored in CS
             if (shouldDefineDebug && !values.Contains("DEBUG")) {
@@ -163,6 +163,18 @@ public class VBToCSConversion : ILanguageConversion
 
             defineConstants.Value = string.Join(";", values);
         }
+    }
+
+    /// <summary>
+    /// In C# a constant is just defined or not, and one given a value is ignored
+    /// </summary>
+    private static string WithoutValue(string vbConstant)
+    {
+        var parts = vbConstant.Split(new[] { '=' }, 2);
+        if (parts.Length == 1) return vbConstant;
+        if (int.TryParse(parts[1], out int number)) return number == 0 ? null : parts[0].Trim();
+        if (bool.TryParse(parts[1], out bool value)) return value ? parts[0].Trim() : null;
+        return vbConstant;
     }
 
     private static void TweakOutputPath(XElement propertyGroup, XNamespace xmlNs)

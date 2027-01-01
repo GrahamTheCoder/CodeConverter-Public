@@ -194,7 +194,7 @@ internal sealed class ConditionalMerger
     private IReadOnlyList<ConditionalBranch> GetPathOrNull(Lines? lines, int[] wanted, int[] passes)
     {
         var path = new List<ConditionalBranch>();
-        var suitable = _passesByBranch.Keys.Where(b => wanted.All(_passesByBranch[b].Contains)).ToArray();
+        var suitable = _passesByBranch.Keys.Where(b => wanted.All(_passesByBranch[b].Contains)).OrderBy(b => b.IsFixed).ToArray();
         foreach (var branch in suitable.Where(b => lines is { } l && b.Contains(l.Start) && b.Contains(l.End))) Narrow(branch);
         if (passes.Length > wanted.Length && suitable.FirstOrDefault(b => _passesByBranch[b].Intersect(passes).Count() == wanted.Length) is { } exact) Narrow(exact);
         foreach (var branch in suitable) Narrow(branch);

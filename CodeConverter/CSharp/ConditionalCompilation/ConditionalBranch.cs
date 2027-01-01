@@ -32,7 +32,10 @@ internal sealed class ConditionalBranch
         Parent?.IsActive(getValue) != false && Siblings.First(s => s.Condition == null || s.Condition.Evaluate(getValue)) == this;
 
     public IEnumerable<string> GetVariables() =>
-        Siblings.Where(s => s.Condition != null).SelectMany(s => s.Condition.Variables).Concat(Parent?.GetVariables() ?? Enumerable.Empty<string>());
+        Siblings.Where(s => s.Condition != null).SelectMany(s => s.Condition.Variables.Keys).Concat(Parent?.GetVariables() ?? Enumerable.Empty<string>());
+
+    /// <summary>Whether the C# has a fixed value in place of part of the condition, so that no configuration changes it</summary>
+    public bool IsFixed => GetVariables().Any(Condition.IsFixed);
 
     public bool Contains(int line) => StartLine < line && line < EndLine;
 
