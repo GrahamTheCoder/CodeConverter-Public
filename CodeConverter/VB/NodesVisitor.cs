@@ -1867,17 +1867,27 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
 
     /// <summary>
     /// VB has no unchecked cast, so a constant that C# wraps to fit an integer or enum, e.g. <c>unchecked((int)0xFFCFCFCF)</c>, is replaced by the result.
-    /// That can stay in hex or binary if only its sign changes: VB reads <c>&amp;HFFCFCFCF</c> as a negative Integer.
+    /// A negative one is in hex (or binary, if it was), e.g. VB reads <c>&amp;HFFCFCFCF</c> as a negative Integer. In decimal, members couldn't be accessed on it without parentheses, which the simplifier removes.
     /// </summary>
     private ExpressionSyntax GetWrappedConstantOrNull(CSSyntax.CastExpressionSyntax node)
     {
+        if (!_semanticModel.GetTypeInfo(node.Expression).Type.IsIntegralOrEnumType() || !_semanticModel.GetTypeInfo(node).Type.IsIntegralOrEnumType()) return null;
         var (source, result) = (_semanticModel.GetConstantValue(node.Expression).Value, _semanticModel.GetConstantValue(node).Value);
-        if (!_semanticModel.GetTypeInfo(node.Expression).Type.IsIntegralOrEnumType() || !_semanticModel.GetTypeInfo(node).Type.IsIntegralOrEnumType() ||
-            source == null || result == null || Convert.ToDecimal(source) == Convert.ToDecimal(result)) return null;
-        string bits = node.Expression is CSSyntax.LiteralExpressionSyntax { Token.Text: var text } && text.StartsWith("0", StringComparison.Ordinal) && (source, result) is (uint, int) or (ulong, long)
-            ? text.TrimEnd('u', 'U', 'l', 'L')
-            : null;
-        return _commonConversions.Literal(result, bits);
+        if (source == null || result == null || Convert.ToDecimal(source) == Convert.ToDecimal(result)) return null;
+        string hexOrBinaryText = result switch {
+            int when source is uint && IsHexOrBinary(node.Expression, out var text) => text,
+            long when source is ulong && IsHexOrBinary(node.Expression, out var text) => text,
+            int and < 0 => $"0x{result:X}",
+            long and < 0 => $"0x{result:X}",
+            _ => null
+        };
+        return _commonConversions.Literal(result, hexOrBinaryText);
+    }
+
+    private static bool IsHexOrBinary(CSSyntax.ExpressionSyntax node, out string textWithoutSuffix)
+    {
+        textWithoutSuffix = (node as CSSyntax.LiteralExpressionSyntax)?.Token.Text.TrimEnd('u', 'U', 'l', 'L');
+        return textWithoutSuffix?.StartsWith("0", StringComparison.Ordinal) == true;
     }
 
     /// <remarks>

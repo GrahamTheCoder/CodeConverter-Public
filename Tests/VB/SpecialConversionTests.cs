@@ -16,12 +16,14 @@ public class SpecialConversionTests : ConverterTestBase
     private const int FnvOffset = unchecked((int)2166136261);
     private const byte AllBits = unchecked((byte)-1);
     private const ulong Max = unchecked((ulong)-1L);
+    private object boxedLong = unchecked((long)ulong.MaxValue);
     private System.DayOfWeek day = unchecked((System.DayOfWeek)0xFFFFFFFF);
 }", @"Friend Partial Class TestClass
     Private Const GENERIC_READ As Integer = &H80000000
-    Private Const FnvOffset As Integer = -2128831035
+    Private Const FnvOffset As Integer = &H811C9DC5
     Private Const AllBits As Byte = 255
     Private Const Max As ULong = 18446744073709551615UL
+    Private boxedLong As Object = &HFFFFFFFFFFFFFFFF
     Private day As DayOfWeek = &HFFFFFFFF
 End Class");
     }

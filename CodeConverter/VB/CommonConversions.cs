@@ -635,7 +635,7 @@ internal class CommonConversions
         if (value is bool)
             return (ExpressionSyntax)((bool)value ? generator.TrueLiteralExpression() : generator.FalseLiteralExpression());
 
-        valueText = valueText != null ? ConvertNumericLiteralValueText(valueText,value) : value is ulong ? value + "UL" : value.ToString();
+        valueText = valueText != null ? ConvertNumericLiteralValueText(valueText,value) : value + (value is long ? "L" : value is ulong ? "UL" : "");
 
         if (value is byte)
             return SyntaxFactory.LiteralExpression(SyntaxKind.NumericLiteralExpression, SyntaxFactory.Literal(valueText, (byte)value));
