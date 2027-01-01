@@ -1149,13 +1149,13 @@ internal partial class TestClass
     {
         ;
 #error Cannot convert OnErrorGoToStatementSyntax - see comment for details
-    /* Cannot convert OnErrorGoToStatementSyntax, CONVERSION ERROR: Conversion for OnErrorGoToLabelStatement not implemented, please report this issue in 'On Error GoTo Failed' at character 1662
+        /* Cannot convert OnErrorGoToStatementSyntax, CONVERSION ERROR: Conversion for OnErrorGoToLabelStatement not implemented, please report this issue in 'On Error GoTo Failed' at character 1662
 
 
-    Input:
-            On Error GoTo Failed
+        Input:
+                On Error GoTo Failed
 
-     */
+         */
     Again:
         ;
 
