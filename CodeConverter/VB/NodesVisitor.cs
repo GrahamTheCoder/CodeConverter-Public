@@ -1451,15 +1451,12 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
         }
         var kind = CS.CSharpExtensions.Kind(node).ConvertToken(TokenContext.Local);
         if (node.IsKind(CS.SyntaxKind.AndAssignmentExpression, CS.SyntaxKind.OrAssignmentExpression, CS.SyntaxKind.ExclusiveOrAssignmentExpression, CS.SyntaxKind.ModuloAssignmentExpression)) {
-            return SyntaxFactory.SimpleAssignmentStatement(
-                left,
-                SyntaxFactory.BinaryExpression(
-                    kind,
-                    left,
-                    SyntaxFactory.Token(kind.GetExpressionOperatorTokenKind()),
-                    right
-                )
-            );
+            return SyntaxFactory.SimpleAssignmentStatement(left, VBUtil.CreateBinaryExpression(kind, left, right));
+        }
+        if (kind == SyntaxKind.DivideAssignmentStatement && _semanticModel.GetOperation(node) is ICompoundAssignmentOperation { OperatorMethod: null } division &&
+            IsIntegral(division.Target) && IsIntegral(division.Value)) {
+            kind = SyntaxKind.IntegerDivideAssignmentStatement;
+            right = WithULongConversion(node.Right, right);
         }
         return SyntaxFactory.AssignmentStatement(
             kind,
@@ -1790,17 +1787,37 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
                 vbRight = InvokeMember(vbRight, nameof(ToString));
             }
         }
-        return SyntaxFactory.BinaryExpression(
-            kind,
-            vbLeft,
-            SyntaxFactory.Token(kind.GetExpressionOperatorTokenKind()),
-            vbRight
-        );
+        if (_semanticModel.GetOperation(node) is IBinaryOperation { OperatorMethod: null } operation && IsIntegral(operation)) {
+            if (kind == SyntaxKind.DivideExpression) {
+                kind = SyntaxKind.IntegerDivideExpression;
+                vbLeft = WithULongConversion(node.Left, vbLeft);
+                vbRight = WithULongConversion(node.Right, vbRight);
+            }
+            // C# promotes these to int, VB's result has the type of the operands (for a shift, of the left one), so can overflow
+            if (IsNarrowerThanInteger(leftTypeInfo.Type) && (IsNarrowerThanInteger(rightTypeInfo.Type) || node.IsKind(CS.SyntaxKind.LeftShiftExpression, CS.SyntaxKind.RightShiftExpression))) {
+                vbLeft = SyntaxFactory.PredefinedCastExpression(SyntaxFactory.Token(SyntaxKind.CIntKeyword), vbLeft);
+            }
+        }
+        return VBUtil.CreateBinaryExpression(kind, vbLeft, vbRight);
     }
+
+    /// <summary>VB divides a ULong by a signed integer as Long, which a large ULong overflows</summary>
+    private ExpressionSyntax WithULongConversion(CSSyntax.ExpressionSyntax node, ExpressionSyntax converted)
+    {
+        var typeInfo = _semanticModel.GetTypeInfo(node);
+        return typeInfo.ConvertedType?.SpecialType == SpecialType.System_UInt64 && typeInfo.Type?.SpecialType != SpecialType.System_UInt64
+            ? SyntaxFactory.PredefinedCastExpression(SyntaxFactory.Token(SyntaxKind.CULngKeyword), converted)
+            : converted;
+    }
+
+    private static bool IsIntegral(IOperation operation) => (operation.Type.GetNullableUnderlyingType() ?? operation.Type).IsIntegralType();
+
+    private static bool IsNarrowerThanInteger(ITypeSymbol type) =>
+        type?.SpecialType is SpecialType.System_SByte or SpecialType.System_Byte or SpecialType.System_Int16 or SpecialType.System_UInt16;
 
     private static InvocationExpressionSyntax InvokeMember(ExpressionSyntax vbLeft, string memberName)
     {
-        var maes = SyntaxFactory.MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, vbLeft, SyntaxFactory.Token(SyntaxKind.DotToken), SyntaxFactory.IdentifierName(memberName));
+        var maes = SyntaxFactory.MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, vbLeft.ParenthesizeOperator(), SyntaxFactory.Token(SyntaxKind.DotToken), SyntaxFactory.IdentifierName(memberName));
         return SyntaxFactory.InvocationExpression(maes, SyntaxFactory.ArgumentList());
     }
 

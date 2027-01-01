@@ -1,9 +1,47 @@
 ﻿using Microsoft.CodeAnalysis.VisualBasic;
+using Microsoft.CodeAnalysis.VisualBasic.Syntax;
 
 namespace ICSharpCode.CodeConverter.Util;
 
 internal static class VBUtil
 {
+    /// <summary>
+    /// Keeps the operands together by adding parentheses where VB's precedence needs them. It differs from C#'s, e.g. VB evaluates <c>a \ b * c</c> as <c>a \ (b * c)</c>
+    /// </summary>
+    public static BinaryExpressionSyntax CreateBinaryExpression(SyntaxKind kind, ExpressionSyntax left, ExpressionSyntax right)
+    {
+        int precedence = GetPrecedence(kind);
+        return SyntaxFactory.BinaryExpression(kind,
+            left.ParenthesizeBelow(precedence),
+            SyntaxFactory.Token(kind.GetExpressionOperatorTokenKind()),
+            right.ParenthesizeBelow(precedence + 1));
+    }
+
+    /// <summary>Adds the parentheses needed to access a member of an operator's result</summary>
+    public static ExpressionSyntax ParenthesizeOperator(this ExpressionSyntax expression) => expression.ParenthesizeBelow(int.MaxValue);
+
+    private static ExpressionSyntax ParenthesizeBelow(this ExpressionSyntax expression, int precedence) =>
+        GetPrecedence(expression.Kind()) < precedence ? SyntaxFactory.ParenthesizedExpression(expression) : expression;
+
+    /// <remarks>https://learn.microsoft.com/dotnet/visual-basic/language-reference/operators/operator-precedence</remarks>
+    private static int GetPrecedence(SyntaxKind kind) =>
+        kind switch {
+            SyntaxKind.ExclusiveOrExpression => 0,
+            SyntaxKind.OrExpression or SyntaxKind.OrElseExpression => 1,
+            SyntaxKind.AndExpression or SyntaxKind.AndAlsoExpression => 2,
+            SyntaxKind.NotExpression => 3,
+            SyntaxKind.EqualsExpression or SyntaxKind.NotEqualsExpression or SyntaxKind.LessThanExpression or SyntaxKind.LessThanOrEqualExpression
+                or SyntaxKind.GreaterThanExpression or SyntaxKind.GreaterThanOrEqualExpression or SyntaxKind.IsExpression or SyntaxKind.IsNotExpression
+                or SyntaxKind.TypeOfIsExpression or SyntaxKind.TypeOfIsNotExpression => 4,
+            SyntaxKind.LeftShiftExpression or SyntaxKind.RightShiftExpression => 5,
+            SyntaxKind.ConcatenateExpression => 6,
+            SyntaxKind.AddExpression or SyntaxKind.SubtractExpression => 7,
+            SyntaxKind.ModuloExpression => 8,
+            SyntaxKind.IntegerDivideExpression => 9,
+            SyntaxKind.MultiplyExpression or SyntaxKind.DivideExpression => 10,
+            _ => int.MaxValue
+        };
+
     public static SyntaxKind GetExpressionOperatorTokenKind(this SyntaxKind op)
     {
         return op switch {
@@ -36,6 +74,7 @@ internal static class VBUtil
             SyntaxKind.ConcatenateAssignmentStatement => SyntaxKind.AmpersandEqualsToken,
             SyntaxKind.MultiplyAssignmentStatement => SyntaxKind.AsteriskEqualsToken,
             SyntaxKind.DivideAssignmentStatement => SyntaxKind.SlashEqualsToken,
+            SyntaxKind.IntegerDivideAssignmentStatement => SyntaxKind.BackslashEqualsToken,
             SyntaxKind.ExponentiateAssignmentStatement => SyntaxKind.CaretEqualsToken,
             // unary
             SyntaxKind.UnaryPlusExpression => SyntaxKind.PlusToken,
