@@ -23,6 +23,29 @@ public sealed class MarkupFileTests : IDisposable
     public void Dispose() => _dir.Delete(true);
 
     [Fact]
+    public async Task XamlElementNamedLikeItsClassAsync()
+    {
+        WriteFile("Main.xaml", @"<Window x:Class=""Main"" x:Name=""Main"" Title=""Main"" AutomationProperties.Name=""Main"">
+    <Border Background=""{Binding ElementName=Main, Path=Main.Color}"" Tag=""{x:Reference Main}"" Storyboard.TargetName=""Main"" x:Name=""MainBorder"" />
+</Window>");
+        WriteFile("obj/Main.g.i.vb", @"Partial Public Class Main
+    Friend WithEvents Main As Object
+End Class");
+        WriteFile("Main.xaml.vb", @"Class Main
+    Function GetMain() As Object
+        Return Main ' The element, which C# doesn't allow to have the name of its class
+    End Function
+End Class");
+
+        await ConvertProjectAsync();
+
+        Assert.Equal(@"<Window x:Class=""Root.Main"" x:Name=""MainProp"" Title=""Main"" AutomationProperties.Name=""Main"">
+    <Border Background=""{Binding ElementName=MainProp, Path=Main.Color}"" Tag=""{x:Reference MainProp}"" Storyboard.TargetName=""MainProp"" x:Name=""MainBorder"" />
+</Window>", ReadFile("Main.xaml"));
+        Assert.Contains("return this.MainProp;", ReadFile("Main.xaml.cs"));
+    }
+
+    [Fact]
     public async Task XamlAndItsCodeBehindAsync()
     {
         WriteFile("Page.xaml", @"<Page x:Class=""ns.page"" x:ClassModifier=""Friend""><Ticker x:Name=""T1"" x:FieldModifier=""Private"" /></Page>");

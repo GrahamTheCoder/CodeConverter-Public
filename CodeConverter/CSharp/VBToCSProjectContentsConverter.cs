@@ -133,17 +133,26 @@ internal class VBToCSProjectContentsConverter : IProjectContentsConverter
     }
 
     /// <summary>
+    /// Names an element, or refers to one, in an attribute or a markup extension such as <c>{Binding ElementName=Root}</c>. Not e.g. <c>AutomationProperties.Name</c>, which is text
+    /// </summary>
+    private const string ElementNameAttribute = @"(?:(?<![\w.])(?:x:)?Name|\b(?:Element|Target|Source)Name)";
+
+    /// <summary>
     /// Markup names its code-behind class. In VB, x:Class is relative to the root namespace, and case is ignored. C# needs the exact full name.
     /// </summary>
     private async Task<string> ConvertMarkupAsync(string markup, DocumentId codeBehindId)
     {
-        var vbNames = await GetTypeNamesAsync(_projectBeforeRenames.GetDocument(codeBehindId));
-        var csNames = await GetTypeNamesAsync(SourceProject.GetDocument(codeBehindId));
-        var csNameByVbName = vbNames.Zip(csNames, (vb, cs) => (vb, cs)).ToLookup(n => n.vb, n => n.cs, StringComparer.OrdinalIgnoreCase);
+        var vbTypes = await GetTypesAsync(_projectBeforeRenames.GetDocument(codeBehindId));
+        var csTypes = await GetTypesAsync(SourceProject.GetDocument(codeBehindId));
+        var types = vbTypes.Zip(csTypes, (vb, cs) => (vb, cs)).ToArray();
+        var csNameByVbName = types.ToLookup(t => t.vb.GetFullMetadataName(), t => t.cs.GetFullMetadataName(), StringComparer.OrdinalIgnoreCase);
         const string inDirective = @"<%@(?:(?!%>)[\s\S])*\s";
         string rootPrefix = string.IsNullOrEmpty(RootNamespace) ? "" : RootNamespace + ".";
 
         markup = ReplaceAttributeValue(markup, @"\sx:Class", name => csNameByVbName[rootPrefix + name].FirstOrDefault() ?? name);
+        foreach (var (vb, cs) in types.SelectMany(t => t.vb.GetMembers().Zip(t.cs.GetMembers(), (vb, cs) => (vb, cs))).Where(m => m.vb.Name != m.cs.Name)) {
+            markup = Regex.Replace(markup, $@"(?<=(?:{ElementNameAttribute}\s*=\s*[""']?|\bx:Reference\s+)){Regex.Escape(vb.Name)}(?=[""',}}\s])", cs.Name);
+        }
         markup = ReplaceAttributeValue(markup, inDirective + "Inherits", name => csNameByVbName[name].FirstOrDefault() ?? name);
         markup = ReplaceAttributeValue(markup, @"\sx:(?:Class|Field)Modifier", vbModifier => vbModifier.ToLowerInvariant().Replace("friend", "internal"));
         return ReplaceAttributeValue(markup, inDirective + "CodeBehind", path => Regex.Replace(path, @"\.vb$", ".cs", RegexOptions.IgnoreCase));
@@ -152,11 +161,11 @@ internal class VBToCSProjectContentsConverter : IProjectContentsConverter
     private static string ReplaceAttributeValue(string markup, string attributeNamePattern, Func<string, string> convert) =>
         Regex.Replace(markup, $@"(?<={attributeNamePattern}\s*=\s*([""']))[^""']*(?=\1)", m => convert(m.Value), RegexOptions.IgnoreCase);
 
-    private async Task<IEnumerable<string>> GetTypeNamesAsync(Document document)
+    private async Task<IEnumerable<INamedTypeSymbol>> GetTypesAsync(Document document)
     {
         var semanticModel = await document.GetSemanticModelAsync(_cancellationToken);
         var root = await document.GetSyntaxRootAsync(_cancellationToken);
-        return root.DescendantNodes().OfType<VBSyntax.TypeBlockSyntax>().Select(t => semanticModel.GetDeclaredSymbol(t.BlockStatement).GetFullMetadataName());
+        return root.DescendantNodes().OfType<VBSyntax.TypeBlockSyntax>().Select(t => semanticModel.GetDeclaredSymbol(t.BlockStatement));
     }
 
     private static string RebaseResxPaths(string projDirPath, string resxDirPath, string originalResx)
