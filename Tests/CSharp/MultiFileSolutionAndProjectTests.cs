@@ -35,6 +35,7 @@ public class MultiFileSolutionAndProjectTests
         await _multiFileTestFixture.ConvertProjectsWhereAsync(p => p.Name == "VbLibrary", Language.CS);
     }
 
+#if NET10_0_OR_GREATER // The .NET 8 SDK can't restore a .slnx
     [Fact]
     public async Task ConvertProjectInSlnxAsync()
     {
@@ -49,6 +50,7 @@ public class MultiFileSolutionAndProjectTests
             File.Delete(slnxPath);
         }
     }
+#endif
 
     [Fact(Skip= "Roslyn bugs mean we can't run this test: https://github.com/icsharpcode/CodeConverter/pull/1116#issuecomment-2242645546")]
     public async Task ConvertVbUsingCSharpRefReturnOnlyAsync()
