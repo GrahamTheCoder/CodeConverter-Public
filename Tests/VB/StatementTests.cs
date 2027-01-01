@@ -1079,6 +1079,9 @@ End Class");
     {
         int total = 0;
         for (int position = 0; position < text.Length && text[position] == ' '; position++) total++;
+        for (int position = 0; position < text.Length; position++) total += position;
+        for (int month = 1; month < total; month *= 2) total--;
+        for (int month = 1; month <= 12; month++) total += month;
         foreach (var part in text.Split(',')) { if (int.TryParse(part, out int day)) total += day; }
         foreach (var day in new[] { 1, 2 }) total += day;
         foreach (var year in new[] { 1, 2 }) total += year;
@@ -1095,6 +1098,18 @@ End Class");
             total += 1
             position += 1
         End While
+        For position = 0 To text.Length - 1
+            total += position
+        Next
+        Dim month = 1
+
+        While month < total
+            total -= 1
+            month *= 2
+        End While
+        For month = 1 To 12
+            total += month
+        Next
         Dim day As Integer = Nothing
 
         For Each part In text.Split("",""c)
@@ -1221,10 +1236,10 @@ End Class");
         await TestConversionCSharpToVisualBasicAsync(@"enum Month { January, December }
 class C
 {
-    int F(string[] names)
+    int F()
     {
         int n = 0;
-        foreach (var name in names) { if (System.Enum.TryParse(name, out Month month)) n++; }
+        for (var month = Month.January; month != Month.December; month++) n++;
         for (Month month = Month.January; month <= Month.December; month++) n++;
         return n;
     }
@@ -1234,13 +1249,14 @@ class C
 End Enum
 
 Friend Class C
-    Private Function F(names As String()) As Integer
+    Private Function F() As Integer
         Dim n = 0
-        Dim month As Month = Nothing
+        Dim month As Month = Month.January
 
-        For Each name In names
-            If [Enum].TryParse(name, month) Then n += 1
-        Next
+        While month <> Month.December
+            n += 1
+            month += 1
+        End While
         For month = Month.January To Month.December
             n += 1
         Next

@@ -43,15 +43,24 @@ internal static class SemanticModelSymbolSetExtensions
             .Where(loop => loop.Declaration != null && !MethodBodyExecutableStatementVisitor.IsSimpleForLoop(loop, out _))
             .ToLookup(loop => loop.Parent);
         foreach (var whileLoops in whileLoopsByScope) {
-            var hoistedNames = new HashSet<string>(whileLoops.SelectMany(loop => loop.Declaration.Variables).Select(v => v.Identifier.ValueText), StringComparer.OrdinalIgnoreCase);
+            var hoisted = whileLoops.SelectMany(loop => loop.Declaration.Variables).Select(v => (ILocalSymbol)semanticModel.GetDeclaredSymbol(v)).ToArray();
+            var namesInNestedFunctions = new HashSet<string>(whileLoops.Key.DescendantNodes().Where(n => n is CSSyntax.AnonymousFunctionExpressionSyntax or CSSyntax.LocalFunctionStatementSyntax or CSSyntax.QueryExpressionSyntax)
+                .SelectMany(n => n.DescendantTokens()).Select(t => t.ValueText));
             // Other names are only here so that a new name doesn't clash with them
-            yield return whileLoops.Key.DescendantNodes().Select(n => semanticModel.GetDeclaredSymbol(n))
+            yield return whileLoops.Key.DescendantNodes().Where(n => !CanShareHoistedVariable(n, hoisted, namesInNestedFunctions)).Select(n => semanticModel.GetDeclaredSymbol(n))
                 .Concat(semanticModel.LookupSymbols(whileLoops.Key.SpanStart))
                 .Where(s => s != null && (s.MatchesKind(kinds) || s is IMethodSymbol { MethodKind: MethodKind.LocalFunction }))
                 .Concat(methodSymbol.ReturnsVoid ? Enumerable.Empty<ISymbol>() : (methodSymbol.AssociatedSymbol ?? methodSymbol).Yield())
                 .GroupBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
-                .SelectMany(sameName => hoistedNames.Contains(sameName.Key) ? sameName : sameName.Take(1));
+                .SelectMany(sameName => hoisted.Any(h => CaseInsensitiveComparison.Equals(h.Name, sameName.Key)) ? sameName : sameName.Take(1));
         }
+
+        // See ImplicitVariableTypeBinding.IsLocalOfEnclosingBlock. Keeping the name also keeps the member names inferred from it, e.g. "new { i }"
+        bool CanShareHoistedVariable(SyntaxNode node, ILocalSymbol[] hoisted, HashSet<string> namesInNestedFunctions) =>
+            (node is CSSyntax.ForEachStatementSyntax || node is CSSyntax.VariableDeclaratorSyntax { Parent.Parent: CSSyntax.ForStatementSyntax loop } && MethodBodyExecutableStatementVisitor.IsSimpleForLoop(loop, out _))
+            && semanticModel.GetDeclaredSymbol(node) is ILocalSymbol variable && !namesInNestedFunctions.Contains(variable.Name)
+            && hoisted.FirstOrDefault(h => h.Name == variable.Name) is { } first
+            && first.Locations[0].SourceSpan.Start < node.SpanStart && SymbolEqualityComparer.Default.Equals(first.Type, variable.Type);
     }
 
     /// <remarks>

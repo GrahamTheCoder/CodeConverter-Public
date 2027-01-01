@@ -142,11 +142,12 @@ internal static class ImplicitVariableTypeBinding
         && semanticModel.LookupSymbols(position, name: name.Identifier.ValueText).Any(s => s.Kind is not (SymbolKind.NamedType or SymbolKind.TypeParameter));
 
     /// <summary>
-    /// C# doesn't allow a local of an enclosing block to have the loop variable's name, but the converter puts some there: out and pattern variables.
+    /// C# doesn't allow a local of an enclosing block to have the loop variable's name, but the converter puts some there:
+    /// the variable of an earlier "for" loop that became a "While" loop, and out and pattern variables.
     /// </summary>
     /// <remarks>
     /// "As" would then declare a second local hiding that one (BC30616), so the loop reuses it, which is what the name alone does.
-    /// That's only equivalent when both have the same type and no lambda still holds the earlier variable; otherwise the hoisted local would need a name of its own.
+    /// That's only equivalent when both have the same type and no lambda holds either variable. Otherwise a loop after a "While" loop has a name of its own, see <see cref="SemanticModelSymbolSetExtensions"/>.
     /// </remarks>
     private static bool IsLocalOfEnclosingBlock(SyntaxNode loopBlock, VBSyntax.ModifiedIdentifierSyntax name) =>
         loopBlock.AncestorsAndSelf().OfType<VBSyntax.ExecutableStatementSyntax>().SelectMany(s => s.Parent.ChildNodes()).OfType<VBSyntax.LocalDeclarationStatementSyntax>()
