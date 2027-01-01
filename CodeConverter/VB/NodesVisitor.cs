@@ -2168,7 +2168,10 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
     public override VisualBasicSyntaxNode VisitArgument(CSSyntax.ArgumentSyntax node)
     {
         NameColonEqualsSyntax name = null;
-        if (node.NameColon != null) {
+        // The delegate for a local function has other parameter names. Arguments out of order give a compile error
+        bool isRedundantName = _semanticModel.GetOperation(node) is IArgumentOperation { Parent: IInvocationOperation { TargetMethod: var method }, Parameter: var parameter }
+            && method.IsLocalFunction() && node.Parent is CSSyntax.ArgumentListSyntax list && list.Arguments.IndexOf(node) == parameter.Ordinal;
+        if (node.NameColon != null && !isRedundantName) {
             name = SyntaxFactory.NameColonEquals((IdentifierNameSyntax)node.NameColon.Name.Accept(TriviaConvertingVisitor));
         }
         var value = (ExpressionSyntax)node.Expression.Accept(TriviaConvertingVisitor);
@@ -2444,9 +2447,10 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
         var symbol = symbolInfo.Symbol ?? symbolInfo.CandidateSymbols.FirstOrDefault();
         if (symbol.IsKind(SymbolKind.Method)) {
             if (symbol.IsLocalFunction()) {
-                // It's a variable that already holds a delegate
+                // It's a variable that already holds a delegate, but "New Action(...)" only takes AddressOf
                 if (_semanticModel.GetAncestorOperationOrNull<INameOfOperation>(originalName) != null
-                    || SymbolEqualityComparer.Default.Equals(_semanticModel.GetTypeInfo(originalName).ConvertedType, _commonConversions.GetLocalFunctionDelegateTypeOrNull((IMethodSymbol)symbol))) return name;
+                    || originalName.Parent is not CSSyntax.ArgumentSyntax { Parent.Parent: CSSyntax.BaseObjectCreationExpressionSyntax }
+                    && SymbolEqualityComparer.Default.Equals(_semanticModel.GetTypeInfo(originalName).ConvertedType, _commonConversions.GetLocalFunctionDelegateTypeOrNull((IMethodSymbol)symbol))) return name;
                 name = SyntaxFactory.MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, name, SyntaxFactory.Token(SyntaxKind.DotToken), SyntaxFactory.IdentifierName("Invoke"));
             }
             var addressOf = SyntaxFactory.AddressOfExpression(name);

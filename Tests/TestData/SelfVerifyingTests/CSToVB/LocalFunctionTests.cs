@@ -15,13 +15,26 @@ public class LocalFunctionTests
     }
 
     [Fact]
+    public void UsedAfterJump()
+    {
+        Assert.Equal("failed", Parse(null));
+        static string Parse(string s)
+        {
+            if (s == null) goto fail; // VB must declare the variable holding the function before this line
+            return Result("parsed");
+            fail: return Result("failed");
+            string Result(string result) => result;
+        }
+    }
+
+    [Fact]
     public void ChangesCapturedVariable()
     {
         int count = 0;
-        static int Twice(int n) => n * 2;
+        static int Twice(int count) => count * 2; // VB doesn't allow the parameter to hide the local
         void Add(int n) => count += n;
         Add(Twice(2));
-        Add(1);
+        Add(n: 1); // The VB delegate's parameter has another name
         Assert.Equal(5, count);
     }
 
@@ -70,5 +83,7 @@ public class LocalFunctionTests
         bool IsOne(string s) => int.TryParse(s, out var n) && n == 1; // n must only be declared within the VB lambda
         Func<string, bool> isTwo = s => int.TryParse(s, out var m) && m == 2;
         Assert.True(IsOne("1") && isTwo("2"));
+        Action fail = () => throw new Exception(int.TryParse("3", out var k) ? "got " + k : "");
+        Assert.Equal("got 3", Assert.Throws<Exception>(fail).Message);
     }
 }

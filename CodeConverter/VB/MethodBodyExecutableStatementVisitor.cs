@@ -283,9 +283,7 @@ internal class MethodBodyExecutableStatementVisitor : CS.CSharpSyntaxVisitor<Syn
         if (_commonConversions.GetLocalFunctionDelegateTypeOrNull(function) is not { } delegateType) return base.VisitLocalFunctionStatement(node);
 
         var lambda = _commonConversions.ConvertLambdaExpression(function.ReturnsVoid, node.Body ?? (CS.CSharpSyntaxNode)node.ExpressionBody.Expression, node.ParameterList.Parameters,
-            SyntaxFactory.TokenList(node.Modifiers.Where(m => m.IsKind(CS.SyntaxKind.AsyncKeyword))));
-        bool isIterator = node.Body?.DescendantNodes(n => n is not (CSSyntax.LocalFunctionStatementSyntax or CSSyntax.AnonymousFunctionExpressionSyntax)).OfType<CSSyntax.YieldStatementSyntax>().Any() == true;
-        if (isIterator) lambda = lambda.ReplaceNode(lambda.SubOrFunctionHeader, lambda.SubOrFunctionHeader.AddModifiers(SyntaxFactory.Token(SyntaxKind.IteratorKeyword)));
+            SyntaxFactory.TokenList(node.Modifiers.Where(m => m.IsKind(CS.SyntaxKind.AsyncKeyword))), new MethodBodyExecutableStatementVisitor(_semanticModel, _nodesVisitor, _commonConversions));
         return SyntaxFactory.SingletonList(CommonConversions.CreateLocalDeclarationStatement(SyntaxFactory.VariableDeclarator(
             SyntaxFactory.SingletonSeparatedList(SyntaxFactory.ModifiedIdentifier(_commonConversions.ConvertIdentifier(node.Identifier))),
             SyntaxFactory.SimpleAsClause(_commonConversions.GetFullyQualifiedNameSyntax(delegateType)),
