@@ -1740,10 +1740,13 @@ End Class");
             Draw(y);
         for(double y = 0d; y < height; y += 20d)
             Draw(y);
-        foreach(var y in new[] { 1d })
-            Draw(y);
+        System.Action later = null;
+        // Each iteration needs its own y, not the one from before the first loop
+        foreach(var y in new[] { 1d, 2d })
+            later += () => Draw(y);
+        // Must still increment i when continuing
         for (int i = 0; height < 50; i++) {
-            if (height == 3) continue; // Must still increment i
+            if (height == 3) continue;
             height += i;
         }
     }
@@ -1765,23 +1768,26 @@ End Class");
             Draw(lY)
             lY += 20R
         End While
-        For Each y In {1R}
-            Draw(y)
+        Dim later As Action = Nothing
+        ' Each iteration needs its own y, not the one from before the first loop
+        For Each lY1 In {1R, 2R}
+            later = [Delegate].Combine(later, New Action(Sub() Draw(lY1)))
         Next
+        ' Must still increment i when continuing
         Dim i = 0
 
         While height < 50
             If height = 3 Then
                 i += 1
                 Continue While
-            End If ' Must still increment i
+            End If
             height += i
             i += 1
         End While
     End Sub
     Private Sub Draw(height As Double)
     End Sub
-End Class", hasLineCommentConversionIssue: true);//The comment for the loop's first line goes to the last line, which has its incrementor
+End Class");
     }
     [Fact]
     public async Task SubWithForEach_MultilineAsync() {

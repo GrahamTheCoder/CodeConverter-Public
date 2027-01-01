@@ -30,34 +30,28 @@ internal static class SemanticModelSymbolSetExtensions
             return Enumerable.Empty<IEnumerable<ISymbol>>();
         }
         var bodies = DeclarationWhereNotNull(methodSymbol, selectWhereNotNull).Where(x => x.SyntaxTree == semanticModel.SyntaxTree);
-        return bodies.SelectMany(body => GetDeepestScopes(body).Select(scope => GetSymbolsToKeepDistinct(semanticModel, methodSymbol, scope, kinds))
-            .Concat(GetSymbolsToKeepDistinctFromLoopVariables(semanticModel, body, kinds)));
+        return bodies.SelectMany(body => GetSymbolsToKeepDistinctFromLoopVariables(semanticModel, methodSymbol, body, kinds)
+            .Concat(GetDeepestScopes(body).Select(scope => GetSymbolsToKeepDistinct(semanticModel, methodSymbol, scope, kinds))));
     }
 
     /// <summary>
     /// A for loop that becomes a While loop has its variables declared before it, so their scope becomes the statements around it, e.g. those of another loop with the same variable.
     /// </summary>
-    private static IEnumerable<IEnumerable<ISymbol>> GetSymbolsToKeepDistinctFromLoopVariables(SemanticModel semanticModel, CS.CSharpSyntaxNode body, SymbolKind[] kinds)
+    private static IEnumerable<IEnumerable<ISymbol>> GetSymbolsToKeepDistinctFromLoopVariables(SemanticModel semanticModel, IMethodSymbol methodSymbol, CS.CSharpSyntaxNode body, SymbolKind[] kinds)
     {
         var whileLoopsByScope = body.DescendantNodes().OfType<CSSyntax.ForStatementSyntax>()
             .Where(loop => loop.Declaration != null && !MethodBodyExecutableStatementVisitor.IsSimpleForLoop(loop, out _))
             .ToLookup(loop => loop.Parent);
         foreach (var whileLoops in whileLoopsByScope) {
-            var hoisted = whileLoops.SelectMany(loop => loop.Declaration.Variables).Select(v => (ILocalSymbol)semanticModel.GetDeclaredSymbol(v)).ToArray();
+            var hoistedNames = new HashSet<string>(whileLoops.SelectMany(loop => loop.Declaration.Variables).Select(v => v.Identifier.ValueText), StringComparer.OrdinalIgnoreCase);
             // Other names are only here so that a new name doesn't clash with them
-            yield return whileLoops.Key.DescendantNodes().Where(n => !ReusesHoistedVariable(n, hoisted)).Select(n => semanticModel.GetDeclaredSymbol(n))
+            yield return whileLoops.Key.DescendantNodes().Select(n => semanticModel.GetDeclaredSymbol(n))
                 .Concat(semanticModel.LookupSymbols(whileLoops.Key.SpanStart))
-                .Where(s => s != null && s.MatchesKind(kinds))
+                .Where(s => s != null && (s.MatchesKind(kinds) || s is IMethodSymbol { MethodKind: MethodKind.LocalFunction }))
+                .Concat(methodSymbol.ReturnsVoid ? Enumerable.Empty<ISymbol>() : (methodSymbol.AssociatedSymbol ?? methodSymbol).Yield())
                 .GroupBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
-                .SelectMany(sameName => hoisted.Any(h => CaseInsensitiveComparison.Equals(h.Name, sameName.Key)) ? sameName : sameName.Take(1));
+                .SelectMany(sameName => hoistedNames.Contains(sameName.Key) ? sameName : sameName.Take(1));
         }
-
-        // See ImplicitVariableTypeBinding.IsLocalOfEnclosingBlock
-        bool ReusesHoistedVariable(SyntaxNode node, ILocalSymbol[] hoisted) =>
-            (node is CSSyntax.ForEachStatementSyntax || node is CSSyntax.VariableDeclaratorSyntax { Parent.Parent: CSSyntax.ForStatementSyntax loop } && MethodBodyExecutableStatementVisitor.IsSimpleForLoop(loop, out _))
-            && semanticModel.GetDeclaredSymbol(node) is ILocalSymbol variable
-            && hoisted.FirstOrDefault(h => h.Name == variable.Name) is { } first
-            && first.Locations[0].SourceSpan.Start < node.SpanStart && SymbolEqualityComparer.Default.Equals(first.Type, variable.Type);
     }
 
     /// <remarks>
