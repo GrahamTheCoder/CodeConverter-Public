@@ -262,7 +262,7 @@ End Class");
     Private Sub Test(d As Double, m As Decimal)
         Dim boxed As Object = CInt(Math.Truncate(d))
         Dim fromDecimal As Long = Math.Truncate(m)
-        Dim boxedConstant As Object = CLng(2)
+        Dim boxedConstant As Object = 2L
     End Sub
 End Class");
     }
