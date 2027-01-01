@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
 using System.Linq;
@@ -7,6 +8,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Xml.Linq;
 using ICSharpCode.CodeConverter.Common;
 using ICSharpCode.CodeConverter.CSharp;
 using ICSharpCode.CodeConverter.DotNetTool.Util;
@@ -84,7 +86,7 @@ public sealed class MsBuildWorkspaceConverter
 
             using var workspace = MSBuildWorkspace.Create(properties);
 
-            Solution solution = await workspace.OpenSolutionAsync(_solutionFilePath);
+            var solution = await OpenSolutionAsync(workspace, properties);
             solution = await RestoreVisualBasicDefinesLostOnUnixAsync(solution, properties);
             solution = await ReplaceProjectReferencesWithEmittedMetadataOnUnixAsync(solution);
 
@@ -105,6 +107,23 @@ public sealed class MsBuildWorkspaceConverter
             {
                 return new ValidationException($"{mainMessage}:{Environment.NewLine}{fullDetail}{Environment.NewLine}{mainMessage}");
             }
+        }
+
+        /// <summary>
+        /// Roslyn can only open a .slnx from version 5, but the projects it lists can be loaded by earlier versions
+        /// </summary>
+        private async Task<Solution> OpenSolutionAsync(MSBuildWorkspace workspace, IDictionary<string, string> properties)
+        {
+            if (!string.Equals(System.IO.Path.GetExtension(_solutionFilePath), ".slnx", StringComparison.OrdinalIgnoreCase)) return await workspace.OpenSolutionAsync(_solutionFilePath);
+
+            var solutionPath = System.IO.Path.GetFullPath(_solutionFilePath);
+            var loader = new MSBuildProjectLoader(workspace, properties.ToImmutableDictionary()) { SkipUnrecognizedProjects = true };
+            var projectMap = ProjectMap.Create();
+            var projects = new List<ProjectInfo>();
+            foreach (var relativePath in XDocument.Load(solutionPath).Descendants("Project").Select(p => p.Attribute("Path")!.Value.Replace('\\', '/'))) {
+                projects.AddRange(await loader.LoadProjectInfoAsync(System.IO.Path.GetFullPath(relativePath, System.IO.Path.GetDirectoryName(solutionPath)!), projectMap));
+            }
+            return new AdhocWorkspace(workspace.Services.HostServices).AddSolution(SolutionInfo.Create(SolutionId.CreateNewId(), VersionStamp.Default, solutionPath, projects.DistinctBy(p => p.Id)));
         }
 
         /// <summary>
