@@ -1555,7 +1555,9 @@ public partial class C
 
     public void M(object o)
     {
-        int localInc() { int argv = P; var ret = Inc(ref argv); P = argv; return ret; } ((dynamic)o).X = localInc();
+        int localInc() { int argv = P; var ret = Inc(ref argv); P = argv; return ret; }
+
+        ((dynamic)o).X = localInc();
     }
 }", incompatibleWithAutomatedCommentTesting: true); // The late-bound assignment is emitted on the local function's line
     }
