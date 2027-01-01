@@ -1559,7 +1559,7 @@ public partial class C
 
         ((dynamic)o).X = localInc();
     }
-}", incompatibleWithAutomatedCommentTesting: true); // The late-bound assignment is emitted on the local function's line
+}", incompatibleWithAutomatedCommentTesting: true); // Option statement comments are lost
     }
     [Fact]
     public async Task StructureConditionsPassThisToTheLocalFunctionAsync()
