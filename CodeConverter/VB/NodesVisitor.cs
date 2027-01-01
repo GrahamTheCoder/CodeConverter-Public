@@ -1816,6 +1816,8 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
         var expr = (ExpressionSyntax)node.Expression.Accept(TriviaConvertingVisitor);
         if (destType.IsIntegralType() && sourceType.IsFractionalNumericType()) {
             expr = TruncateFractionalSource(node, expr);
+        } else if (GetWrappedConstantOrNull(node) is { } wrappedConstant) {
+            expr = wrappedConstant;
         }
         Func<SyntaxKind, VisualBasicSyntaxNode> toNumber = kind => {
             if (sourceType?.SpecialType == SpecialType.System_Char)
@@ -1861,6 +1863,21 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
             default:
                 return SyntaxFactory.CTypeExpression(expr, (TypeSyntax)node.Type.Accept(TriviaConvertingVisitor));
         }
+    }
+
+    /// <summary>
+    /// VB has no unchecked cast, so a constant that C# wraps to fit an integer or enum, e.g. <c>unchecked((int)0xFFCFCFCF)</c>, is replaced by the result.
+    /// That can stay in hex or binary if only its sign changes: VB reads <c>&amp;HFFCFCFCF</c> as a negative Integer.
+    /// </summary>
+    private ExpressionSyntax GetWrappedConstantOrNull(CSSyntax.CastExpressionSyntax node)
+    {
+        var (source, result) = (_semanticModel.GetConstantValue(node.Expression).Value, _semanticModel.GetConstantValue(node).Value);
+        if (!_semanticModel.GetTypeInfo(node.Expression).Type.IsIntegralOrEnumType() || !_semanticModel.GetTypeInfo(node).Type.IsIntegralOrEnumType() ||
+            source == null || result == null || Convert.ToDecimal(source) == Convert.ToDecimal(result)) return null;
+        string bits = node.Expression is CSSyntax.LiteralExpressionSyntax { Token.Text: var text } && text.StartsWith("0", StringComparison.Ordinal) && (source, result) is (uint, int) or (ulong, long)
+            ? text.TrimEnd('u', 'U', 'l', 'L')
+            : null;
+        return _commonConversions.Literal(result, bits);
     }
 
     /// <remarks>

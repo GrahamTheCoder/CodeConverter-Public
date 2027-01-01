@@ -13,12 +13,17 @@ public class SpecialConversionTests : ConverterTestBase
             @"internal partial class TestClass
 {
     private const int GENERIC_READ = unchecked((int)0x80000000);
+    private const int FnvOffset = unchecked((int)2166136261);
+    private const byte AllBits = unchecked((byte)-1);
+    private const ulong Max = unchecked((ulong)-1L);
+    private System.DayOfWeek day = unchecked((System.DayOfWeek)0xFFFFFFFF);
 }", @"Friend Partial Class TestClass
-    Private Const GENERIC_READ As Integer = &H80000000UI
-End Class
-
-1 target compilation errors:
-BC30439: Constant expression not representable in type 'Integer'.");
+    Private Const GENERIC_READ As Integer = &H80000000
+    Private Const FnvOffset As Integer = -2128831035
+    Private Const AllBits As Byte = 255
+    Private Const Max As ULong = 18446744073709551615UL
+    Private day As DayOfWeek = &HFFFFFFFF
+End Class");
     }
 
     [Fact]
