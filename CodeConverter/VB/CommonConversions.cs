@@ -31,8 +31,10 @@ internal class CommonConversions
     public SyntaxGenerator VbSyntaxGenerator { get; }
     public bool OutputWillBeOverflowChecked { get; }
     private readonly CommentConvertingVisitorWrapper<VisualBasicSyntaxNode> _nodesVisitor;
-    private SwitchExpressionConverter _switchExpressionConverter;
-    public SwitchExpressionConverter SwitchExpressionConverter => _switchExpressionConverter ??= new SwitchExpressionConverter(_semanticModel, _nodesVisitor, this);
+    private SwitchConverter _switchConverter;
+    public SwitchConverter SwitchConverter => _switchConverter ??= new SwitchConverter(_semanticModel, _nodesVisitor, this);
+    private PatternConverter _patternConverter;
+    public PatternConverter PatternConverter => _patternConverter ??= new PatternConverter(_semanticModel, _nodesVisitor, this);
     private readonly SemanticModel _semanticModel;
 
     public CommonConversions(SemanticModel semanticModel, SyntaxGenerator vbSyntaxGenerator,
@@ -52,8 +54,8 @@ internal class CommonConversions
         }
 
         if (expressionBody != null) {
-            if (hasReturnType && SwitchExpressionConverter.IsSwitchExpression(expressionBody.Expression, out var switchExpression)) {
-                return SyntaxFactory.SingletonList(SwitchExpressionConverter.ConvertOrErrorComment(switchExpression, SyntaxFactory.ReturnStatement));
+            if (hasReturnType && SwitchConverter.IsSwitchExpression(expressionBody.Expression, out var switchExpression)) {
+                return SwitchConverter.ConvertOrErrorComment(switchExpression, SyntaxFactory.ReturnStatement);
             }
             var convertedBody = expressionBody.Expression.Accept(_nodesVisitor);
             if (convertedBody is ExpressionSyntax convertedBodyExpression) {
@@ -319,8 +321,8 @@ internal class CommonConversions
 
             return SyntaxFactory.MultiLineFunctionLambdaExpression(header,
                 SyntaxFactory.SingletonList<StatementSyntax>(vbThrowStatement), endBlock);
-        } else if (!isSub && SwitchExpressionConverter.IsSwitchExpression((CSSyntax.ExpressionSyntax)body, out var switchExpression)) {
-            statements = InsertRequiredDeclarations(SyntaxFactory.SingletonList(SwitchExpressionConverter.ConvertOrErrorComment(switchExpression, SyntaxFactory.ReturnStatement)), body);
+        } else if (!isSub && SwitchConverter.IsSwitchExpression((CSSyntax.ExpressionSyntax)body, out var switchExpression)) {
+            statements = InsertRequiredDeclarations(SwitchConverter.ConvertOrErrorComment(switchExpression, SyntaxFactory.ReturnStatement), body);
         } else {
             var stmt = GetStatementSyntax(body.Accept(_nodesVisitor),
                 expression => isSub ? MethodBodyExecutableStatementVisitor.WrapRootExpression(expression) : SyntaxFactory.ReturnStatement(expression));

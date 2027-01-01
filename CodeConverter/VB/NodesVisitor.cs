@@ -357,124 +357,25 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
 
     public override VisualBasicSyntaxNode VisitIsPatternExpression(CSSyntax.IsPatternExpressionSyntax node)
     {
-        ExpressionSyntax lhs = (ExpressionSyntax)node.Expression.Accept(TriviaConvertingVisitor);
-        var converted = ConvertPattern(node, lhs, _semanticModel.GetTypeInfo(node.Expression).Type, node.Pattern);
+        var converted = ConvertIsPattern(node, node.Pattern);
         // In C# "is" binds tighter than ==, but VB's comparison operators (including Is) share one precedence level
         return node.Parent is CSSyntax.BinaryExpressionSyntax ? SyntaxFactory.ParenthesizedExpression(converted) : converted;
     }
 
-    /// <remarks>
-    /// Separate from the visitor so that a negated pattern can convert the pattern it wraps.
-    /// The type of the value under test travels along because picking the right comparison depends on it.
-    /// </remarks>
-    private ExpressionSyntax ConvertPattern(CSSyntax.IsPatternExpressionSyntax node, ExpressionSyntax lhs, ITypeSymbol lhsType, CSSyntax.PatternSyntax pattern)
+    private ExpressionSyntax ConvertIsPattern(CSSyntax.IsPatternExpressionSyntax node, CSSyntax.PatternSyntax pattern)
     {
-        switch (pattern) {
-            case CSSyntax.DeclarationPatternSyntax d: {
-                var left = (ExpressionSyntax)d.Designation.Accept(TriviaConvertingVisitor);
-                ExpressionSyntax right = SyntaxFactory.TryCastExpression(
-                    lhs,
-                    (TypeSyntax)d.Type.Accept(TriviaConvertingVisitor));
-
-                var tryCast = CreateInlineAssignmentExpression(left, right, GetStructOrClassSymbol(node));
-                var nothingExpression = SyntaxFactory.LiteralExpression(SyntaxKind.NothingLiteralExpression,
-                    SyntaxFactory.Token(SyntaxKind.NothingKeyword));
-                return SyntaxFactory.IsNotExpression(tryCast, nothingExpression);
-            }
-            case CSSyntax.TypePatternSyntax tp:
-                return SyntaxFactory.TypeOfIsExpression(lhs, (TypeSyntax)tp.Type.Accept(TriviaConvertingVisitor));
-            case CSSyntax.UnaryPatternSyntax u when u.OperatorToken.IsKind(CS.SyntaxKind.NotKeyword):
-                return NegatePattern(ConvertPattern(node, lhs, lhsType, u.Pattern));
-            case CSSyntax.RelationalPatternSyntax rel:
-                return ConvertRelationalPattern(lhs, lhsType, rel);
-            case CSSyntax.ConstantPatternSyntax cps: {
-                // an identifier bound to a type is a type test, not a comparison against a value
-                if (_semanticModel.GetSymbolInfo(cps.Expression).ExtractBestMatch<ITypeSymbol>() is { } typeSymbol) {
-                    return SyntaxFactory.TypeOfIsExpression(lhs,
-                        (TypeSyntax)_commonConversions.VbSyntaxGenerator.TypeExpression(typeSymbol));
-                }
-
-                var constant = (ExpressionSyntax)cps.Expression.Accept(TriviaConvertingVisitor);
-
-                if (cps.Expression.IsKind(CS.SyntaxKind.NullLiteralExpression)) {
-                    return SyntaxFactory.IsExpression(lhs, constant);
-                }
-
-                // On a nullable value type, = lifts to Boolean? (which throws when narrowed from Nothing), and
-                // Equals compares the boxed types, so a Long? holding 5 is never Equals to the Integer 5
-                if (lhsType.IsNullable()) {
-                    throw new NotSupportedException("A constant pattern on a nullable value type is not converted.");
-                }
-
-                // NaN matches NaN in a pattern, but = never does
-                if (lhsType != null && lhsType.IsValueType && _semanticModel.GetConstantValue(cps.Expression).Value is double.NaN or float.NaN) {
-                    var isNaN = SyntaxFactory.SimpleMemberAccessExpression(
-                        (ExpressionSyntax)_commonConversions.VbSyntaxGenerator.TypeExpression(lhsType),
-                        SyntaxFactory.Token(SyntaxKind.DotToken), SyntaxFactory.IdentifierName(nameof(double.IsNaN)));
-                    return SyntaxFactory.InvocationExpression(isNaN, ExpressionSyntaxExtensions.CreateArgList(lhs));
-                }
-
-                // A constant pattern compares by value. VB's = does that on a value type, but on an
-                // Object it goes through late binding and throws where C# would answer False, so
-                // anything not known to be a value type is compared through Equals instead.
-                if (lhsType != null && lhsType.IsValueType) {
-                    return SyntaxFactory.EqualsExpression(lhs, constant);
-                }
-
-                return SyntaxFactory.InvocationExpression(SyntaxFactory.IdentifierName(nameof(Equals)),
-                    ExpressionSyntaxExtensions.CreateArgList(lhs, constant));
-            }
-            default:
-                throw new ArgumentOutOfRangeException(nameof(node), pattern, null);
+        var lhs = (ExpressionSyntax)node.Expression.Accept(TriviaConvertingVisitor);
+        if (pattern is CSSyntax.DeclarationPatternSyntax d) {
+            var left = (ExpressionSyntax)d.Designation.Accept(TriviaConvertingVisitor);
+            var tryCast = CreateInlineAssignmentExpression(left, SyntaxFactory.TryCastExpression(lhs, (TypeSyntax)d.Type.Accept(TriviaConvertingVisitor)), GetStructOrClassSymbol(node));
+            return SyntaxFactory.IsNotExpression(tryCast, SyntaxFactory.NothingLiteralExpression(SyntaxFactory.Token(SyntaxKind.NothingKeyword)));
         }
-    }
+        if (pattern is CSSyntax.UnaryPatternSyntax not) return PatternConverter.Negate(ConvertIsPattern(node, not.Pattern));
 
-    /// <remarks>
-    /// "x is &gt; 0" and its siblings are plain comparisons once the value under test is known.
-    /// On anything but a non-nullable value type, the pattern also tests the type or that a value is
-    /// present, which a plain comparison would silently drop (late binding, or a lifted Boolean?).
-    /// </remarks>
-    private ExpressionSyntax ConvertRelationalPattern(ExpressionSyntax lhs, ITypeSymbol lhsType, CSSyntax.RelationalPatternSyntax pattern)
-    {
-        if (lhsType == null || !lhsType.IsValueType || lhsType.IsNullable()) {
-            throw new NotSupportedException("A relational pattern is only converted when the value under test is a non-nullable value type.");
-        }
-
-        var value = (ExpressionSyntax)pattern.Expression.Accept(TriviaConvertingVisitor);
-        var op = pattern.OperatorToken;
-
-        if (op.IsKind(CS.SyntaxKind.GreaterThanToken)) {
-            return SyntaxFactory.GreaterThanExpression(lhs, value);
-        }
-        if (op.IsKind(CS.SyntaxKind.GreaterThanEqualsToken)) {
-            return SyntaxFactory.GreaterThanOrEqualExpression(lhs, value);
-        }
-        if (op.IsKind(CS.SyntaxKind.LessThanToken)) {
-            return SyntaxFactory.LessThanExpression(lhs, value);
-        }
-        if (op.IsKind(CS.SyntaxKind.LessThanEqualsToken)) {
-            return SyntaxFactory.LessThanOrEqualExpression(lhs, value);
-        }
-
-        throw new ArgumentOutOfRangeException(nameof(pattern), op.Text, null);
-    }
-
-    /// <remarks>
-    /// Visual Basic can negate a type test and a Nothing test in place, which reads far better
-    /// than wrapping the whole condition in Not.
-    /// </remarks>
-    private static ExpressionSyntax NegatePattern(ExpressionSyntax converted)
-    {
-        switch (converted) {
-            case TypeOfExpressionSyntax typeOf when typeOf.IsKind(SyntaxKind.TypeOfIsExpression):
-                return SyntaxFactory.TypeOfIsNotExpression(typeOf.Expression, typeOf.Type);
-            case BinaryExpressionSyntax binary when binary.IsKind(SyntaxKind.IsNotExpression):
-                return SyntaxFactory.IsExpression(binary.Left, binary.Right);
-            case BinaryExpressionSyntax binary when binary.IsKind(SyntaxKind.IsExpression):
-                return SyntaxFactory.IsNotExpression(binary.Left, binary.Right);
-            default:
-                return SyntaxFactory.NotExpression(SyntaxFactory.ParenthesizedExpression(converted));
-        }
+        var variables = new List<PatternConverter.Variable>();
+        var value = new PatternConverter.TestedValue(lhs, _semanticModel.GetTypeInfo(node.Expression).Type, CanEvaluateTwice(node.Expression));
+        var condition = _commonConversions.PatternConverter.ConvertToCondition(pattern, value, variables);
+        return condition != null && !variables.Any() ? condition : throw new NotSupportedException($"The pattern '{pattern}' is not supported in an expression");
     }
 
     public override VisualBasicSyntaxNode VisitDeclarationExpression(CSSyntax.DeclarationExpressionSyntax node)
@@ -2187,26 +2088,6 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
         return SyntaxFactory.InvocationExpression(throwEx, argList);
     }
 
-    public override VisualBasicSyntaxNode VisitCasePatternSwitchLabel(CSSyntax.CasePatternSwitchLabelSyntax node)
-    {
-        if (node.Pattern is CSSyntax.RelationalPatternSyntax relational) {
-            var value = (ExpressionSyntax)relational.Expression.Accept(TriviaConvertingVisitor);
-            var (caseClauseKind, tokenKind) = GetRelationalCaseClauseKinds(CS.CSharpExtensions.Kind(relational.OperatorToken));
-            return SyntaxFactory.RelationalCaseClause(caseClauseKind,
-                SyntaxFactory.Token(tokenKind), value);
-        }
-        var condition = node.WhenClause.Condition.SkipIntoParens();
-        switch (condition) {
-            case CSSyntax.BinaryExpressionSyntax bes when node.Pattern.ToString().StartsWith("var", StringComparison.InvariantCulture): //VarPatternSyntax (not available in current library version)
-                var basicSyntaxNode = (ExpressionSyntax)bes.Right.Accept(TriviaConvertingVisitor);
-                SyntaxKind expressionKind = bes.Kind().ConvertToken();
-                return SyntaxFactory.RelationalCaseClause(GetCaseClauseFromOperatorKind(expressionKind),
-                    SyntaxFactory.Token(expressionKind.GetExpressionOperatorTokenKind()), basicSyntaxNode);
-            default:
-                throw new NotSupportedException(condition.GetType() + " in switch case");
-        }
-    }
-
     internal static (SyntaxKind CaseClauseKind, SyntaxKind TokenKind) GetRelationalCaseClauseKinds(CS.SyntaxKind csTokenKind) => csTokenKind switch {
         CS.SyntaxKind.LessThanToken => (SyntaxKind.CaseLessThanClause, SyntaxKind.LessThanToken),
         CS.SyntaxKind.LessThanEqualsToken => (SyntaxKind.CaseLessThanOrEqualClause, SyntaxKind.LessThanEqualsToken),
@@ -2217,30 +2098,6 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
 
     private INamedTypeSymbol GetStructOrClassSymbol(CS.CSharpSyntaxNode node) {
         return (INamedTypeSymbol)_semanticModel.GetDeclaredSymbol(node.Ancestors().First(x => x is CSSyntax.ClassDeclarationSyntax || x is CSSyntax.StructDeclarationSyntax));
-    }
-    private static SyntaxKind GetCaseClauseFromOperatorKind(SyntaxKind syntaxKind)
-    {
-        switch (syntaxKind) {
-            case SyntaxKind.EqualsExpression:
-                return SyntaxKind.CaseEqualsClause;
-            case SyntaxKind.NotEqualsExpression:
-                return SyntaxKind.CaseNotEqualsClause;
-            case SyntaxKind.LessThanOrEqualExpression:
-                return SyntaxKind.CaseLessThanOrEqualClause;
-            case SyntaxKind.LessThanExpression:
-                return SyntaxKind.CaseLessThanClause;
-            case SyntaxKind.GreaterThanOrEqualExpression:
-                return SyntaxKind.CaseGreaterThanOrEqualClause;
-            case SyntaxKind.GreaterThanExpression:
-                return SyntaxKind.CaseGreaterThanClause;
-        }
-        throw new NotImplementedException(syntaxKind + " in case clause");
-    }
-
-
-    public override VisualBasicSyntaxNode VisitCaseSwitchLabel(CSSyntax.CaseSwitchLabelSyntax node)
-    {
-        return SyntaxFactory.SimpleCaseClause((ExpressionSyntax)node.Value.Accept(TriviaConvertingVisitor));
     }
 
     #endregion
@@ -2399,6 +2256,7 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
 
     public override VisualBasicSyntaxNode VisitIdentifierName(CSSyntax.IdentifierNameSyntax node)
     {
+        if (_commonConversions.PatternConverter.TryGetValueInWhenClause(node, out var patternValue)) return patternValue;
         if (_semanticModel.GetNativeIntegerTypeOrNull(node) is { } nativeIntegerType) {
             return _commonConversions.GetFullyQualifiedNameSyntax(nativeIntegerType, allowGlobalPrefix: false);
         }

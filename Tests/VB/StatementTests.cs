@@ -609,18 +609,13 @@ End Class");
     [Fact]
     public async Task ReturnOfUnconvertibleExpressionKeepsConversionErrorAsync()
     {
-        // Property patterns aren't supported, so the returned expression fails to convert
-        var convertedCode = await ConvertAsync<CSToVBConversion>(@"class Person
+        // List patterns aren't supported, so the returned expression fails to convert
+        var convertedCode = await ConvertAsync<CSToVBConversion>(@"class TestClass
 {
-    public string Name { get; set; }
-}
-
-class TestClass
-{
-    private static bool IsX(Person p)
+    private static bool IsX(string s)
     {
         // leading comment
-        return p is { Name: ""x"" }; // trailing comment
+        return s is ['x']; // trailing comment
     }
 }");
 
@@ -2258,11 +2253,110 @@ CS0103: The name 'Console' does not exist in the current context");
     }
 }", @"Friend Class TestClass
     Public Function IsFive(aNum As Integer) As Boolean
-        Select Case aNum
-            Case = 5
+        Select Case True
+            Case aNum = 5
                 Return True
         End Select
         Return False
+    End Function
+End Class");
+    }
+
+    [Fact]
+    public async Task SelectCase_WithPatternsIssue222Async()
+    {
+        await TestConversionCSharpToVisualBasicAsync(@"using System;
+
+class TestClass
+{
+    public string Describe(object o)
+    {
+        switch (o) {
+            case int i when i > 5:
+                return ""big""; // i was only needed for the condition
+            case int i:
+                return ""int"" + i;
+            case string { Length: 0 }:
+            case null:
+                return ""nothing"";
+            case ""x"":
+                goto default;
+            case DayOfWeek.Friday:
+                break;
+            default:
+                return ""other"";
+        }
+        return """";
+    }
+
+    public TResult TypeSwitch<TBase, TDerived, TResult>(TBase obj, Func<TDerived, TResult> matchFunc1, Func<TBase, TResult> defaultFunc = null) where TDerived : TBase
+    {
+        switch (obj) {
+            case TDerived tObj:
+                return matchFunc1(tObj);
+            case TBase tObj when (defaultFunc != null):
+                return defaultFunc(tObj);
+            default:
+                return default(TResult);
+        }
+    }
+
+    public int Nullable(Func<int?> get)
+    {
+        switch (get()) { // Only called once
+            case 1: return 1;
+            case int i: return i * 2;
+            case var none: return none ?? 0;
+        }
+    }
+}", @"Imports System
+
+Friend Class TestClass
+    Public Function Describe(o As Object) As String
+        Select Case True
+            Case TypeOf o Is Integer AndAlso DirectCast(o, Integer) > 5
+                Return ""big"" ' i was only needed for the condition
+            Case TypeOf o Is Integer
+                Dim i = DirectCast(o, Integer)
+                Return ""int"" & i.ToString()
+            Case TypeOf o Is String AndAlso DirectCast(o, String).Length = 0, o Is Nothing
+                Return ""nothing""
+            Case Equals(o, ""x"")
+                GoTo _Select0_CaseDefault
+            Case Equals(o, DayOfWeek.Friday)
+            Case Else
+_Select0_CaseDefault:
+                Return ""other""
+        End Select
+        Return """"
+    End Function
+
+    Public Function TypeSwitch(Of TBase, TDerived As TBase, TResult)(obj As TBase, matchFunc1 As Func(Of TDerived, TResult), Optional defaultFunc As Func(Of TBase, TResult) = Nothing) As TResult
+        Select Case True
+            Case TypeOf obj Is TDerived
+                Dim tObj = DirectCast(obj, TDerived)
+                Return matchFunc1(tObj)
+            Case TypeOf obj Is TBase AndAlso defaultFunc IsNot Nothing
+                Dim tObj = obj
+                Return defaultFunc(tObj)
+            Case Else
+                Return Nothing
+        End Select
+    End Function
+
+    Public Function Nullable([get] As Func(Of Integer?)) As Integer
+        Dim switchValue = [get]() ' Only called once
+
+        Select Case True
+            Case switchValue.HasValue AndAlso switchValue.Value = 1
+                Return 1
+            Case switchValue.HasValue
+                Dim i = switchValue.Value
+                Return i * 2
+            Case Else
+                Dim none = switchValue
+                Return If(none, 0)
+        End Select
     End Function
 End Class");
     }
@@ -2680,24 +2774,59 @@ End Class");
     }
 
     [Fact]
+    public async Task SwitchExpressionWithPatternsVbCantCaseAsync()
+    {
+        await TestConversionCSharpToVisualBasicAsync(@"public class TestClass
+{
+    public string Text(string s) => s switch { null => ""none"", """" => ""empty"", _ => s }; // = takes Nothing and an empty string as equal
+
+    public void Types(object o)
+    {
+        var length = o switch { string text => text.Length, int[] { Length: var n } => n };
+    }
+}", @"Public Class TestClass
+    Public Function Text(s As String) As String
+        Select Case True
+            Case s Is Nothing
+                Return ""none""
+            Case Equals(s, """")
+                Return ""empty""
+            Case Else
+                Return s
+        End Select
+    End Function ' = takes Nothing and an empty string as equal
+
+    Public Sub Types(o As Object)
+        Dim length As Integer
+
+        Select Case True
+            Case TypeOf o Is String
+                Dim text = DirectCast(o, String)
+                length = text.Length
+            Case TypeOf o Is Integer()
+                Dim n = DirectCast(o, Integer()).Length
+                length = n
+            Case Else
+                Throw New InvalidOperationException()
+        End Select
+    End Sub
+End Class");
+    }
+
+    [Fact]
     public async Task SwitchExpressionNotInStatementPositionOrWithPatternsVbCantCaseIsNotConvertedAsync()
     {
         var convertedCode = await ConvertAsync<CSToVBConversion>(@"public class TestClass
 {
-    public string NullArm(string s) { return s switch { null => ""none"", _ => s }; }
-    public string EmptyArm(string s) { return s switch { """" => ""empty"", _ => s }; }
-    public string TypeArm(object o) { return o switch { string text => text, _ => """" }; }
-    public string Guarded(int i) { return i switch { var x when x > 1 => ""big"", _ => ""small"" }; }
     public void Argument(int i) { System.Console.WriteLine(i switch { 1 => ""one"", _ => ""other"" }); }
-    public int OpenType<T>(T t) where T : struct { return t switch { 1 => 1, _ => 0 }; }
     public void Discard(int i) { _ = i switch { 1 => i, _ => throw new System.ArgumentException() }; }
     public void Anonymous(int i) { var a = i switch { 1 => new { A = 1 }, _ => new { A = 2 } }; }
-    public string GuardedBody(int i) => i switch { var x when x > 1 => ""big"", _ => ""small"" };
-    public System.Func<int, string> GuardedLambda() { return i => i switch { var x when x > 1 => ""big"", _ => ""small"" }; }
+    public string ListBody(int[] i) => i switch { [1] => ""one"", _ => ""other"" };
+    public System.Func<int[], string> ListLambda() { return i => i switch { [1] => ""one"", _ => ""other"" }; }
 }");
 
         Assert.DoesNotContain("Select Case", convertedCode);
-        Assert.Contains("Public Function GuardedBody(i As Integer) As String", convertedCode);
+        Assert.Contains("Public Function ListBody(i As Integer()) As String", convertedCode);
         Assert.Contains("Return Function(i)", convertedCode);
     }
 }
