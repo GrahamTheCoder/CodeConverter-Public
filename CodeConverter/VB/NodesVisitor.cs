@@ -2011,17 +2011,17 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
     public override VisualBasicSyntaxNode VisitAnonymousMethodExpression(CSSyntax.AnonymousMethodExpressionSyntax node)
     {
         var parameterListParameters = node.ParameterList?.Parameters ?? Enumerable.Empty<CSSyntax.ParameterSyntax>();// May have no parameter list
-        return _commonConversions.ConvertLambdaExpression(node, node.Block, parameterListParameters, SyntaxFactory.TokenList(node.AsyncKeyword));
+        return _commonConversions.ConvertLambdaExpression(_commonConversions.ReturnsVoid(node), node.Block, parameterListParameters, SyntaxFactory.TokenList(node.AsyncKeyword));
     }
 
     public override VisualBasicSyntaxNode VisitSimpleLambdaExpression(CSSyntax.SimpleLambdaExpressionSyntax node)
     {
-        return _commonConversions.ConvertLambdaExpression(node, node.Body, new[] { node.Parameter }, SyntaxFactory.TokenList(node.AsyncKeyword));
+        return _commonConversions.ConvertLambdaExpression(_commonConversions.ReturnsVoid(node), node.Body, new[] { node.Parameter }, SyntaxFactory.TokenList(node.AsyncKeyword));
     }
 
     public override VisualBasicSyntaxNode VisitParenthesizedLambdaExpression(CSSyntax.ParenthesizedLambdaExpressionSyntax node)
     {
-        return _commonConversions.ConvertLambdaExpression(node, node.Body, node.ParameterList.Parameters, SyntaxFactory.TokenList(node.AsyncKeyword));
+        return _commonConversions.ConvertLambdaExpression(_commonConversions.ReturnsVoid(node), node.Body, node.ParameterList.Parameters, SyntaxFactory.TokenList(node.AsyncKeyword));
     }
 
     public override VisualBasicSyntaxNode VisitAwaitExpression(CSSyntax.AwaitExpressionSyntax node)
@@ -2168,7 +2168,10 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
     public override VisualBasicSyntaxNode VisitArgument(CSSyntax.ArgumentSyntax node)
     {
         NameColonEqualsSyntax name = null;
-        if (node.NameColon != null) {
+        // The delegate for a local function has other parameter names. Arguments out of order give a compile error
+        bool isRedundantName = _semanticModel.GetOperation(node) is IArgumentOperation { Parent: IInvocationOperation { TargetMethod: var method }, Parameter: var parameter }
+            && method.IsLocalFunction() && node.Parent is CSSyntax.ArgumentListSyntax list && list.Arguments.IndexOf(node) == parameter.Ordinal;
+        if (node.NameColon != null && !isRedundantName) {
             name = SyntaxFactory.NameColonEquals((IdentifierNameSyntax)node.NameColon.Name.Accept(TriviaConvertingVisitor));
         }
         var value = (ExpressionSyntax)node.Expression.Accept(TriviaConvertingVisitor);
@@ -2443,6 +2446,13 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
         var symbolInfo = _semanticModel.GetSymbolInfo(originalName);
         var symbol = symbolInfo.Symbol ?? symbolInfo.CandidateSymbols.FirstOrDefault();
         if (symbol.IsKind(SymbolKind.Method)) {
+            if (symbol.IsLocalFunction()) {
+                // It's a variable that already holds a delegate, but "New Action(...)" only takes AddressOf
+                if (_semanticModel.GetAncestorOperationOrNull<INameOfOperation>(originalName) != null
+                    || !(originalName.Parent is CSSyntax.ArgumentSyntax { Parent.Parent: CSSyntax.BaseObjectCreationExpressionSyntax creation } && _semanticModel.GetOperation(creation) is IDelegateCreationOperation)
+                    && SymbolEqualityComparer.Default.Equals(_semanticModel.GetTypeInfo(originalName).ConvertedType, _commonConversions.GetLocalFunctionDelegateTypeOrNull((IMethodSymbol)symbol))) return name;
+                name = SyntaxFactory.MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, name, SyntaxFactory.Token(SyntaxKind.DotToken), SyntaxFactory.IdentifierName("Invoke"));
+            }
             var addressOf = SyntaxFactory.AddressOfExpression(name);
 
             var formalParameterTypeOrNull = GetOverloadedFormalParameterTypeOrNull(originalName);
