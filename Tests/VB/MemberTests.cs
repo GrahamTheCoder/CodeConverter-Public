@@ -4178,4 +4178,66 @@ Public Class C
     End Function
 End Class");
     }
+
+    [Fact]
+    public async Task Issue488_ParamsWithOptionalParameterAsync()
+    {
+        await TestConversionCSharpToVisualBasicAsync(@"interface I
+{
+    int M(int a = 1, params int[] rest);
+}
+
+class TestClass : System.Exception, I
+{
+    public TestClass(int a = 1, params int[][] rest) : base(rest.Length.ToString()) { } // Before rest is replaced
+    public TestClass(string s) : this(1, new int[0], new[] { 2 }) { }
+
+    public int M(int a, params int[] rest) => rest.Length; // Optional because a is in the interface
+
+    public void Calls(I i)
+    {
+        i.M();
+        i.M(1, 2, 3);
+        i.M(1, new[] { 2 });
+        i.M(rest: 2);
+    }
+
+    void Log(string s, params object[] args) { }
+    void Log(string s, System.Exception e = null, params object[] args) { } // VB would choose this for Log(s) if its array were optional
+}", @"Friend Interface I
+    Function M(Optional a As Integer = 1, Optional rest As Integer() = Nothing) As Integer
+End Interface
+
+Friend Class TestClass
+    Inherits Exception
+    Implements I
+    Public Sub New(Optional a As Integer = 1, Optional rest As Integer()() = Nothing)
+        MyBase.New(If(rest, New Integer()() {}).Length.ToString())
+        rest = If(rest, New Integer()() {})
+    End Sub ' Before rest is replaced
+    Public Sub New(s As String)
+        Me.New(1, New Integer()() {New Integer(-1) {}, ({2})})
+    End Sub
+
+    Public Function M(Optional a As Integer = 1, Optional rest As Integer() = Nothing) As Integer Implements I.M
+        rest = If(rest, New Integer() {})
+        Return rest.Length
+    End Function ' Optional because a is in the interface
+
+    Public Sub Calls(i As I)
+        i.M()
+        i.M(1, New Integer() {2, 3})
+        i.M(1, {2})
+        i.M(rest:=New Integer() {2})
+    End Sub
+
+    Private Sub Log(s As String, ParamArray args As Object())
+    End Sub
+    Private Sub Log(s As String, Optional e As Exception = Nothing, ParamArray args As Object())
+    End Sub ' VB would choose this for Log(s) if its array were optional
+End Class
+
+1 target compilation errors:
+BC30046: Method cannot have both a ParamArray and Optional parameters.");
+    }
 }

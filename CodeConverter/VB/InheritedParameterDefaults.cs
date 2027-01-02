@@ -23,6 +23,8 @@ internal class InheritedParameterDefaults
         _compilation = compilation;
     }
 
+    public bool IsDeclaredOptional(IParameterSymbol parameter) => parameter.IsOptional ? IsOptionalInVb(parameter) : InheritedDefaultOrNull(parameter) != null;
+
     public ExpressionSyntax InheritedDefaultOrNull(IParameterSymbol parameter)
     {
         if (parameter == null || parameter.IsOptional || HasOverloadForFewerArguments(parameter.ContainingSymbol)) return null;
@@ -34,10 +36,11 @@ internal class InheritedParameterDefaults
     /// A call without the optional arguments can only mean another overload in C#, but VB could choose this member once it has defaults.
     /// It prefers an overload in the same type with the same leading parameters. Otherwise the compile error is better than calling the wrong one.
     /// </summary>
-    private bool HasOverloadForFewerArguments(ISymbol member)
+    public bool HasOverloadForFewerArguments(ISymbol member)
     {
         var parameters = member.GetParameters();
-        return member.ContainingType.GetBaseTypesAndThis().SelectMany(t => t.GetMembers(member.Name)).Any(other => {
+        var overloadTypes = member.IsConstructor() ? new[] { member.ContainingType } : member.ContainingType.GetBaseTypesAndThis().Concat(member.ContainingType.IsInterfaceType() ? member.ContainingType.AllInterfaces : Enumerable.Empty<INamedTypeSymbol>());
+        return overloadTypes.SelectMany(t => t.GetMembers(member.Name)).Any(other => {
             var otherParameters = other.GetParameters();
             var leading = otherParameters.Zip(parameters, (o, p) => (Other: o, Own: p)).ToArray();
             var isPreferredOrSameSignature = otherParameters.Length <= parameters.Length

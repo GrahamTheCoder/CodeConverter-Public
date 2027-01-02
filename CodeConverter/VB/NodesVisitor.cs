@@ -59,7 +59,7 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
 
     private int _placeholder = 1;
     private readonly bool _outputWillBeOverflowChecked;
-    private readonly DelegateParamsArguments _delegateParamsArguments;
+    private readonly ParamsArrayConverter _paramsArrayConverter;
     public CommentConvertingVisitorWrapper<VisualBasicSyntaxNode> TriviaConvertingVisitor { get; }
     public LanguageVersion LanguageVersion { get => _vbViewOfCsSymbols.Options.ParseOptions.LanguageVersion; }
 
@@ -80,9 +80,9 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
         TriviaConvertingVisitor = new CommentConvertingVisitorWrapper<VisualBasicSyntaxNode>(this);
         _commonConversions = new CommonConversions(semanticModel, vbSyntaxGenerator, TriviaConvertingVisitor, _outputWillBeOverflowChecked);
         _nativeIntegerOperators = new NativeIntegerOperators(semanticModel, _commonConversions);
-        _delegateParamsArguments = new DelegateParamsArguments(semanticModel, GetTypeSyntax);
         _cSharpHelperMethodDefinition = new CSharpHelperMethodDefinition();
         _inheritedParameterDefaults = new InheritedParameterDefaults(_commonConversions, _semanticModel.Compilation);
+        _paramsArrayConverter = new ParamsArrayConverter(semanticModel, GetTypeSyntax, _inheritedParameterDefaults);
     }
 
     public override VisualBasicSyntaxNode DefaultVisit(SyntaxNode node)
@@ -351,7 +351,7 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
                 SyntaxFactory.List(node.AttributeLists.Select(a => (AttributeListSyntax)a.Accept(TriviaConvertingVisitor))), CommonConversions.ConvertModifiers(node.Modifiers, GetMemberContext(node), true),
                 (ParameterListSyntax)node.ParameterList?.Accept(TriviaConvertingVisitor)
             ),
-            SyntaxFactory.List(initializer.Concat(_commonConversions.ConvertBody(node.Body, node.ExpressionBody, false)))
+            SyntaxFactory.List(initializer.Concat(_paramsArrayConverter.ReplaceNothing(_semanticModel.GetDeclaredSymbol(node))).Concat(_commonConversions.ConvertBody(node.Body, node.ExpressionBody, false)))
         );
     }
 
@@ -535,6 +535,7 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
         var methodInfo = _semanticModel.GetDeclaredSymbol(node);
         bool isVoidSub = methodInfo?.GetReturnType()?.SpecialType == SpecialType.System_Void;
         var block = _commonConversions.ConvertBody(node.Body, node.ExpressionBody, !isVoidSub, isIteratorState);
+        if (block.Any()) block = block.InsertRange(0, _paramsArrayConverter.ReplaceNothing(methodInfo));
         var id = _commonConversions.ConvertIdentifier(node.Identifier);
         var attributes = SyntaxFactory.List(node.AttributeLists.Select(a => (AttributeListSyntax)a.Accept(TriviaConvertingVisitor)));
         var parameterList = (ParameterListSyntax)node.ParameterList?.Accept(TriviaConvertingVisitor);
@@ -1075,8 +1076,9 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
         AttributeListSyntax[] newAttributes;
         // VB marks an extension method with <Extension> on the method (see VisitMethodDeclaration), not on its first parameter
         var parameterModifiers = node.Modifiers.Where(m => !m.IsKind(CS.SyntaxKind.ThisKeyword)).ToList();
-        if (_semanticModel.GetDeclaredSymbol(node) is IParameterSymbol parameterSymbol && DelegateParamsArguments.IsDeclaredAsPlainArray(parameterSymbol)) {
+        if (_semanticModel.GetDeclaredSymbol(node) is IParameterSymbol parameterSymbol && _paramsArrayConverter.IsDeclaredAsPlainArray(parameterSymbol)) {
             parameterModifiers.RemoveAll(m => m.IsKind(CS.SyntaxKind.ParamsKeyword));
+            if (_paramsArrayConverter.IsDeclaredAsOptional(parameterSymbol)) @default = SyntaxFactory.EqualsValue(VisualBasicSyntaxFactory.NothingExpression);
         }
         var modifiers = CommonConversions.ConvertModifiers(parameterModifiers, TokenContext.Local);
         if (modifiers.Count == 0 && returnType != null) {
@@ -2157,7 +2159,7 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
     public override VisualBasicSyntaxNode VisitArgumentList(CSSyntax.ArgumentListSyntax node)
     {
         var arguments = node.Arguments.Select(a => (ArgumentSyntax)a.Accept(TriviaConvertingVisitor)).ToList();
-        return SyntaxFactory.ArgumentList(SyntaxFactory.SeparatedList(_delegateParamsArguments.WithParamsInAnArray(node, arguments)));
+        return SyntaxFactory.ArgumentList(SyntaxFactory.SeparatedList(_paramsArrayConverter.WithParamsInAnArray(node, arguments)));
     }
 
     public override VisualBasicSyntaxNode VisitBracketedArgumentList(CSSyntax.BracketedArgumentListSyntax node)
@@ -2407,7 +2409,8 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
             && _semanticModel.GetAncestorOperationOrNull<INameOfOperation>(node) == null) {
             return SyntaxFactory.IdentifierName(itemName);
         }
-        return WrapTypedNameIfNecessary(SyntaxFactory.IdentifierName(_commonConversions.ConvertIdentifier(node.Identifier)), node);
+        var name = WrapTypedNameIfNecessary(SyntaxFactory.IdentifierName(_commonConversions.ConvertIdentifier(node.Identifier)), node);
+        return name is ExpressionSyntax expression ? _paramsArrayConverter.WithNothingReplacedIfInInitializer(expression, node) : name;
     }
 
     public override VisualBasicSyntaxNode VisitGenericName(CSSyntax.GenericNameSyntax node)
