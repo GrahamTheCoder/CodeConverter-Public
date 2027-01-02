@@ -39,7 +39,7 @@ internal class InheritedParameterDefaults
     public bool HasOverloadForFewerArguments(ISymbol member)
     {
         var parameters = member.GetParameters();
-        var overloadTypes = member.IsConstructor() ? new[] { member.ContainingType } : member.ContainingType.GetBaseTypesAndThis();
+        var overloadTypes = member.IsConstructor() ? new[] { member.ContainingType } : member.ContainingType.GetBaseTypesAndThis().Concat(member.ContainingType.IsInterfaceType() ? member.ContainingType.AllInterfaces : Enumerable.Empty<INamedTypeSymbol>());
         return overloadTypes.SelectMany(t => t.GetMembers(member.Name)).Any(other => {
             var otherParameters = other.GetParameters();
             var leading = otherParameters.Zip(parameters, (o, p) => (Other: o, Own: p)).ToArray();

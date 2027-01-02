@@ -46,10 +46,18 @@ internal class ParamsArrayConverter
     }
 
     /// <remarks>A constructor's initializer comes before the statement that replaces Nothing</remarks>
-    public ExpressionSyntax WithNothingReplacedIfInInitializer(ExpressionSyntax name, CSSyntax.IdentifierNameSyntax csName) =>
-        csName.Ancestors().OfType<CSSyntax.ConstructorInitializerSyntax>().Any() && _semanticModel.GetSymbolInfo(csName).Symbol is IParameterSymbol { IsParams: true } parameter && csName.Parent is not CSSyntax.NameColonSyntax && IsDeclaredAsOptional(parameter)
-            ? WithNothingReplaced(name, parameter)
-            : name;
+    public ExpressionSyntax WithNothingReplacedIfInInitializer(ExpressionSyntax name, CSSyntax.IdentifierNameSyntax csName)
+    {
+        if (!csName.Ancestors().OfType<CSSyntax.ConstructorInitializerSyntax>().Any() || _semanticModel.GetSymbolInfo(csName).Symbol is not IParameterSymbol { IsParams: true } parameter || csName.Parent is CSSyntax.NameColonSyntax || !IsDeclaredAsOptional(parameter)
+            || _semanticModel.GetAncestorOperationOrNull<INameOfOperation>(csName) != null) {
+            return name;
+        }
+        if (csName.Parent is CSSyntax.ArgumentSyntax { RefKindKeyword.RawKind: (int)CS.SyntaxKind.RefKeyword or (int)CS.SyntaxKind.OutKeyword }
+            || csName.Parent is CSSyntax.AssignmentExpressionSyntax assignment && assignment.Left == csName) {
+            throw new NotSupportedException($"Setting '{parameter.Name}' in a constructor's initializer is not supported, since it's optional in VB");
+        }
+        return WithNothingReplaced(name, parameter);
+    }
 
     private ExpressionSyntax WithNothingReplaced(ExpressionSyntax name, IParameterSymbol parameter) =>
         SyntaxFactory.BinaryConditionalExpression(name, CreateArray((IArrayTypeSymbol)parameter.Type, Enumerable.Empty<ExpressionSyntax>()));
