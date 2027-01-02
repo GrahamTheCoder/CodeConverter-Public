@@ -104,4 +104,12 @@ public class ProjectFileTextEditorTests
 
         return xmlDoc.Declaration != null ? xmlDoc.Declaration + Environment.NewLine + xmlDoc : xmlDoc.ToString();
     }
+
+    [Fact]
+    public void DefineConstantsLoseTheirValues()
+    {
+        var convertedProjFile = new VBToCSConversion().PostTransformProjectFile(@"<Project><PropertyGroup><LangVersion>latest</LangVersion><DefineConstants>$(DefineConstants),A=True,B = -1,C=False,D=0,E</DefineConstants></PropertyGroup></Project>");
+
+        Assert.Contains("<DefineConstants>$(DefineConstants);A;B;E</DefineConstants>", convertedProjFile);
+    }
 }

@@ -14,6 +14,9 @@ internal static class AnnotationConstants
     public const string TrailingTriviaAlreadyMappedAnnotation = nameof(CodeConverter) + "." + nameof(TrailingTriviaAlreadyMappedAnnotation);
     public const string ParentPropertyAccessorKindAnnotation = nameof(CodeConverter) + "." + nameof(ParentPropertyAccessorKindAnnotation);
 
+    /// <summary>Another conditional compilation pass has simplified this already</summary>
+    public static SyntaxAnnotation AlreadySimplified { get; } = new(nameof(CodeConverter) + "." + nameof(AlreadySimplified));
+
     private static string AsString(LinePosition position)
     {
         return position.Line.ToString(CultureInfo.InvariantCulture) + ":" + position.Character.ToString(CultureInfo.InvariantCulture);

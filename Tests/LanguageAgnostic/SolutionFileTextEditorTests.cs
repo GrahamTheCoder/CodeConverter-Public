@@ -664,4 +664,13 @@ EndProject";
         var expectedSlnFile = "<Solution>\r\n  <Project Path=\"VbLibrary\\VbLibrary.csproj\" />\r\n</Solution>";
         Assert.Equal(Utils.HomogenizeEol(expectedSlnFile), Utils.HomogenizeEol(convertedSlnFile));
     }
+
+    [Theory]
+    [InlineData("Global\n\tGlobalSection(SolutionConfigurationPlatforms) = preSolution\n\t\tDebug|Any CPU = Debug|Any CPU\n\t\tDebug|x86 = Debug|x86\n\t\tLive Test|Any CPU = Live Test|Any CPU\n\tEndGlobalSection\nEndGlobal", "Debug,Live Test")]
+    [InlineData("<Solution><Configurations><BuildType Name=\"Debug\" /><BuildType Name=\"Live Test\" /><Platform Name=\"x86\" /></Configurations></Solution>", "Debug,Live Test")]
+    [InlineData("<Solution />", "Debug,Release")] // .slnx omits the defaults
+    public void GetBuildConfigurations(string solutionContents, string expected)
+    {
+        Assert.Equal(expected, string.Join(",", SolutionFileTextEditor.GetBuildConfigurations(solutionContents)));
+    }
 }

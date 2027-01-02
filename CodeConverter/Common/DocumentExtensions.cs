@@ -37,7 +37,7 @@ internal static class DocumentExtensions
         var doNotSimplify = nodesToKeep.Union(argumentCasts.CastsToKeep.SelectMany(n => n.AncestorsAndSelf()));
         var toSimplify = originalRoot
             .DescendantNodes()
-            .Where(n => !doNotSimplify.Contains(n));
+            .Where(n => !doNotSimplify.Contains(n) && !n.HasAnnotation(AnnotationConstants.AlreadySimplified));
         var newRoot = originalRoot.ReplaceNodes(toSimplify.Concat(argumentCasts.CastsToKeep).Concat(argumentCasts.RedundantCasts).Distinct(), (original, rewritten) => {
             if (argumentCasts.CastsToKeep.Contains(original)) return rewritten.WithoutAnnotations(Simplifier.Annotation);
             if (argumentCasts.RedundantCasts.Contains(original)) rewritten = VbArgumentCastReduction.WithoutCast(rewritten);
