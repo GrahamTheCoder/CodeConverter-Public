@@ -57,7 +57,11 @@ internal class MethodBodyExecutableStatementVisitor : CS.CSharpSyntaxVisitor<Syn
                     SyntaxFactory.SimpleAsClause((TypeSyntax)_commonConversions.VbSyntaxGenerator.TypeExpression(local.Type)), null)));
             var select = _commonConversions.SwitchConverter.Convert(switchExpression,
                 arm => SyntaxFactory.SimpleAssignmentStatement(SyntaxFactory.IdentifierName(name.WithoutSourceMapping()), arm));
-            return select.Insert(0, declaration);
+            var converted = select.Insert(0, declaration);
+            return IsUsingDeclaration(node) ? converted.Add(SyntaxFactory.UsingBlock(SyntaxFactory.UsingStatement(SyntaxFactory.IdentifierName(name.WithoutSourceMapping()), default))) : converted;
+        }
+        if (IsUsingDeclaration(node)) {
+            return SyntaxFactory.SingletonList<StatementSyntax>(SyntaxFactory.UsingBlock(SyntaxFactory.UsingStatement(null, _commonConversions.RemodelVariableDeclaration(node.Declaration))));
         }
         return SyntaxFactory.SingletonList<StatementSyntax>(
             SyntaxFactory.LocalDeclarationStatement(
@@ -600,14 +604,33 @@ internal class MethodBodyExecutableStatementVisitor : CS.CSharpSyntaxVisitor<Syn
     private SyntaxList<StatementSyntax> ConvertBlock(CSSyntax.StatementSyntax node, params StatementSyntax[] prefixExtraVbStatements)
     {
         if (node is CSSyntax.BlockSyntax b) {
-            return SyntaxFactory.List(prefixExtraVbStatements.Concat(_commonConversions.DeclareLocalFunctionsBeforeUse(b.Statements).Where(s => !(s is CSSyntax.EmptyStatementSyntax))
-                .SelectMany(s => s.Accept(CommentConvertingVisitor))));
+            return SyntaxFactory.List(prefixExtraVbStatements.Concat(ConvertStatements(_commonConversions.DeclareLocalFunctionsBeforeUse(b.Statements).Where(s => !(s is CSSyntax.EmptyStatementSyntax)), s => s.Accept(CommentConvertingVisitor))));
         }
         if (node is CSSyntax.EmptyStatementSyntax) {
             return SyntaxFactory.List(prefixExtraVbStatements);
         }
         return node.Accept(CommentConvertingVisitor);
     }
+
+    /// <remarks>A using declaration lasts until the end of the block, so the Using block contains the statements after it</remarks>
+    public static IEnumerable<StatementSyntax> ConvertStatements(IEnumerable<CSSyntax.StatementSyntax> statements, Func<CSSyntax.StatementSyntax, IEnumerable<StatementSyntax>> convert)
+    {
+        var converted = new List<StatementSyntax>();
+        foreach (var (statement, vbStatements) in statements.Select(s => (s, convert(s))).Reverse()) {
+            if (IsUsingDeclaration(statement) && vbStatements.Last() is UsingBlockSyntax usingBlock) {
+                // Only the first line comes from the declaration, so a comment after it mustn't move to End Using
+                var usingStatement = usingBlock.UsingStatement.WithCsSourceMappingFrom(statement);
+                converted = new List<StatementSyntax> { SyntaxFactory.UsingBlock(usingStatement, SyntaxFactory.List(converted)) };
+                converted.InsertRange(0, vbStatements.Where(s => s != usingBlock));
+            } else {
+                converted.InsertRange(0, vbStatements);
+            }
+        }
+        return converted;
+    }
+
+    private static bool IsUsingDeclaration(CSSyntax.StatementSyntax statement) =>
+        statement is CSSyntax.LocalDeclarationStatementSyntax declaration && !declaration.UsingKeyword.IsKind(CS.SyntaxKind.None);
 
     /// <remarks>C# evaluates the target before the switch, the Select Case after it, so only a target without side effects keeps the order.</remarks>
     private static bool IsReadWithoutSideEffects(CSSyntax.ExpressionSyntax target) =>

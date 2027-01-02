@@ -2917,4 +2917,38 @@ End Class");
         Assert.Contains("Public Function ListBody(i As Integer()) As String", convertedCode);
         Assert.Contains("Return Function(i)", convertedCode);
     }
+
+    [Fact]
+    public async Task UsingDeclarationContainsRestOfBlockAsync()
+    {
+        await TestConversionCSharpToVisualBasicAsync(@"using System;
+using System.IO;
+
+class TestClass {
+    int F(string s) {
+        Console.WriteLine(s);
+        using var a = new StringReader(s); // Disposed at the end of the method
+        if (s.Length > 1) {
+            using StringReader b = new StringReader(s), c = null; // Disposed at the end of the if
+            b.Read();
+        }
+        return a.Read();
+    }
+}", @"Imports System
+Imports System.IO
+
+Friend Class TestClass
+    Private Function F(s As String) As Integer
+        Console.WriteLine(s)
+        Using a = New StringReader(s) ' Disposed at the end of the method
+            If s.Length > 1 Then
+                Using b As StringReader = New StringReader(s), c As StringReader = Nothing ' Disposed at the end of the if
+                    b.Read()
+                End Using
+            End If
+            Return a.Read()
+        End Using
+    End Function
+End Class");
+    }
 }

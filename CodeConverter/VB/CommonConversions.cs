@@ -73,7 +73,7 @@ internal class CommonConversions
         MethodBodyExecutableStatementVisitor iteratorState = null)
     {
         var methodBodyVisitor = CreateMethodBodyVisitor(iteratorState);
-        return SyntaxFactory.List(DeclareLocalFunctionsBeforeUse(statements).SelectMany(s => ConvertStatement(s, methodBodyVisitor)));
+        return SyntaxFactory.List(MethodBodyExecutableStatementVisitor.ConvertStatements(DeclareLocalFunctionsBeforeUse(statements), s => ConvertStatement(s, methodBodyVisitor)));
     }
 
     /// <summary>
