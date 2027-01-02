@@ -2623,6 +2623,44 @@ End Class");
     }
 
     [Fact]
+    public async Task NativeMethodsInPartialStaticClassAsync()
+    {
+        await TestConversionCSharpToVisualBasicAsync(
+            @"using System.Runtime.InteropServices;
+
+static partial class NativeMethods
+{
+    [DllImport(""a"")]
+    [return: MarshalAs(UnmanagedType.Bool)] // An attribute of the return type, not of the method
+    internal static extern bool F();
+}
+[return: MarshalAs(UnmanagedType.Bool)]
+delegate bool D();
+unsafe partial class NativeMethods // Also static, so also a module
+{
+    internal static int G() => 1;
+}
+ref struct S { }", @"Imports System.Runtime.InteropServices
+
+Partial Friend Module NativeMethods
+    <DllImport(""a"")>
+    Friend Function F() As <MarshalAs(UnmanagedType.Bool)> Boolean ' An attribute of the return type, not of the method
+    End Function
+End Module
+
+Friend Delegate Function D() As <MarshalAs(UnmanagedType.Bool)> Boolean
+
+Partial Friend Module NativeMethods ' Also static, so also a module
+    Friend Function G() As Integer
+        Return 1
+    End Function
+End Module
+
+Friend Structure S
+End Structure");
+    }
+
+    [Fact]
     public async Task TestExternDllImportAsync()
     {
         await TestConversionCSharpToVisualBasicAsync(

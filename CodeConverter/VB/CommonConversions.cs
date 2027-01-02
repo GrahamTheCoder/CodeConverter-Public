@@ -451,6 +451,8 @@ internal class CommonConversions
 
     private static bool IgnoreInContext(SyntaxToken m, TokenContext context)
     {
+        // These only permit or restrict things that VB either doesn't have, such as pointers, or doesn't check, such as where a ref struct is stored
+        if (m.IsKind(CSSyntaxKind.UnsafeKeyword) || m.IsKind(CSSyntaxKind.RefKeyword) && context.IsTypeDeclaration()) return true;
         switch (context) {
             case TokenContext.InterfaceOrModule:
             case TokenContext.MemberInModule:
