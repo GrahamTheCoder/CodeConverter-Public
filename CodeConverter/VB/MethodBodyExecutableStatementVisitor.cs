@@ -50,15 +50,17 @@ internal class MethodBodyExecutableStatementVisitor : CS.CSharpSyntaxVisitor<Syn
         if (modifiers.Count == 0)
             modifiers = modifiers.Add(SyntaxFactory.Token(SyntaxKind.DimKeyword));
         if (node.Declaration.Variables.Count == 1 && node.Declaration.Variables[0] is { Initializer.Value: var value } variable
-            && SwitchExpressionConverter.IsSwitchExpression(value, out var switchExpression) && _semanticModel.GetDeclaredSymbol(variable) is ILocalSymbol { Type: { CanBeReferencedByName: true, TypeKind: not TypeKind.Error } } local) {
+            && SwitchConverter.IsSwitchExpression(value, out var switchExpression) && _semanticModel.GetDeclaredSymbol(variable) is ILocalSymbol { Type: { CanBeReferencedByName: true, TypeKind: not TypeKind.Error } } local) {
             var name = _commonConversions.ConvertIdentifier(variable.Identifier);
             var declaration = SyntaxFactory.LocalDeclarationStatement(modifiers, SyntaxFactory.SingletonSeparatedList(
                 SyntaxFactory.VariableDeclarator(SyntaxFactory.SingletonSeparatedList(SyntaxFactory.ModifiedIdentifier(name)),
                     SyntaxFactory.SimpleAsClause((TypeSyntax)_commonConversions.VbSyntaxGenerator.TypeExpression(local.Type)), null)));
-            var select = _commonConversions.SwitchExpressionConverter.Convert(switchExpression,
+            var select = _commonConversions.SwitchConverter.Convert(switchExpression,
                 arm => SyntaxFactory.SimpleAssignmentStatement(SyntaxFactory.IdentifierName(name.WithoutSourceMapping()), arm));
-            return SyntaxFactory.List(new[] { declaration, select });
+            var converted = select.Insert(0, declaration);
+            return IsUsingDeclaration(node) ? converted.Add(SyntaxFactory.UsingBlock(SyntaxFactory.UsingStatement(SyntaxFactory.IdentifierName(name.WithoutSourceMapping()), default))) : converted;
         }
+        if (IsUsingDeclaration(node)) return ConvertUsing(node.Declaration, default);
         return SyntaxFactory.SingletonList<StatementSyntax>(
             SyntaxFactory.LocalDeclarationStatement(
                 modifiers, _commonConversions.RemodelVariableDeclaration(node.Declaration)
@@ -98,11 +100,11 @@ internal class MethodBodyExecutableStatementVisitor : CS.CSharpSyntaxVisitor<Syn
     public override SyntaxList<StatementSyntax> VisitExpressionStatement(CSSyntax.ExpressionStatementSyntax node)
     {
         if (node.Expression is CSSyntax.AssignmentExpressionSyntax { RawKind: (int)CS.SyntaxKind.SimpleAssignmentExpression } assignment
-            && SwitchExpressionConverter.IsSwitchExpression(assignment.Right, out var switchExpression) && IsReadWithoutSideEffects(assignment.Left)
+            && SwitchConverter.IsSwitchExpression(assignment.Right, out var switchExpression) && IsReadWithoutSideEffects(assignment.Left)
             && _semanticModel.GetSymbolInfo(assignment.Left).Symbol is not IDiscardSymbol) {
             var target = ((ExpressionSyntax)assignment.Left.Accept(_nodesVisitor)).WithoutSourceMapping();
-            return SyntaxFactory.SingletonList(_commonConversions.SwitchExpressionConverter.Convert(switchExpression,
-                arm => SyntaxFactory.SimpleAssignmentStatement(target, arm)));
+            return _commonConversions.SwitchConverter.Convert(switchExpression,
+                arm => SyntaxFactory.SimpleAssignmentStatement(target, arm));
         }
         return SyntaxFactory.SingletonList(ConvertSingleExpression(node.Expression));
     }
@@ -223,41 +225,33 @@ internal class MethodBodyExecutableStatementVisitor : CS.CSharpSyntaxVisitor<Syn
 
     public override SyntaxList<StatementSyntax> VisitSwitchStatement(CSSyntax.SwitchStatementSyntax node)
     {
-        StatementSyntax stmt;
         _blockInfo.Push(new BlockInfo());
         try {
-            var blocks = node.Sections.OrderBy(IsDefaultSwitchStatement).Select(ConvertSwitchSection).ToArray();
-            stmt = SyntaxFactory.SelectBlock(
-                SyntaxFactory.SelectStatement((ExpressionSyntax)node.Expression.Accept(_nodesVisitor)).WithCaseKeyword(SyntaxFactory.Token(SyntaxKind.CaseKeyword)),
-                SyntaxFactory.List(AddLabels(blocks, _blockInfo.Peek().GotoCaseExpressions))
-            );
+            var sections = node.Sections.OrderBy(IsDefaultSwitchStatement).Select(section => (Section: section, Statements: ConvertSwitchSectionBlock(section))).ToArray();
+            var blocks = sections.Select(s => new SwitchConverter.Block(
+                s.Section.Labels.Select(l => new SwitchConverter.Label(l is CSSyntax.DefaultSwitchLabelSyntax ? null : l, (l as CSSyntax.CaseSwitchLabelSyntax)?.Value, (l as CSSyntax.CasePatternSwitchLabelSyntax)?.Pattern, (l as CSSyntax.CasePatternSwitchLabelSyntax)?.WhenClause)).ToArray(),
+                s.Section.Statements, AddGotoLabels(s.Section, s.Statements))).ToArray();
+            var select = _commonConversions.SwitchConverter.Convert(node.Expression, blocks);
             _switchCount++;
+            return select;
         } finally {
             _blockInfo.Pop();
         }
-        return SyntaxFactory.SingletonList(stmt);
     }
 
-    private IEnumerable<CaseBlockSyntax> AddLabels(CaseBlockSyntax[] blocks, List<VisualBasicSyntaxNode> gotoLabels)
+    private SyntaxList<StatementSyntax> AddGotoLabels(CSSyntax.SwitchSectionSyntax section, SyntaxList<StatementSyntax> statements)
     {
-        foreach (var block in blocks) {
-            var modifiedBlock = block;
-            foreach (var caseClause in block.CaseStatement.Cases) {
-                var expression = caseClause is ElseCaseClauseSyntax ? (VisualBasicSyntaxNode)caseClause : caseClause is SimpleCaseClauseSyntax sccs ? sccs.Value : ((RelationalCaseClauseSyntax) caseClause)?.Value;
-                if (gotoLabels.Any(label => label.IsEquivalentTo(expression)))
-                    modifiedBlock = modifiedBlock.WithStatements(block.Statements.Insert(0, SyntaxFactory.LabelStatement(MakeGotoSwitchLabel(expression))));
+        foreach (var label in section.Labels) {
+            var expression = label switch {
+                CSSyntax.DefaultSwitchLabelSyntax => SyntaxFactory.ElseCaseClause(),
+                CSSyntax.CaseSwitchLabelSyntax constant => constant.Value.Accept(_nodesVisitor),
+                _ => null
+            };
+            if (expression != null && _blockInfo.Peek().GotoCaseExpressions.Any(l => l.IsEquivalentTo(expression))) {
+                statements = statements.Insert(0, SyntaxFactory.LabelStatement(MakeGotoSwitchLabel(expression)));
             }
-            yield return modifiedBlock;
         }
-    }
-
-    private CaseBlockSyntax ConvertSwitchSection(CSSyntax.SwitchSectionSyntax section)
-    {
-        if (IsDefaultSwitchStatement(section))
-            return SyntaxFactory.CaseElseBlock(SyntaxFactory.CaseElseStatement(SyntaxFactory.ElseCaseClause()), ConvertSwitchSectionBlock(section));
-        var caseClauseSyntaxes = section.Labels.Select(l => l.Accept(_nodesVisitor));
-        var caseStatementSyntax = SyntaxFactory.CaseStatement(SyntaxFactory.SeparatedList(caseClauseSyntaxes.Cast<CaseClauseSyntax>()));
-        return SyntaxFactory.CaseBlock(caseStatementSyntax, ConvertSwitchSectionBlock(section));
+        return statements;
     }
 
     private static bool IsDefaultSwitchStatement(CSSyntax.SwitchSectionSyntax c)
@@ -269,12 +263,25 @@ internal class MethodBodyExecutableStatementVisitor : CS.CSharpSyntaxVisitor<Syn
     {
         List<StatementSyntax> statements = new List<StatementSyntax>();
         var lastStatement = section.Statements.LastOrDefault();
-        foreach (var s in section.Statements) {
+        foreach (var s in _commonConversions.DeclareLocalFunctionsBeforeUse(section.Statements)) {
             if (s == lastStatement && s is CSSyntax.BreakStatementSyntax)
                 continue;
             statements.AddRange(ConvertBlock(s));
         }
         return SyntaxFactory.List(statements);
+    }
+
+    public override SyntaxList<StatementSyntax> VisitLocalFunctionStatement(CSSyntax.LocalFunctionStatementSyntax node)
+    {
+        var function = (IMethodSymbol)_semanticModel.GetDeclaredSymbol(node);
+        if (_commonConversions.GetLocalFunctionDelegateTypeOrNull(function) is not { } delegateType) return base.VisitLocalFunctionStatement(node);
+
+        var lambda = _commonConversions.ConvertLambdaExpression(function.ReturnsVoid, node.Body ?? (CS.CSharpSyntaxNode)node.ExpressionBody.Expression, node.ParameterList.Parameters,
+            SyntaxFactory.TokenList(node.Modifiers.Where(m => m.IsKind(CS.SyntaxKind.AsyncKeyword))), new MethodBodyExecutableStatementVisitor(_semanticModel, _nodesVisitor, _commonConversions));
+        return SyntaxFactory.SingletonList(CommonConversions.CreateLocalDeclarationStatement(SyntaxFactory.VariableDeclarator(
+            SyntaxFactory.SingletonSeparatedList(SyntaxFactory.ModifiedIdentifier(_commonConversions.ConvertIdentifier(node.Identifier))),
+            SyntaxFactory.SimpleAsClause(_commonConversions.GetFullyQualifiedNameSyntax(delegateType)),
+            SyntaxFactory.EqualsValue(lambda))));
     }
 
     public override SyntaxList<StatementSyntax> VisitDoStatement(CSSyntax.DoStatementSyntax node)
@@ -516,16 +523,32 @@ internal class MethodBodyExecutableStatementVisitor : CS.CSharpSyntaxVisitor<Syn
 
     public override SyntaxList<StatementSyntax> VisitUsingStatement(CSSyntax.UsingStatementSyntax node)
     {
-        UsingStatementSyntax stmt;
-        if (node.Declaration == null) {
-            stmt = SyntaxFactory.UsingStatement(
-                (ExpressionSyntax)node.Expression?.Accept(_nodesVisitor),
-                SyntaxFactory.SeparatedList<VariableDeclaratorSyntax>()
-            );
-        } else {
-            stmt = SyntaxFactory.UsingStatement(null, _commonConversions.RemodelVariableDeclaration(node.Declaration));
+        if (node.Declaration != null) {
+            var converted = ConvertUsing(node.Declaration, ConvertBlock(node.Statement));
+            return converted.Count == 1 ? converted : SyntaxFactory.SingletonList<StatementSyntax>(CreateBlock(converted));
         }
+        var stmt = SyntaxFactory.UsingStatement(
+            (ExpressionSyntax)node.Expression?.Accept(_nodesVisitor),
+            SyntaxFactory.SeparatedList<VariableDeclaratorSyntax>()
+        );
         return SyntaxFactory.SingletonList<StatementSyntax>(SyntaxFactory.UsingBlock(stmt, ConvertBlock(node.Statement)));
+    }
+
+    /// <remarks>The variable of a Using block is read only in VB, so a method that changes a struct would change a copy. That needs an ordinary variable.</remarks>
+    private SyntaxList<StatementSyntax> ConvertUsing(CSSyntax.VariableDeclarationSyntax declaration, SyntaxList<StatementSyntax> body)
+    {
+        var declarators = _commonConversions.RemodelVariableDeclaration(declaration);
+        if (_semanticModel.GetTypeInfo(declaration.Type).Type is not { IsValueType: true, IsReadOnly: false }) {
+            return SyntaxFactory.SingletonList<StatementSyntax>(SyntaxFactory.UsingBlock(SyntaxFactory.UsingStatement(null, declarators), body));
+        }
+        if (declaration.Variables.Count > 1) throw new NotSupportedException("Several structs in one using are not supported");
+        var variable = SyntaxFactory.IdentifierName(_commonConversions.ConvertIdentifier(declaration.Variables[0].Identifier).WithoutSourceMapping());
+        var dispose = SyntaxFactory.ExpressionStatement(SyntaxFactory.InvocationExpression(
+            SyntaxFactory.MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, variable, SyntaxFactory.Token(SyntaxKind.DotToken), SyntaxFactory.IdentifierName("Dispose")), SyntaxFactory.ArgumentList()));
+        return SyntaxFactory.List(new StatementSyntax[] {
+            SyntaxFactory.LocalDeclarationStatement(SyntaxFactory.TokenList(SyntaxFactory.Token(SyntaxKind.DimKeyword)), declarators),
+            SyntaxFactory.TryBlock(body, default, SyntaxFactory.FinallyBlock(SyntaxFactory.SingletonList<StatementSyntax>(dispose)))
+        });
     }
 
     public override SyntaxList<StatementSyntax> VisitLockStatement(CSSyntax.LockStatementSyntax node)
@@ -595,14 +618,35 @@ internal class MethodBodyExecutableStatementVisitor : CS.CSharpSyntaxVisitor<Syn
     private SyntaxList<StatementSyntax> ConvertBlock(CSSyntax.StatementSyntax node, params StatementSyntax[] prefixExtraVbStatements)
     {
         if (node is CSSyntax.BlockSyntax b) {
-            return SyntaxFactory.List(prefixExtraVbStatements.Concat(b.Statements.Where(s => !(s is CSSyntax.EmptyStatementSyntax))
-                .SelectMany(s => s.Accept(CommentConvertingVisitor))));
+            return SyntaxFactory.List(prefixExtraVbStatements.Concat(ConvertStatements(_commonConversions.DeclareLocalFunctionsBeforeUse(b.Statements).Where(s => !(s is CSSyntax.EmptyStatementSyntax)), s => s.Accept(CommentConvertingVisitor))));
         }
         if (node is CSSyntax.EmptyStatementSyntax) {
             return SyntaxFactory.List(prefixExtraVbStatements);
         }
         return node.Accept(CommentConvertingVisitor);
     }
+
+    /// <remarks>A using declaration lasts until the end of the block, so the Using block contains the statements after it</remarks>
+    public static IEnumerable<StatementSyntax> ConvertStatements(IEnumerable<CSSyntax.StatementSyntax> statements, Func<CSSyntax.StatementSyntax, IEnumerable<StatementSyntax>> convert)
+    {
+        var converted = new List<StatementSyntax>();
+        foreach (var (statement, vbStatements) in statements.Select(s => (s, convert(s))).Reverse()) {
+            var block = IsUsingDeclaration(statement) ? vbStatements.Last() : null;
+            // Only the first line comes from the declaration, so a comment after it mustn't move to the end of the block
+            StatementSyntax blockWithStatements = block switch {
+                UsingBlockSyntax u => SyntaxFactory.UsingBlock(u.UsingStatement.WithCsSourceMappingFrom(statement), SyntaxFactory.List(converted)),
+                TryBlockSyntax t => SyntaxFactory.TryBlock(SyntaxFactory.List(converted), default, t.FinallyBlock),
+                _ => null
+            };
+            if (blockWithStatements != null) converted = new List<StatementSyntax> { blockWithStatements };
+            converted.InsertRange(0, blockWithStatements == null ? vbStatements : vbStatements.Where(s => s != block));
+        }
+        return converted;
+    }
+
+    private static bool IsUsingDeclaration(CSSyntax.StatementSyntax statement) =>
+        statement is CSSyntax.LocalDeclarationStatementSyntax declaration && !declaration.UsingKeyword.IsKind(CS.SyntaxKind.None)
+        || statement is CSSyntax.LabeledStatementSyntax labeled && IsUsingDeclaration(labeled.Statement);
 
     /// <remarks>C# evaluates the target before the switch, the Select Case after it, so only a target without side effects keeps the order.</remarks>
     private static bool IsReadWithoutSideEffects(CSSyntax.ExpressionSyntax target) =>
@@ -614,8 +658,8 @@ internal class MethodBodyExecutableStatementVisitor : CS.CSharpSyntaxVisitor<Syn
 
     public override SyntaxList<StatementSyntax> VisitReturnStatement(CSSyntax.ReturnStatementSyntax node)
     {
-        if (SwitchExpressionConverter.IsSwitchExpression(node.Expression, out var switchExpression)) {
-            return SyntaxFactory.SingletonList(_commonConversions.SwitchExpressionConverter.Convert(switchExpression, arm => ReturnStatement(arm)));
+        if (SwitchConverter.IsSwitchExpression(node.Expression, out var switchExpression)) {
+            return _commonConversions.SwitchConverter.Convert(switchExpression, arm => ReturnStatement(arm));
         }
         var vbExpression = node.Expression?.Accept(_nodesVisitor);
         return SyntaxFactory.SingletonList(ReturnStatement(vbExpression));
