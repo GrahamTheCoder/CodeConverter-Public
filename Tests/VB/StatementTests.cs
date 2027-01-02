@@ -2922,6 +2922,7 @@ End Class");
     public async Task UsingDeclarationContainsRestOfBlockAsync()
     {
         await TestConversionCSharpToVisualBasicAsync(@"using System;
+using System.Collections.Generic;
 using System.IO;
 
 class TestClass {
@@ -2934,7 +2935,12 @@ class TestClass {
         }
         return a.Read();
     }
+    void G() {
+        using var e = new List<int>().GetEnumerator(); // A struct that changes, so it can't be a VB Using variable, which is read only
+        while (e.MoveNext()) { }
+    }
 }", @"Imports System
+Imports System.Collections.Generic
 Imports System.IO
 
 Friend Class TestClass
@@ -2949,6 +2955,17 @@ Friend Class TestClass
             Return a.Read()
         End Using
     End Function
+    Private Sub G()
+        Dim e = New List(Of Integer)().GetEnumerator() ' A struct that changes, so it can't be a VB Using variable, which is read only
+
+        Try
+            While e.MoveNext()
+            End While
+
+        Finally
+            e.Dispose()
+        End Try
+    End Sub
 End Class");
     }
 }
