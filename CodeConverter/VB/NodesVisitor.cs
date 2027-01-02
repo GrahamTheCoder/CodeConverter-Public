@@ -85,6 +85,22 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
         _inheritedParameterDefaults = new InheritedParameterDefaults(_commonConversions, _semanticModel.Compilation);
     }
 
+    public override VisualBasicSyntaxNode Visit(SyntaxNode node)
+    {
+        // Without only the parts that use pointers, the rest of a member could compile but do something else. An unsafe block already fails as a whole.
+        if (node is CSSyntax.MemberDeclarationSyntax and not (CSSyntax.BaseTypeDeclarationSyntax or CSSyntax.BaseNamespaceDeclarationSyntax)
+            && node.DescendantNodes(n => n is not CSSyntax.UnsafeStatementSyntax).Any(NeedsPointers)) {
+            throw new NotSupportedException("VB has no pointers");
+        }
+        return base.Visit(node);
+    }
+
+    private bool NeedsPointers(SyntaxNode node) => node switch {
+        CSSyntax.PointerTypeSyntax or CSSyntax.FunctionPointerTypeSyntax or CSSyntax.FixedStatementSyntax or CSSyntax.StackAllocArrayCreationExpressionSyntax or CSSyntax.ImplicitStackAllocArrayCreationExpressionSyntax => true,
+        CSSyntax.SizeOfExpressionSyntax => !_semanticModel.GetConstantValue(node).HasValue,
+        _ => node.IsKind(CS.SyntaxKind.AddressOfExpression, CS.SyntaxKind.PointerIndirectionExpression) || node.IsKind(CS.SyntaxKind.PointerMemberAccessExpression)
+    };
+
     public override VisualBasicSyntaxNode DefaultVisit(SyntaxNode node)
     {
         throw new NotImplementedException($"Conversion for {CS.CSharpExtensions.Kind(node)} not implemented, please report this issue")
@@ -310,9 +326,10 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
     {
         var id = _commonConversions.ConvertIdentifier(node.Identifier);
         var methodInfo = _semanticModel.GetDeclaredSymbol(node) as INamedTypeSymbol;
+        ConvertAndSplitAttributes(node.AttributeLists, out var attributes, out var returnAttributes);
         if (methodInfo?.DelegateInvokeMethod.GetReturnType()?.SpecialType == SpecialType.System_Void) {
             return SyntaxFactory.DelegateSubStatement(
-                SyntaxFactory.List(node.AttributeLists.Select(a => (AttributeListSyntax)a.Accept(TriviaConvertingVisitor))), ConvertTypeModifiers(node),
+                attributes, ConvertTypeModifiers(node),
                 id, (TypeParameterListSyntax)node.TypeParameterList?.Accept(TriviaConvertingVisitor),
                 (ParameterListSyntax)node.ParameterList?.Accept(TriviaConvertingVisitor),
                 null
@@ -320,10 +337,10 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
         }
 
         return SyntaxFactory.DelegateFunctionStatement(
-            SyntaxFactory.List(node.AttributeLists.Select(a => (AttributeListSyntax)a.Accept(TriviaConvertingVisitor))), ConvertTypeModifiers(node),
+            attributes, ConvertTypeModifiers(node),
             id, (TypeParameterListSyntax)node.TypeParameterList?.Accept(TriviaConvertingVisitor),
             (ParameterListSyntax)node.ParameterList?.Accept(TriviaConvertingVisitor),
-            SyntaxFactory.SimpleAsClause((TypeSyntax)node.ReturnType.Accept(TriviaConvertingVisitor))
+            SyntaxFactory.SimpleAsClause(returnAttributes, (TypeSyntax)node.ReturnType.Accept(TriviaConvertingVisitor))
         );
     }
 
@@ -536,7 +553,7 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
         bool isVoidSub = methodInfo?.GetReturnType()?.SpecialType == SpecialType.System_Void;
         var block = _commonConversions.ConvertBody(node.Body, node.ExpressionBody, !isVoidSub, isIteratorState);
         var id = _commonConversions.ConvertIdentifier(node.Identifier);
-        var attributes = SyntaxFactory.List(node.AttributeLists.Select(a => (AttributeListSyntax)a.Accept(TriviaConvertingVisitor)));
+        ConvertAndSplitAttributes(node.AttributeLists, out var attributes, out var returnAttributes);
         var parameterList = (ParameterListSyntax)node.ParameterList?.Accept(TriviaConvertingVisitor);
         var modifiers = CommonConversions.ConvertModifiers(node.Modifiers, GetMemberContext(node));
         if (isIteratorState.IsIterator)
@@ -566,7 +583,7 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
                 modifiers,
                 id, (TypeParameterListSyntax)node.TypeParameterList?.Accept(TriviaConvertingVisitor),
                 parameterList,
-                SyntaxFactory.SimpleAsClause((TypeSyntax)node.ReturnType.Accept(TriviaConvertingVisitor)), null, implementsClause
+                SyntaxFactory.SimpleAsClause(returnAttributes, (TypeSyntax)node.ReturnType.Accept(TriviaConvertingVisitor)), null, implementsClause
             );
             if (!requiresBody) return stmt;
             return SyntaxFactory.FunctionBlock(stmt, block);
@@ -767,7 +784,7 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
         return accessorListSyntaxOrNull.Accessors.Any(a => a.Body != null || a.ExpressionBody != null || a.Modifiers.ContainsDeclaredVisibility());
     }
 
-    private static TokenContext GetMemberContext(CSSyntax.MemberDeclarationSyntax member)
+    private TokenContext GetMemberContext(CSSyntax.MemberDeclarationSyntax member)
     {
         var parentType = member.GetAncestorOrThis<CSSyntax.TypeDeclarationSyntax>();
         var parentTypeKind = parentType?.Kind();
@@ -804,10 +821,10 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
         return symbol is INamedTypeSymbol namedType && ContainsEntryPointCandidate(namedType) ? WithFriendInsteadOfPrivate(modifiers) : modifiers;
     }
 
-    private static bool CanBeModule(CSSyntax.TypeDeclarationSyntax type) {
-        var parentType = type.GetAncestor<CSSyntax.TypeDeclarationSyntax>();
-        return type.Modifiers.Any(CS.SyntaxKind.StaticKeyword) && type.TypeParameterList == null && parentType == null;
-    }
+    /// <remarks>The symbol is static if any part of a partial class is, and all its parts must be the same in VB</remarks>
+    private bool CanBeModule(CSSyntax.TypeDeclarationSyntax type) =>
+        _semanticModel.GetDeclaredSymbol(type) is INamedTypeSymbol { IsStatic: true, Arity: 0, ContainingType: null };
+
     public override VisualBasicSyntaxNode VisitEventDeclaration(CSSyntax.EventDeclarationSyntax node)
     {
         ConvertAndSplitAttributes(node.AttributeLists, out SyntaxList<AttributeListSyntax> attributes, out SyntaxList<AttributeListSyntax> returnAttributes);
@@ -1803,6 +1820,10 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
         var maes = SyntaxFactory.MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, vbLeft, SyntaxFactory.Token(SyntaxKind.DotToken), SyntaxFactory.IdentifierName(memberName));
         return SyntaxFactory.InvocationExpression(maes, SyntaxFactory.ArgumentList());
     }
+
+    /// <remarks>VB doesn't have sizeof, but the size of a predefined type is a constant</remarks>
+    public override VisualBasicSyntaxNode VisitSizeOfExpression(CSSyntax.SizeOfExpressionSyntax node) =>
+        _semanticModel.GetConstantValue(node) is { HasValue: true, Value: var size } ? _commonConversions.Literal(size) : base.VisitSizeOfExpression(node);
 
     public override VisualBasicSyntaxNode VisitTypeOfExpression(CSSyntax.TypeOfExpressionSyntax node)
     {

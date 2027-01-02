@@ -432,7 +432,7 @@ internal class CommonConversions
 
 
     private static IEnumerable<SyntaxToken> ConvertModifiersCore(IReadOnlyCollection<SyntaxToken> modifiers, TokenContext context, bool isConstructor) {
-        var needsExplicitVisibility = !(modifiers.Any(x => x.IsKind(CS.SyntaxKind.PartialKeyword)) && context.IsTypeDeclaration())
+        var needsExplicitVisibility = !(modifiers.Any(x => x.IsKind(CS.SyntaxKind.PartialKeyword)) && (context.IsTypeDeclaration() || context == TokenContext.InterfaceOrModule))
                                       && context != TokenContext.Local
                                       && context != TokenContext.MemberInInterface
                                       && context != TokenContext.TypeInInterface
@@ -451,6 +451,8 @@ internal class CommonConversions
 
     private static bool IgnoreInContext(SyntaxToken m, TokenContext context)
     {
+        // These only permit or restrict things that VB either doesn't have, such as pointers, or doesn't check, such as where a ref struct is stored
+        if (m.IsKind(CSSyntaxKind.UnsafeKeyword) || m.Parent is CSSyntax.StructDeclarationSyntax && m.IsKind(CSSyntaxKind.RefKeyword, CSSyntaxKind.ReadOnlyKeyword)) return true;
         switch (context) {
             case TokenContext.InterfaceOrModule:
             case TokenContext.MemberInModule:

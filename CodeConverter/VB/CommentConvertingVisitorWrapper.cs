@@ -31,7 +31,8 @@ internal class CommentConvertingVisitorWrapper<T> where T : VisualBasicSyntaxNod
     private static T WithSourceMapping(SyntaxNode csNode, T converted)
     {
         switch (csNode) {
-            case CSSyntax.AttributeListSyntax _:
+            // VB puts attributes of the return type after As, where a line can't be broken
+            case CSSyntax.AttributeListSyntax list when list.Target?.Identifier.IsKind(CS.SyntaxKind.ReturnKeyword) != true:
                 converted = converted.WithPrependedLeadingTrivia(SyntaxFactory.CarriageReturnLineFeed);
                 break;
             case CSSyntax.CompilationUnitSyntax csCus when converted is VBSyntax.CompilationUnitSyntax vbCus:

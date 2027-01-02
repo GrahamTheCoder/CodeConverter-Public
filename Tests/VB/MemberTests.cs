@@ -2623,6 +2623,63 @@ End Class");
     }
 
     [Fact]
+    public async Task NativeMethodsInPartialStaticClassAsync()
+    {
+        await TestConversionCSharpToVisualBasicAsync(
+            @"using System.Runtime.InteropServices;
+
+public static partial class NativeMethods
+{
+    [DllImport(""a"")]
+    [return: MarshalAs(UnmanagedType.Bool)] // An attribute of the return type, not of the method
+    internal static extern bool F();
+}
+[return: MarshalAs(UnmanagedType.Bool)]
+delegate bool D();
+unsafe partial class NativeMethods // Also static, so also a module
+{
+    internal static int G() => 1;
+}
+readonly ref struct S { }", @"Imports System.Runtime.InteropServices
+
+Public Partial Module NativeMethods
+    <DllImport(""a"")>
+    Friend Function F() As <MarshalAs(UnmanagedType.Bool)> Boolean ' An attribute of the return type, not of the method
+    End Function
+End Module
+
+Friend Delegate Function D() As <MarshalAs(UnmanagedType.Bool)> Boolean
+
+Partial Module NativeMethods ' Also static, so also a module
+    Friend Function G() As Integer
+        Return 1
+    End Function
+End Module
+
+Friend Structure S
+End Structure");
+    }
+
+    [Fact]
+    public async Task MemberUsingPointersFailsAsAWholeAsync()
+    {
+        var convertedCode = await ConvertAsync<CSToVBConversion>(@"using System;
+
+unsafe class C : Exception
+{
+    Func<int> _f = () => { var b = 1; *(&b) = 2; return b; }; // Would return 1 without the assignment
+    C(long a) : base((*(int*)&a).ToString()) { HResult = 3; } // Would have another message without the call of base
+    int Size() => sizeof(int);
+}");
+
+        Assert.Contains("Cannot convert FieldDeclarationSyntax, System.NotSupportedException: VB has no pointers", convertedCode);
+        Assert.Contains("Cannot convert ConstructorDeclarationSyntax, System.NotSupportedException: VB has no pointers", convertedCode);
+        Assert.DoesNotContain("Return b", convertedCode);
+        Assert.DoesNotContain("HResult = 3\r", convertedCode);
+        Assert.Contains("Return 4", convertedCode);
+    }
+
+    [Fact]
     public async Task TestExternDllImportAsync()
     {
         await TestConversionCSharpToVisualBasicAsync(
