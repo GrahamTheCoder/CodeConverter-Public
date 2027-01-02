@@ -356,25 +356,6 @@ End Class");
     }
 
     [Fact]
-    public async Task RelationalPatternOnNonValueTypeIsNotConvertedAsync()
-    {
-        // A plain comparison would drop the type test (late binding on Object) or the HasValue test (lifted Boolean?)
-        var convertedCode = await ConvertAsync<CSToVBConversion>(@"class TestClass
-{
-    private static void IsPositive(object o, int? i)
-    {
-        bool objectPositive = o is > 0;
-        bool nullablePositive = i is > 0;
-    }
-}");
-
-        Assert.Contains("o is > 0", convertedCode);
-        Assert.Contains("i is > 0", convertedCode);
-        Assert.DoesNotContain("o > 0", convertedCode);
-        Assert.DoesNotContain("i > 0", convertedCode);
-    }
-
-    [Fact]
     public async Task ConstantPatternExpressionAsync()
     {
         await TestConversionCSharpToVisualBasicAsync(@"class TestClass
@@ -452,20 +433,45 @@ End Class");
     }
 
     [Fact]
-    public async Task NullableConstantPatternIsNotConvertedAsync()
+    public async Task PatternThatNeedsItsValueMoreThanOnceAsync()
     {
-        // "=" lifts to Boolean? (throws when narrowed from Nothing), and Equals compares boxed types (a Long? is never Equals to an Integer constant)
+        await TestConversionCSharpToVisualBasicAsync(@"class TestClass
+{
+    private static void M(object o, long? l, char c)
+    {
+        bool objectPositive = o is > 0; // Comparing an Object would use late binding
+        bool nullablePositive = l is > 0; // Comparing a nullable gives a Boolean?
+        bool nullableConstant = l is 5;
+        bool either = c is 'a' or >= 'x' and <= 'z';
+        bool neither = o is not (string or null);
+        bool property = o is string { Length: > 5 and not 7 };
+        bool notNull = o is { };
+        bool longConstant = o is long and > 5; // 5 is a long here
+    }
+}", @"Friend Class TestClass
+    Private Shared Sub M(o As Object, l As Long?, c As Char)
+        Dim objectPositive = TypeOf o Is Integer AndAlso DirectCast(o, Integer) > 0 ' Comparing an Object would use late binding
+        Dim nullablePositive = l.HasValue AndAlso l.Value > 0 ' Comparing a nullable gives a Boolean?
+        Dim nullableConstant = l.HasValue AndAlso l.Value = 5
+        Dim either = c = ""a""c OrElse c >= ""x""c AndAlso c <= ""z""c
+        Dim neither = Not (TypeOf o Is String OrElse o Is Nothing)
+        Dim [property] = TypeOf o Is String AndAlso DirectCast(o, String).Length > 5 AndAlso DirectCast(o, String).Length <> 7
+        Dim notNull = o IsNot Nothing
+        Dim longConstant = TypeOf o Is Long AndAlso DirectCast(o, Long) > 5 ' 5 is a long here
+    End Sub
+End Class");
+    }
+
+    [Fact]
+    public async Task PatternThatNeedsItsValueMoreThanOnceIsNotConvertedWithSideEffectsAsync()
+    {
         var convertedCode = await ConvertAsync<CSToVBConversion>(@"class TestClass
 {
-    private static void NullableConstant(long? l)
-    {
-        bool isFive = l is 5;
-    }
+    private static int i;
+    private static bool M() => i++ is > 1 and < 5;
 }");
 
-        Assert.Contains("l is 5", convertedCode);
-        Assert.DoesNotContain("l = 5", convertedCode);
-        Assert.DoesNotContain("Equals(l, 5)", convertedCode);
+        Assert.Contains("i++ is > 1 and < 5", convertedCode);
     }
 
     [Fact]
