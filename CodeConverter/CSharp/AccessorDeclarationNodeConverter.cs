@@ -1,4 +1,5 @@
-﻿using Microsoft.CodeAnalysis.VisualBasic;
+﻿using System.Text.RegularExpressions;
+using Microsoft.CodeAnalysis.VisualBasic;
 using static Microsoft.CodeAnalysis.VisualBasic.VisualBasicExtensions;
 using ICSharpCode.CodeConverter.Util.FromRoslyn;
 
@@ -440,17 +441,19 @@ internal class AccessorDeclarationNodeConverter
         ICollection<CSSyntax.MemberDeclarationSyntax> additionalDeclarations,
         DeclarationParameters declParams)
     {
+        // VB has these on one member only, e.g. a serializer would see two for <DataMember>. But without Obsolete, the call to an obsolete member can be an error, and C# doesn't allow Conditional here
+        var attributes = CS.SyntaxFactory.List(declParams.Attributes.Where(l => l.Attributes.Any(a => Regex.IsMatch(a.Name.ToString(), @"\b(Obsolete|Conditional)(Attribute)?\s*$"))));
         var semicolonToken = CS.SyntaxFactory.Token(CS.SyntaxKind.SemicolonToken);
         Func<CSSyntax.ExplicitInterfaceSpecifierSyntax, SyntaxToken, CSSyntax.MemberDeclarationSyntax>
             declDelegate = declParams switch {
                 MethodDeclarationParameters methodParams => (explintfspec, identifier)
-                    => CS.SyntaxFactory.MethodDeclaration(methodParams.Attributes, default,
+                    => CS.SyntaxFactory.MethodDeclaration(attributes, default,
                         methodParams.ReturnType, explintfspec, identifier
                         , methodParams.TypeParameters, methodParams.ParameterList, default, null,
                         methodParams.ArrowClause, semicolonToken).WithoutSourceMapping(),
 
                 PropertyDeclarationParameters propertyParams => (explintfspec, identifier)
-                    => CS.SyntaxFactory.PropertyDeclaration(propertyParams.Attributes, default,
+                    => CS.SyntaxFactory.PropertyDeclaration(attributes, default,
                         propertyParams.ReturnType, explintfspec, identifier, propertyParams.Accessors,
                         null, null).NormalizeWhitespace(),
 

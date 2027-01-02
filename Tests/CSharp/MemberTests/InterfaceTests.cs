@@ -917,6 +917,8 @@ public partial class FooConsumer
 Public Class Foo
     Implements IFoo
 
+    ' Browsable is only for the class's own property
+    <Obsolete, ComponentModel.Browsable(False)>
     Property fooprop As Integer Implements IFoo.FooProp
     
 End Class
@@ -927,7 +929,12 @@ Public Class FooConsumer
         Dim bar As IFoo = foo
         Return foo.fooprop + foo.FooProp + bar.FooProp
     End Function
-End Class", @"
+    Sub CasingUsedHere(foo As Foo)
+        Dim name = NameOf(foo.FooProp)
+        Dim element = (foo.FooProp, 1).FooProp
+    End Sub
+End Class", @"using System;
+
 public partial interface IFoo
 {
     int FooProp { get; set; }
@@ -936,7 +943,11 @@ public partial interface IFoo
 public partial class Foo : IFoo
 {
 
+    // Browsable is only for the class's own property
+    [Obsolete]
+    [System.ComponentModel.Browsable(false)]
     public int fooprop { get; set; }
+    [Obsolete]
     int IFoo.FooProp { get => fooprop; set => fooprop = value; }
 
 }
@@ -948,6 +959,11 @@ public partial class FooConsumer
         var foo = new Foo();
         IFoo bar = foo;
         return foo.fooprop + foo.fooprop + bar.FooProp;
+    }
+    public void CasingUsedHere(Foo foo)
+    {
+        string name = ""FooProp"";
+        int element = (FooProp: foo.fooprop, 1).FooProp;
     }
 }");
     }

@@ -256,13 +256,15 @@ internal partial class ExpressionNodeVisitor : VBasic.VisualBasicSyntaxVisitor<T
 
     public override async Task<CSharpSyntaxNode> VisitNameOfExpression(VBasic.Syntax.NameOfExpressionSyntax node)
     {
-        // A range variable's value may be substituted, so there may be no C# variable to name, and a local may be renamed
-        if (node.Argument.DescendantNodesAndSelf().Any(n => n is VBasic.Syntax.IdentifierNameSyntax && _semanticModel.GetSymbolInfo(n).Symbol is { } symbol &&
-                (symbol is IRangeVariableSymbol || _typeContext.PerScopeState.IsRenamed(symbol))) &&
+        // A range variable's value may be substituted, so there may be no C# variable to name, a local may be renamed, and VB's value has the casing used here
+        if (node.Argument.DescendantNodesAndSelf().OfType<VBasic.Syntax.IdentifierNameSyntax>().Any(n => _semanticModel.GetSymbolInfo(n) is var info && (info.Symbol ?? info.CandidateSymbols.FirstOrDefault()) is { } symbol &&
+                (symbol is IRangeVariableSymbol || _typeContext.PerScopeState.IsRenamed(symbol) || HasOtherCasing(n.Identifier.ValueText, symbol.OriginalDefinition.GetFirstDeclaredOverridable().Name))) &&
             _semanticModel.GetConstantValue(node) is { HasValue: true, Value: string name }) {
             return CS.SyntaxFactory.LiteralExpression(CS.SyntaxKind.StringLiteralExpression, CS.SyntaxFactory.Literal(name));
         }
         return CS.SyntaxFactory.InvocationExpression(ValidSyntaxFactory.NameOf(), CS.SyntaxFactory.ArgumentList(CS.SyntaxFactory.SingletonSeparatedList(CS.SyntaxFactory.Argument(await node.Argument.AcceptAsync<ExpressionSyntax>(TriviaConvertingExpressionVisitor)))));
+
+        static bool HasOtherCasing(string a, string b) => a != b && a.Equals(b, StringComparison.OrdinalIgnoreCase);
     }
 
     public override async Task<CSharpSyntaxNode> VisitEqualsValue(VBasic.Syntax.EqualsValueSyntax node)
@@ -668,8 +670,8 @@ internal partial class ExpressionNodeVisitor : VBasic.VisualBasicSyntaxVisitor<T
         var elements = (_semanticModel.GetTypeInfo(node).Type as INamedTypeSymbol)?.TupleElements;
         var args = await node.Arguments.SelectAsync(async (a, i) => {
             var expr = await a.Expression.AcceptAsync<ExpressionSyntax>(TriviaConvertingExpressionVisitor);
-            // The name inferred from a renamed local has to be written
-            var isRenamed = _semanticModel.GetSymbolInfo(a.Expression).Symbol is ILocalSymbol local && _typeContext.PerScopeState.IsRenamed(local) && elements?[i].Name == local.Name;
+            // The name inferred from something that's renamed has to be written
+            var isRenamed = a.Expression.ExtractAnonymousTypeMemberName()?.ValueText is { } vbName && elements?[i].Name == vbName && ValidSyntaxFactory.GetInferredMemberName(expr) != vbName;
             return CS.SyntaxFactory.Argument(isRenamed ? CS.SyntaxFactory.NameColon(CS.SyntaxFactory.IdentifierName(CommonConversions.CsEscapedIdentifier(elements.Value[i].Name))) : null, default, expr);
         });
         return CS.SyntaxFactory.TupleExpression(CS.SyntaxFactory.SeparatedList(args));
