@@ -8,34 +8,64 @@ public class InterfaceTests : ConverterTestBase
 {
 
     [Fact]
-    public async Task Issue443_FixCaseForInterfaceMembersAsync()
+    public async Task Issue963_KeepCaseOfMembersThatImplementOrOverrideAsync()
     {
         await TestConversionVisualBasicToCSharpAsync(
             @"Public Interface IFoo
-    Function FooDifferentCase(<Out> ByRef str2 As String) As Integer
+    Function FooDifferentCase(Of T)(<Out> ByRef str2 As String) As Integer
+End Interface
+
+Public Interface IBar
+    Function FOODifferentCase(Of T)(<Out> ByRef str2 As String) As Integer
 End Interface
 
 Public Class Foo
     Implements IFoo
-    Function fooDifferentCase(<Out> ByRef str2 As String) As Integer Implements IFoo.FOODIFFERENTCASE
+    Overridable Function fooDifferentCase(Of T)(<Out> ByRef str2 As String) As Integer Implements IFoo.FOODIFFERENTCASE
         str2 = 2.ToString()
         Return 3
+    End Function
+End Class
+
+Public Class Bar
+    Inherits Foo
+    Implements IBar
+    ' C# needs the name of what it overrides, not of what it implements
+    Overrides Function foodifferentCASE(Of T)(<Out> ByRef str2 As String) As Integer Implements IBar.FOODIFFERENTCASE
+        Return fooDIFFERENTcase(Of T)(str2)
     End Function
 End Class", @"
 public partial interface IFoo
 {
-    int FooDifferentCase(out string str2);
+    int FooDifferentCase<T>(out string str2);
+}
+
+public partial interface IBar
+{
+    int FOODifferentCase<T>(out string str2);
 }
 
 public partial class Foo : IFoo
 {
-    public int FooDifferentCase(out string str2)
+    public virtual int fooDifferentCase<T>(out string str2)
     {
         str2 = 2.ToString();
         return 3;
     }
+
+    int IFoo.FooDifferentCase<T>(out string str2) => fooDifferentCase<T>(out str2);
 }
-");
+
+public partial class Bar : Foo, IBar
+{
+    // C# needs the name of what it overrides, not of what it implements
+    public override int fooDifferentCase<T>(out string str2)
+    {
+        return fooDifferentCase<T>(out str2);
+    }
+
+    int IBar.FOODifferentCase<T>(out string str2) => fooDifferentCase<T>(out str2);
+}");
     }
 
     [Fact]
@@ -858,10 +888,12 @@ public partial interface IFoo
 public partial class Foo : IFoo
 {
 
-    public int DoFoo(string str, int i)
+    public int dofoo(string str, int i)
     {
         return 4;
     }
+
+    int IFoo.DoFoo(string str, int i) => dofoo(str, i);
 }
 
 public partial class FooConsumer
@@ -870,7 +902,7 @@ public partial class FooConsumer
     {
         var foo = new Foo();
         IFoo bar = foo;
-        return foo.DoFoo(str, i) + bar.DoFoo(str, i);
+        return foo.dofoo(str, i) + bar.DoFoo(str, i);
     }
 }");
     }
@@ -885,6 +917,8 @@ public partial class FooConsumer
 Public Class Foo
     Implements IFoo
 
+    ' Browsable is only for the class's own property
+    <Obsolete, ComponentModel.Browsable(False)>
     Property fooprop As Integer Implements IFoo.FooProp
     
 End Class
@@ -895,7 +929,12 @@ Public Class FooConsumer
         Dim bar As IFoo = foo
         Return foo.fooprop + foo.FooProp + bar.FooProp
     End Function
-End Class", @"
+    Sub CasingUsedHere(foo As Foo)
+        Dim name = NameOf(foo.FooProp)
+        Dim element = (foo.FooProp, 1).FooProp
+    End Sub
+End Class", @"using System;
+
 public partial interface IFoo
 {
     int FooProp { get; set; }
@@ -904,7 +943,12 @@ public partial interface IFoo
 public partial class Foo : IFoo
 {
 
-    public int FooProp { get; set; }
+    // Browsable is only for the class's own property
+    [Obsolete]
+    [System.ComponentModel.Browsable(false)]
+    public int fooprop { get; set; }
+    [Obsolete]
+    int IFoo.FooProp { get => fooprop; set => fooprop = value; }
 
 }
 
@@ -914,7 +958,12 @@ public partial class FooConsumer
     {
         var foo = new Foo();
         IFoo bar = foo;
-        return foo.FooProp + foo.FooProp + bar.FooProp;
+        return foo.fooprop + foo.fooprop + bar.FooProp;
+    }
+    public void CasingUsedHere(Foo foo)
+    {
+        string name = ""FooProp"";
+        int element = (FooProp: foo.fooprop, 1).FooProp;
     }
 }");
     }

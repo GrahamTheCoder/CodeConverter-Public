@@ -129,7 +129,7 @@ public static class ValidSyntaxFactory
         return SyntaxFactory.AnonymousObjectMemberDeclarator(nameEquals, expression);
     }
 
-    private static string GetInferredMemberName(ExpressionSyntax expression) => expression switch {
+    public static string GetInferredMemberName(ExpressionSyntax expression) => expression switch {
         IdentifierNameSyntax id when !id.HasAnnotations(AnnotationConstants.ParentPropertyAccessorKindAnnotation) => id.Identifier.ValueText, // Otherwise it's renamed later
         MemberAccessExpressionSyntax { Name: var name } => name.Identifier.ValueText,
         _ => null

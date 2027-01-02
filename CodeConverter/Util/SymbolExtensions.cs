@@ -386,7 +386,7 @@ internal static class SymbolExtensions
     }
     /// <remarks>C# only implements an interface implicitly with the same name, and when the member (including each accessor the interface needs) is public</remarks>
     public static bool NeedsExplicitInterfaceImplementation(this ISymbol symbol) =>
-        symbol.ExplicitInterfaceImplementations().Any(i => !StringComparer.OrdinalIgnoreCase.Equals(symbol.Name, i.Name)) ||
+        symbol.ExplicitInterfaceImplementations().Any(i => symbol.Name != i.Name) ||
         new[] { symbol, (symbol as IPropertySymbol)?.GetMethod, (symbol as IPropertySymbol)?.SetMethod }
             .Any(s => s is { DeclaredAccessibility: not Accessibility.Public } && s.ExplicitInterfaceImplementations().Any());
 }
