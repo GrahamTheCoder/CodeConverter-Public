@@ -255,13 +255,11 @@ internal static class VisualStudioInteraction
         var currentViewHostAsync =
             await GetCurrentViewHostAsync(asyncServiceProvider, predicate, mustHaveFocus);
         if (currentViewHostAsync == null) return (null, null);
-        using (var textDocumentAsync = await currentViewHostAsync.GetTextDocumentAsync())
-        {
-            var result = (textDocumentAsync?.FilePath, span);
-            await TaskScheduler.Default;
-            return result;
-        }
-
+        // The editor owns this: if it's disposed, VS can't save the file any more
+        var textDocument = await currentViewHostAsync.GetTextDocumentAsync();
+        var result = (textDocument?.FilePath, span);
+        await TaskScheduler.Default;
+        return result;
     }
 
     public static async Task<CaretPosition> GetCaretPositionAsync(IAsyncServiceProvider serviceProvider)
