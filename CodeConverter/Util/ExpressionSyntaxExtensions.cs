@@ -148,7 +148,7 @@ internal static class ExpressionSyntaxExtensions
     }
 
     public static CSSyntax.ArrowExpressionClauseSyntax GetDelegatingClause(CSSyntax.ParameterListSyntax parameterList, SyntaxToken csIdentifier,
-        bool isSetAccessor)
+        bool isSetAccessor, CSSyntax.TypeParameterListSyntax typeParameters = null)
     {
         if (parameterList != null && isSetAccessor)
             throw new InvalidOperationException("Parameterized setters shouldn't have a delegating clause. " +
@@ -156,6 +156,10 @@ internal static class ExpressionSyntaxExtensions
                                                 $" {nameof(parameterList)} has {parameterList.Parameters.Count} parameters");
 
         var simpleMemberAccess = GetSimpleMemberAccess(csIdentifier);
+        if (typeParameters != null) { // Inference may not find them all
+            var typeArguments = typeParameters.Parameters.Select(p => (CSSyntax.TypeSyntax)CS.SyntaxFactory.IdentifierName(p.Identifier));
+            simpleMemberAccess = simpleMemberAccess.WithName(CS.SyntaxFactory.GenericName(csIdentifier, CS.SyntaxFactory.TypeArgumentList(CS.SyntaxFactory.SeparatedList(typeArguments))));
+        }
 
         var expression = parameterList != null
             ? (CSSyntax.ExpressionSyntax)CS.SyntaxFactory.InvocationExpression(simpleMemberAccess, parameterList.CreateDelegatingArgList())

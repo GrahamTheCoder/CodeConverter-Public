@@ -667,8 +667,8 @@ internal class DeclarationNodeVisitor : VBasic.VisualBasicSyntaxVisitor<Task<CSh
         var directlyConvertedCsIdentifier = CommonConversions.ConvertIdentifier(node.Identifier);
 
         if (hasExplicitInterfaceImplementation) {
-            var delegatingClause = ExpressionSyntaxExtensions.GetDelegatingClause(parameterList, directlyConvertedCsIdentifier, false);
-            var interfaceDeclParams = new MethodDeclarationParameters(attributes, returnType, typeParameters, parameterList, constraints, delegatingClause);
+            var delegatingClause = ExpressionSyntaxExtensions.GetDelegatingClause(parameterList, directlyConvertedCsIdentifier, false, typeParameters);
+            var interfaceDeclParams = new MethodDeclarationParameters(attributes, returnType, typeParameters, parameterList, delegatingClause);
             _accessorDeclarationNodeConverter.AddInterfaceMemberDeclarations(declaredSymbol.ExplicitInterfaceImplementations, additionalDeclarations, interfaceDeclParams);
         }
 

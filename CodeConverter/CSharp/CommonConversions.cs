@@ -451,20 +451,12 @@ internal class CommonConversions
     /// </summary>
     private static string WithDeclarationName(SyntaxToken id, ISymbol idSymbol, string text)
     {
-        //This only renames references to interface member implementations for casing differences.
-        //Interface member renaming is covered by emitting explicit interface implementations with a delegating
-        //proxy property
-        var baseClassSymbol = idSymbol.GetBaseSymbol(s => s.ContainingType.IsClassType());
-        var baseSymbol = baseClassSymbol.GetBaseSymbol();
-        var isInterfaceImplRef = baseSymbol.ContainingType.IsInterfaceType();
-        var isDeclaration = isInterfaceImplRef || baseSymbol.Locations.Any(l => l.SourceSpan == id.Span);
+        // A member named differently from the interface's gets an explicit implementation, so only what it overrides matters here
+        var baseSymbol = idSymbol.OriginalDefinition.GetFirstDeclaredOverridable();
+        var isDeclaration = baseSymbol.Locations.Any(l => l.SourceSpan == id.Span);
 
         var isPartial = baseSymbol.IsPartialClassDefinition() || baseSymbol.IsPartialMethodDefinition() ||
                         baseSymbol.IsPartialMethodImplementation();
-
-        if (isInterfaceImplRef) {
-            return baseClassSymbol.NeedsExplicitInterfaceImplementation() ? baseClassSymbol.Name : baseSymbol.Name;
-        }
 
         if (isPartial || !isDeclaration) {
             return baseSymbol.Name;

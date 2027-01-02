@@ -305,7 +305,7 @@ internal class AccessorDeclarationNodeConverter
                 GetMethodId(interfaceImplement.Name) : 
                 SetMethodId(interfaceImplement.Name));
             var interfaceMethodDeclParams = new MethodDeclarationParameters(attributes,
-                method.ReturnType, method.TypeParameterList, method.ParameterList, method.ConstraintClauses, clause, identifier);
+                method.ReturnType, method.TypeParameterList, method.ParameterList, clause, identifier);
 
             AddInterfaceMemberDeclarations(interfaceImplement, additionalDeclarations, interfaceMethodDeclParams);
         });
@@ -446,7 +446,7 @@ internal class AccessorDeclarationNodeConverter
                 MethodDeclarationParameters methodParams => (explintfspec, identifier)
                     => CS.SyntaxFactory.MethodDeclaration(methodParams.Attributes, default,
                         methodParams.ReturnType, explintfspec, identifier
-                        , methodParams.TypeParameters, methodParams.ParameterList, methodParams.Constraints, null,
+                        , methodParams.TypeParameters, methodParams.ParameterList, default, null,
                         methodParams.ArrowClause, semicolonToken).WithoutSourceMapping(),
 
                 PropertyDeclarationParameters propertyParams => (explintfspec, identifier)

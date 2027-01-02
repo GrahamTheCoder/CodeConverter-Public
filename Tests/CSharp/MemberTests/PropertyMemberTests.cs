@@ -937,11 +937,12 @@ internal partial interface IFoo
 }
 internal partial class Foo : IFoo
 {
-    public string Name { get; set; }
+    public string NAME { get; set; }
+    string IFoo.Name { get => NAME; set => NAME = value; }
 
     public void Test()
     {
-        Name = ""a"";
+        NAME = ""a"";
     }
 }");
     }

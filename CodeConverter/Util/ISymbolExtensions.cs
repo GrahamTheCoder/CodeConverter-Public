@@ -10,14 +10,12 @@ internal static class ISymbolExtensions
 
     public const string ForcePartialTypesAssemblyName = "ProjectToBeConvertedWithPartialTypes";
 
-    public static ISymbol GetBaseSymbol(this ISymbol symbol) => GetBaseSymbol(symbol, _ => true);
+    public static ISymbol GetBaseSymbol(this ISymbol symbol) => GetLastOrSelf(symbol, s => s.BaseMember());
 
-    public static ISymbol GetBaseSymbol(this ISymbol symbol, Func<ISymbol, bool> selector)
-    {
-        return symbol.IsKind(SymbolKind.Method) || symbol.IsKind(SymbolKind.Property)
-            ? (symbol.FollowProperty(s => s.BaseMember()).LastOrDefault(selector)) ?? symbol
-            : symbol;
-    }
+    public static ISymbol GetFirstDeclaredOverridable(this ISymbol symbol) => GetLastOrSelf(symbol, s => s.OverriddenMember());
+
+    private static ISymbol GetLastOrSelf(ISymbol member, Func<ISymbol, ISymbol> getBase) =>
+        member.Kind is SymbolKind.Method or SymbolKind.Property ? member.FollowProperty<ISymbol>(getBase).Last() : member;
 
     public static bool IsDefinedInSource(this ISymbol symbol) => symbol.Locations.Any(loc => loc.IsInSource);
 
