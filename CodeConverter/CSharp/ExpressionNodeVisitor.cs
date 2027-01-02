@@ -178,8 +178,8 @@ internal partial class ExpressionNodeVisitor : VBasic.VisualBasicSyntaxVisitor<T
     public override async Task<CSharpSyntaxNode> VisitInterpolation(VBasic.Syntax.InterpolationSyntax node)
     {
         var expression = await node.Expression.AcceptAsync<ExpressionSyntax>(TriviaConvertingExpressionVisitor);
-        // The first colon outside parentheses starts the format, even in global::
-        if (expression.DescendantNodesAndSelf().OfType<AliasQualifiedNameSyntax>().Any()) expression = CS.SyntaxFactory.ParenthesizedExpression(expression);
+        // The first colon outside parentheses and strings starts the format, even in global::
+        if (expression.DescendantNodesAndSelf(n => n is not InterpolatedStringExpressionSyntax).OfType<AliasQualifiedNameSyntax>().Any()) expression = CS.SyntaxFactory.ParenthesizedExpression(expression);
         return CS.SyntaxFactory.Interpolation(expression, await node.AlignmentClause.AcceptAsync<InterpolationAlignmentClauseSyntax>(TriviaConvertingExpressionVisitor), await node.FormatClause.AcceptAsync<InterpolationFormatClauseSyntax>(TriviaConvertingExpressionVisitor));
     }
 
