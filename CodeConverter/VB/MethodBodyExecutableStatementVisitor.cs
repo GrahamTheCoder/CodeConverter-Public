@@ -261,12 +261,25 @@ internal class MethodBodyExecutableStatementVisitor : CS.CSharpSyntaxVisitor<Syn
     {
         List<StatementSyntax> statements = new List<StatementSyntax>();
         var lastStatement = section.Statements.LastOrDefault();
-        foreach (var s in section.Statements) {
+        foreach (var s in _commonConversions.DeclareLocalFunctionsBeforeUse(section.Statements)) {
             if (s == lastStatement && s is CSSyntax.BreakStatementSyntax)
                 continue;
             statements.AddRange(ConvertBlock(s));
         }
         return SyntaxFactory.List(statements);
+    }
+
+    public override SyntaxList<StatementSyntax> VisitLocalFunctionStatement(CSSyntax.LocalFunctionStatementSyntax node)
+    {
+        var function = (IMethodSymbol)_semanticModel.GetDeclaredSymbol(node);
+        if (_commonConversions.GetLocalFunctionDelegateTypeOrNull(function) is not { } delegateType) return base.VisitLocalFunctionStatement(node);
+
+        var lambda = _commonConversions.ConvertLambdaExpression(function.ReturnsVoid, node.Body ?? (CS.CSharpSyntaxNode)node.ExpressionBody.Expression, node.ParameterList.Parameters,
+            SyntaxFactory.TokenList(node.Modifiers.Where(m => m.IsKind(CS.SyntaxKind.AsyncKeyword))), new MethodBodyExecutableStatementVisitor(_semanticModel, _nodesVisitor, _commonConversions));
+        return SyntaxFactory.SingletonList(CommonConversions.CreateLocalDeclarationStatement(SyntaxFactory.VariableDeclarator(
+            SyntaxFactory.SingletonSeparatedList(SyntaxFactory.ModifiedIdentifier(_commonConversions.ConvertIdentifier(node.Identifier))),
+            SyntaxFactory.SimpleAsClause(_commonConversions.GetFullyQualifiedNameSyntax(delegateType)),
+            SyntaxFactory.EqualsValue(lambda))));
     }
 
     public override SyntaxList<StatementSyntax> VisitDoStatement(CSSyntax.DoStatementSyntax node)
@@ -587,7 +600,7 @@ internal class MethodBodyExecutableStatementVisitor : CS.CSharpSyntaxVisitor<Syn
     private SyntaxList<StatementSyntax> ConvertBlock(CSSyntax.StatementSyntax node, params StatementSyntax[] prefixExtraVbStatements)
     {
         if (node is CSSyntax.BlockSyntax b) {
-            return SyntaxFactory.List(prefixExtraVbStatements.Concat(b.Statements.Where(s => !(s is CSSyntax.EmptyStatementSyntax))
+            return SyntaxFactory.List(prefixExtraVbStatements.Concat(_commonConversions.DeclareLocalFunctionsBeforeUse(b.Statements).Where(s => !(s is CSSyntax.EmptyStatementSyntax))
                 .SelectMany(s => s.Accept(CommentConvertingVisitor))));
         }
         if (node is CSSyntax.EmptyStatementSyntax) {

@@ -203,7 +203,8 @@ internal class CsExpander : ISyntaxExpander
 
     public bool ShouldExpandNode(SyntaxNode node, SemanticModel semanticModel)
     {
-        return (node is NameSyntax || node is MemberAccessExpressionSyntax) && !IsOriginalSymbolGenericMethod(semanticModel, node);
+        // The expansion would qualify a static local function with the type, as if it were a member
+        return (node is NameSyntax || node is MemberAccessExpressionSyntax) && !IsOriginalSymbolGenericMethod(semanticModel, node) && !semanticModel.GetSymbolInfo(node).Symbol.IsLocalFunction();
     }
 
     private static SyntaxNode LeftMostDescendant(SyntaxNode expandedNode)
