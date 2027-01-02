@@ -2661,20 +2661,22 @@ End Structure");
     }
 
     [Fact]
-    public async Task MethodUsingPointersFailsAsAWholeAsync()
+    public async Task MemberUsingPointersFailsAsAWholeAsync()
     {
-        var convertedCode = await ConvertAsync<CSToVBConversion>(@"static class C
+        var convertedCode = await ConvertAsync<CSToVBConversion>(@"using System;
+
+unsafe class C : Exception
 {
-    static unsafe int F(int a)
-    {
-        int* p = &a;
-        *p = 2;
-        return a; // Would be wrong without the statements above
-    }
+    Func<int> _f = () => { var b = 1; *(&b) = 2; return b; }; // Would return 1 without the assignment
+    C(long a) : base((*(int*)&a).ToString()) { HResult = 3; } // Would have another message without the call of base
+    int Size() => sizeof(int);
 }");
 
-        Assert.Contains("VB has no pointers", convertedCode);
-        Assert.DoesNotContain("Return a", convertedCode);
+        Assert.Contains("Cannot convert FieldDeclarationSyntax, System.NotSupportedException: VB has no pointers", convertedCode);
+        Assert.Contains("Cannot convert ConstructorDeclarationSyntax, System.NotSupportedException: VB has no pointers", convertedCode);
+        Assert.DoesNotContain("Return b", convertedCode);
+        Assert.DoesNotContain("HResult = 3\r", convertedCode);
+        Assert.Contains("Return 4", convertedCode);
     }
 
     [Fact]

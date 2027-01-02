@@ -85,6 +85,22 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
         _inheritedParameterDefaults = new InheritedParameterDefaults(_commonConversions, _semanticModel.Compilation);
     }
 
+    public override VisualBasicSyntaxNode Visit(SyntaxNode node)
+    {
+        // Without only the parts that use pointers, the rest of a member could compile but do something else. An unsafe block already fails as a whole.
+        if (node is CSSyntax.MemberDeclarationSyntax and not (CSSyntax.BaseTypeDeclarationSyntax or CSSyntax.BaseNamespaceDeclarationSyntax)
+            && node.DescendantNodes(n => n is not CSSyntax.UnsafeStatementSyntax).Any(NeedsPointers)) {
+            throw new NotSupportedException("VB has no pointers");
+        }
+        return base.Visit(node);
+    }
+
+    private bool NeedsPointers(SyntaxNode node) => node switch {
+        CSSyntax.PointerTypeSyntax or CSSyntax.FunctionPointerTypeSyntax or CSSyntax.FixedStatementSyntax or CSSyntax.StackAllocArrayCreationExpressionSyntax or CSSyntax.ImplicitStackAllocArrayCreationExpressionSyntax => true,
+        CSSyntax.SizeOfExpressionSyntax => !_semanticModel.GetConstantValue(node).HasValue,
+        _ => node.IsKind(CS.SyntaxKind.AddressOfExpression, CS.SyntaxKind.PointerIndirectionExpression) || node.IsKind(CS.SyntaxKind.PointerMemberAccessExpression)
+    };
+
     public override VisualBasicSyntaxNode DefaultVisit(SyntaxNode node)
     {
         throw new NotImplementedException($"Conversion for {CS.CSharpExtensions.Kind(node)} not implemented, please report this issue")
@@ -1804,6 +1820,10 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
         var maes = SyntaxFactory.MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, vbLeft, SyntaxFactory.Token(SyntaxKind.DotToken), SyntaxFactory.IdentifierName(memberName));
         return SyntaxFactory.InvocationExpression(maes, SyntaxFactory.ArgumentList());
     }
+
+    /// <remarks>VB doesn't have sizeof, but the size of a predefined type is a constant</remarks>
+    public override VisualBasicSyntaxNode VisitSizeOfExpression(CSSyntax.SizeOfExpressionSyntax node) =>
+        _semanticModel.GetConstantValue(node) is { HasValue: true, Value: var size } ? _commonConversions.Literal(size) : base.VisitSizeOfExpression(node);
 
     public override VisualBasicSyntaxNode VisitTypeOfExpression(CSSyntax.TypeOfExpressionSyntax node)
     {
