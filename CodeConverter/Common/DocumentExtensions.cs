@@ -40,7 +40,7 @@ internal static class DocumentExtensions
             : new HashSet<SyntaxNode>();
         var toSimplify = originalRoot
             .DescendantNodes()
-            .Where(n => !doNotSimplify.Contains(n));
+            .Where(n => !doNotSimplify.Contains(n) && !n.HasAnnotation(AnnotationConstants.AlreadySimplified));
         var newRoot = originalRoot.ReplaceManyNodes(toSimplify.Concat(reducibleTypeNames).Concat(argumentCasts.CastsToKeep).Concat(argumentCasts.RedundantCasts).Distinct(), (original, rewritten) => {
             if (argumentCasts.CastsToKeep.Contains(original)) return rewritten.WithoutAnnotations(Simplifier.Annotation);
             if (argumentCasts.RedundantCasts.Contains(original)) rewritten = VbArgumentCastReduction.WithoutCast(rewritten);

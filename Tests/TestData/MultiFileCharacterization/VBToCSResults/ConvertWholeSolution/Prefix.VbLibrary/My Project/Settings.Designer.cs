@@ -8,6 +8,7 @@
 // </auto-generated>
 // ------------------------------------------------------------------------------
 
+using System;
 using System.Diagnostics;
 using Microsoft.VisualBasic;
 
@@ -20,45 +21,45 @@ namespace Prefix.VbLibrary.My
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Advanced)]
     internal sealed partial class MySettings
     {
-
         #region My.Settings Auto-Save Functionality
-        /* TODO ERROR: Skipped IfDirectiveTrivia
-        #If _MyType = "WindowsForms" Then
-        *//* TODO ERROR: Skipped DisabledTextTrivia
-            Private Shared addedHandler As Boolean
+#if false // _MyType = "WindowsForms"
 
-            Private Shared addedHandlerLockObject As New Object
+        private static bool addedHandler;
 
-            <Global.System.Diagnostics.DebuggerNonUserCodeAttribute(), Global.System.ComponentModel.EditorBrowsableAttribute(Global.System.ComponentModel.EditorBrowsableState.Advanced)> _
-            Private Shared Sub AutoSaveSettings(sender As Global.System.Object, e As Global.System.EventArgs)
-                If My.Application.SaveMySettingsOnExit Then
-                    My.Settings.Save()
-                End If
-            End Sub
-        *//* TODO ERROR: Skipped EndIfDirectiveTrivia
-        #End If
-        */
+        private static object addedHandlerLockObject = new object();
+
+        [DebuggerNonUserCode()]
+        [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Advanced)]
+        private static void AutoSaveSettings(object sender, EventArgs e)
+        {
+            if (My.Application.SaveMySettingsOnExit)
+            {
+                MySettingsProperty.Settings.Save();
+            }
+        }
+#endif
+
         #endregion
 
         public static MySettings Default
         {
             get
             {
+#if false // _MyType = "WindowsForms"
 
-                /* TODO ERROR: Skipped IfDirectiveTrivia
-                #If _MyType = "WindowsForms" Then
-                *//* TODO ERROR: Skipped DisabledTextTrivia
-                               If Not addedHandler Then
-                                    SyncLock addedHandlerLockObject
-                                        If Not addedHandler Then
-                                            AddHandler My.Application.Shutdown, AddressOf AutoSaveSettings
-                                            addedHandler = True
-                                        End If
-                                    End SyncLock
-                                End If
-                *//* TODO ERROR: Skipped EndIfDirectiveTrivia
-                #End If
-                */
+                if (!addedHandler)
+                {
+                    lock (addedHandlerLockObject)
+                    {
+                        if (!addedHandler)
+                        {
+                            global::Prefix.VbLibrary.My.Application.Shutdown += AutoSaveSettings;
+                            addedHandler = true;
+                        }
+                    }
+                }
+#endif
+
                 return null;
             }
         }

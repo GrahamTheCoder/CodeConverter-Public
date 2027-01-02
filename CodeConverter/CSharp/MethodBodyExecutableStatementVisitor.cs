@@ -1349,7 +1349,7 @@ internal class MethodBodyExecutableStatementVisitor : VBasic.VisualBasicSyntaxVi
                         : WrapInCasePatternSwitchLabelSyntax(node, value, csExpressionToUse, kind);
                     labels.Add(caseSwitchLabelSyntax);
                 } else if (c is VBSyntax.ElseCaseClauseSyntax) {
-                    labels.Add(SyntaxFactory.DefaultSwitchLabel());
+                    labels.Add(SyntaxFactory.DefaultSwitchLabel().WithVbSourceMappingFrom(c));
                 } else if (c is VBSyntax.RelationalCaseClauseSyntax relational) {
 
                     var operatorKind = VBasic.VisualBasicExtensions.Kind(relational);

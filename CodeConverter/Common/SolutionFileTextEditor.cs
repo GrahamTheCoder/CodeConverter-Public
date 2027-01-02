@@ -1,9 +1,21 @@
 ﻿using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace ICSharpCode.CodeConverter.Common;
 
 public class SolutionFileTextEditor : ISolutionFileTextEditor
 {
+    /// <returns>The names of the build configurations, e.g. Debug, in a .sln or .slnx file</returns>
+    public static IReadOnlyCollection<string> GetBuildConfigurations(string solutionContents)
+    {
+        if (!solutionContents.TrimStart().StartsWith("<", StringComparison.Ordinal)) {
+            var section = Regex.Match(solutionContents, @"GlobalSection\(SolutionConfigurationPlatforms\)[^\n]*\n(.*?)EndGlobalSection", RegexOptions.Singleline);
+            return Regex.Matches(section.Groups[1].Value, @"^\s*([^|=]+)\|", RegexOptions.Multiline).Cast<Match>().Select(m => m.Groups[1].Value).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        }
+        var names = XDocument.Parse(solutionContents).Root.Elements("Configurations").Elements("BuildType").Select(t => t.Attribute("Name")?.Value).Where(n => n != null).ToArray();
+        return names.Any() ? names : new[] { "Debug", "Release" }; // The format's defaults
+    }
+
     /// <summary>
     /// For .slnx files: simply replaces project path extensions (no GUIDs or project type GUIDs exist in .slnx).
     /// </summary>
