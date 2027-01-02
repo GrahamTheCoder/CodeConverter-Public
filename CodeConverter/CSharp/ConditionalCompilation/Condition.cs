@@ -19,10 +19,13 @@ internal sealed record Condition(string CSharp, IReadOnlyDictionary<string, stri
     /// <summary>Not one from a <c>#Const</c>, or a fixed one</summary>
     public static bool IsProjectConstant(string variable) => !variable.Contains(':');
 
+    public static Condition ForConstant(string variable, string name, string csharp) =>
+        new(csharp, new Dictionary<string, string> { [variable] = name }, getValue => getValue(variable));
+
     /// <param name="evaluateVb">Evaluates an expression with the current constants</param>
-    /// <param name="getConstant">The variable for the name of a constant and how C# writes it, or null if C# can't</param>
+    /// <param name="getConstant">The condition for the name of a constant, or null if C# can't have one</param>
     /// <param name="id">Distinguishes the fixed variables of this condition from those of others, so that the code in <c>#If False</c> can be converted too</param>
-    public static Condition Parse(string text, Func<string, bool> evaluateVb, Func<string, (string Variable, string CSharp)?> getConstant, string id)
+    public static Condition Parse(string text, Func<string, bool> evaluateVb, Func<string, Condition> getConstant, string id)
     {
         bool isUnsupported = false;
         var expression = SyntaxFactory.ParseExpression(text);
@@ -36,7 +39,7 @@ internal sealed record Condition(string CSharp, IReadOnlyDictionary<string, stri
         {
             switch (node) {
                 case IdentifierNameSyntax name when getConstant(name.Identifier.ValueText) is { } constant:
-                    return new(constant.CSharp, new Dictionary<string, string> { [constant.Variable] = name.Identifier.ValueText }, getValue => getValue(constant.Variable));
+                    return constant;
                 case LiteralExpressionSyntax:
                     bool value = evaluateVb(node.ToString());
                     return new(value ? "true" : "false", new Dictionary<string, string>(), _ => value);
@@ -73,6 +76,8 @@ internal sealed record Condition(string CSharp, IReadOnlyDictionary<string, stri
             string Operand(ExpressionSyntax vb, Condition cs) => vb is BinaryExpressionSyntax && !vb.IsKind(node.Kind()) ? $"({cs.CSharp})" : cs.CSharp;
         }
     }
+
+    public Condition InParentheses() => CSharp.Contains(' ') ? this with { CSharp = $"({CSharp})" } : this;
 
     private static bool IsBooleanComparison(BinaryExpressionSyntax node) =>
         IsBoolean(node.Left) || IsBoolean(node.Right) || node is { Left: IdentifierNameSyntax, Right: IdentifierNameSyntax };

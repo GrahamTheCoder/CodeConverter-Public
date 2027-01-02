@@ -399,18 +399,19 @@ public partial class Prog
         var workspace = await ThreadSafeWorkspaceHelper.CreateAdhocWorkspace.GetValueAsync();
         var project = workspace.CurrentSolution.AddProject(ProjectInfo.Create(ProjectId.CreateNewId(), VersionStamp.Default, "Project", "Project", LanguageNames.VisualBasic,
             compilationOptions: VisualBasicCompiler.CreateCompilationOptions(), metadataReferences: DefaultReferences.NetStandard2)).Projects.Last();
-        project = project.AddDocument("Form.Designer.vb", @"Partial Class Form
+        project = project.AddDocument("Form.Designer.vb", @"Partial Friend Class Form
     Friend WithEvents Timer As Timers.Timer
     Sub New()
         Timer = New Timers.Timer()
     End Sub
 End Class", filePath: "Form.Designer.vb").Project;
-        project = project.AddDocument("Form.vb", @"Class Form
-#If A Then
-    Private Sub Tick() Handles Timer.Elapsed ' Wired up where Timer is set
+        project = project.AddDocument("Form.vb", @"#Const Timed = A
+#If Timed Then
+Class Form
+    Private Sub Tick() Handles Timer.Elapsed ' Wired up where Timer is set, which needs the value of Timed
     End Sub
-#End If
-End Class", filePath: "Form.vb").Project;
+End Class
+#End If", filePath: "Form.vb").Project;
 
         var results = new List<ConversionResult>();
         await foreach (var result in ProjectConversion.ConvertDocumentsAsync<VBToCSConversion>(project.Documents.ToArray(), new ConversionOptions())) results.Add(result);

@@ -39,7 +39,7 @@ internal sealed class ConditionalPasses
             // Results are matched by path
             foreach (var document in project.Documents.GroupBy(d => d.FilePath).Where(g => g.Count() == 1).Select(g => g.Single())) texts.Add(document.Id, await document.GetTextAsync(cancellationToken));
         }
-        var affectedBy = await GetFilesWithPartsOfSameTypesAsync(project, texts.Where(t => ConditionalSource.HasDirective(t.Value)).Select(t => t.Key).ToArray(), cancellationToken);
+        var affectedBy = await GetFilesWithPartsOfSameTypesAsync(project, texts);
         var sources = texts.Any() ? CreateSources(new[] { project }) : new();
         if (!sources.Any()) return new ConditionalPasses(sources, new[] { new Pass(project, _ => false, new Dictionary<DocumentId, DocumentId>()) });
 
@@ -57,11 +57,10 @@ internal sealed class ConditionalPasses
         {
             var names = configurations.SelectMany(p => ((VisualBasicParseOptions)p.ParseOptions).PreprocessorSymbolNames).Concat(new[] { "DEBUG", "TRACE" })
                 .GroupBy(n => n, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-            var created = new Dictionary<DocumentId, ConditionalSource>();
-            foreach (var (id, text) in texts.Select(t => (t.Key, t.Value))) {
-                if (ConditionalSource.CreateOrNull(text, created.Count, (VisualBasicParseOptions)project.ParseOptions, names, affectedBy[id].Where(texts.ContainsKey).Select(o => texts[o]).ToArray()) is { } source) created.Add(id, source);
-            }
-            return created;
+            var all = texts.Where(t => ConditionalSource.HasDirective(t.Value) || affectedBy[t.Key].Any())
+                .Select((t, i) => (Id: t.Key, Source: new ConditionalSource(t.Value, i, (VisualBasicParseOptions)project.ParseOptions, names))).ToDictionary(s => s.Id, s => s.Source);
+            foreach (var (id, source) in all.Select(s => (s.Key, s.Value))) source.SetAffectedBy(affectedBy[id].Select(other => all[other]).ToArray());
+            return all.Where(s => s.Value.Branches.Any()).ToDictionary(s => s.Key, s => s.Value);
         }
 
         Func<string, bool> GetValues(Project p)
@@ -76,20 +75,18 @@ internal sealed class ConditionalPasses
     }
 
     /// <summary>What one part of a type has can change how the others convert, e.g. a <c>Handles</c> is wired up where its control is created</summary>
-    private static async Task<ILookup<DocumentId, DocumentId>> GetFilesWithPartsOfSameTypesAsync(Project project, IReadOnlyCollection<DocumentId> withDirectives, CancellationToken cancellationToken)
+    /// <remarks>By name, since a part can be in an <c>#If</c> that's turned off. Another type with that name only costs time.</remarks>
+    private static async Task<ILookup<DocumentId, DocumentId>> GetFilesWithPartsOfSameTypesAsync(Project project, IReadOnlyDictionary<DocumentId, SourceText> texts)
     {
-        var parts = new HashSet<(DocumentId Id, DocumentId AffectedBy)>();
-        if (!withDirectives.Any()) return parts.ToLookup(p => p.Id, p => p.AffectedBy);
-        var compilation = await project.GetCompilationAsync(cancellationToken);
-        foreach (var id in withDirectives) {
-            var tree = await project.GetDocument(id).GetSyntaxTreeAsync(cancellationToken);
-            var semanticModel = compilation.GetSemanticModel(tree);
-            foreach (var type in (await tree.GetRootAsync(cancellationToken)).DescendantNodes(n => n is not VBSyntax.MethodBlockBaseSyntax).OfType<VBSyntax.TypeBlockSyntax>()) {
-                var otherParts = semanticModel.GetDeclaredSymbol(type, cancellationToken).DeclaringSyntaxReferences.Where(r => r.SyntaxTree != tree);
-                parts.UnionWith(otherParts.Select(r => project.GetDocumentId(r.SyntaxTree)).Where(other => other != null).Select(other => (other, id)));
-            }
+        var withDirectives = new HashSet<DocumentId>(texts.Where(t => ConditionalSource.HasDirective(t.Value)).Select(t => t.Key));
+        if (!withDirectives.Any()) return Array.Empty<DocumentId>().ToLookup(id => id);
+        var types = new List<(DocumentId Id, string Name, bool IsPartial)>();
+        foreach (var (id, text) in texts.Select(t => (t.Key, t.Value))) {
+            var root = withDirectives.Contains(id) ? ConditionalSource.ParseEveryBranch(text) : await project.GetDocument(id).GetSyntaxRootAsync();
+            types.AddRange(root.DescendantNodes().OfType<VBSyntax.TypeStatementSyntax>().Select(t => (id, t.Identifier.ValueText, t.Modifiers.Any(m => m.IsKind(VBasic.SyntaxKind.PartialKeyword)))));
         }
-        return parts.ToLookup(p => p.Id, p => p.AffectedBy);
+        return types.Join(types.Where(t => withDirectives.Contains(t.Id)), t => t.Name, t => t.Name, (t, other) => (t, other), StringComparer.OrdinalIgnoreCase)
+            .Where(x => x.t.Id != x.other.Id && (x.t.IsPartial || x.other.IsPartial)).Select(x => (x.t.Id, AffectedBy: x.other.Id)).Distinct().ToLookup(x => x.Id, x => x.AffectedBy);
     }
 
     /// <param name="Within">The branches that have to be turned on at the same time</param>

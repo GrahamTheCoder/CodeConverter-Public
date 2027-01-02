@@ -64,9 +64,10 @@ internal sealed class ConditionalBranch
     public static Func<string, bool> WithChanges(Func<string, bool> getValue, HashSet<string> changes) =>
         changes.Count == 0 ? getValue : name => getValue(name) != changes.Contains(name);
 
+    public bool IsInOtherFile => StartLine < 0;
     public bool Contains(int line) => StartLine < line && line < EndLine;
 
-    /// <summary>For code that can differ because of an <c>#If</c> in another file, so these don't contain any of its lines</summary>
+    /// <summary>For code that can differ because of an <c>#If</c> in another file, so these don't contain any of its lines, and a nested one stands on its own</summary>
     public static IEnumerable<ConditionalBranch> ForOtherFile(IReadOnlyCollection<ConditionalBranch> siblings)
     {
         var copies = new List<ConditionalBranch>();

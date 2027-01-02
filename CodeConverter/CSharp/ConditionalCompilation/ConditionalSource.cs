@@ -20,8 +20,11 @@ internal sealed class ConditionalSource
     private readonly string[] _lines;
     private readonly HashSet<int> _directiveLines = new();
     private readonly ILookup<string, int> _constLines;
+    private readonly Lazy<IReadOnlyList<ConditionalBranch>> _branchesForOtherFiles;
+    private IReadOnlyCollection<ConditionalSource> _affectedBy = Array.Empty<ConditionalSource>();
 
-    private ConditionalSource(SourceText text, int index, VisualBasicParseOptions parseOptions, IDictionary<string, string> names)
+    /// <param name="names">How to write each constant in C#, to which this adds</param>
+    public ConditionalSource(SourceText text, int index, VisualBasicParseOptions parseOptions, IDictionary<string, string> names)
     {
         (_index, Text, _parseOptions) = (index, text, parseOptions);
         _lines = text.Lines.Select(l => l.ToString()).ToArray();
@@ -37,9 +40,9 @@ internal sealed class ConditionalSource
         _constLines = _lines.Select((l, i) => (Match: ConstRegex.Match(l), Line: i)).Where(x => x.Match.Success).ToLookup(x => x.Match.Groups["name"].Value, x => x.Line, StringComparer.OrdinalIgnoreCase);
         _directiveLines.UnionWith(_constLines.SelectMany(l => l));
 
-        Branches = ConditionalBranch.Parse(_lines, (condition, line) => Condition.Parse(condition, vb => Evaluate(vb, line, parseOptions), name => GetConstant(name, line), $"{index}:{line}"));
+        Branches = ParseBranches(false);
+        _branchesForOtherFiles = new(() => ParseBranches(true));
         _directiveLines.UnionWith(Branches.SelectMany(b => new[] { b.StartLine, b.EndLine }));
-        SetSymbols();
 
         Definitions = string.Concat(_constLines.Where(c => GetConstant(c.Key, _lines.Length) != null).Select(c => GetDefinition(c.Key, c.First())));
 
@@ -55,59 +58,56 @@ internal sealed class ConditionalSource
 
         string GetDefinition(string name, int line)
         {
-            var match = ConstRegex.Match(_lines[line]);
-            var value = Condition.Parse(match.Groups["value"].Value.Trim(), vb => Evaluate(vb, line, parseOptions), n => GetConstant(n, line), $"{index}:{line}");
-            string comment = ConditionalBranch.ToCSharpComment(value.Unsupported ?? "") + ConditionalBranch.ToCSharpComment(match.Groups["comment"].Value.TrimEnd());
+            var value = ParseConstValue(line, false);
+            string comment = ConditionalBranch.ToCSharpComment(value.Unsupported ?? "") + ConditionalBranch.ToCSharpComment(ConstRegex.Match(_lines[line]).Groups["comment"].Value.TrimEnd());
             bool isFixed = value.Unsupported != null || value.Variables.Keys.All(Condition.IsFixed);
             return isFixed ? $"#{(Evaluate(name, _lines.Length, parseOptions) ? "define" : "undef")} {name}{comment}\r\n"
                 : $"#if {value.CSharp}{comment}\r\n#define {name}\r\n#else\r\n#undef {name}\r\n#endif\r\n";
         }
 
-        // Null if the C# can't define it once at the top of the file
-        (string Variable, string CSharp)? GetConstant(string name, int line)
+        IReadOnlyList<ConditionalBranch> ParseBranches(bool isForOtherFile) =>
+            ConditionalBranch.Parse(_lines, (condition, line) => Parse(condition, line, isForOtherFile));
+
+        Condition ParseConstValue(int line, bool isForOtherFile) => Parse(ConstRegex.Match(_lines[line]).Groups["value"].Value, line, isForOtherFile);
+
+        Condition Parse(string vb, int line, bool isForOtherFile) =>
+            Condition.Parse(vb.Trim(), expression => Evaluate(expression, line, parseOptions), name => GetConstant(name, line, isForOtherFile), $"{index}:{line}");
+
+        // Null if the C# can't define it once at the top of the file. Another file doesn't have that definition, so gets the value instead
+        Condition GetConstant(string name, int line, bool isForOtherFile = false)
         {
             if (_constLines[name].Any()) {
                 int constLine = _constLines[name].First();
-                return _constLines[name].Count() == 1 && constLine < line && !unconditional.Any(b => b.Contains(constLine)) ? ($"{index}:{name}", _constLines.First(c => c.Contains(constLine)).Key) : null;
+                if (_constLines[name].Count() > 1 || constLine >= line || unconditional.Any(b => b.Contains(constLine))) return null;
+                return isForOtherFile ? ParseConstValue(constLine, true).InParentheses() : Condition.ForConstant($"{index}:{name}", name, _constLines.First(c => c.Contains(constLine)).Key);
             }
             // C# is case sensitive
             if (!names.ContainsKey(name)) names.Add(name, name);
-            return (name, names[name]);
+            return Condition.ForConstant(name, name, names[name]);
         }
     }
 
     public IReadOnlyList<ConditionalBranch> Branches { get; private set; }
 
-    private void SetSymbols()
-    {
-        for (int i = 0; i < Branches.Count; i++) Branches[i].Symbol = $"CONDITIONAL_{_index}_{i}_";
-    }
-
     /// <summary>The <c>#define</c>s for its <c>#Const</c>s</summary>
     public string Definitions { get; }
 
-    /// <param name="names">How to write each constant in C#, to which this adds</param>
-    /// <param name="affectedBy">The documents whose <c>#If</c>s can make this one convert differently</param>
-    /// <returns>Null if no <c>#If</c> affects it</returns>
-    public static ConditionalSource CreateOrNull(SourceText text, int index, VisualBasicParseOptions parseOptions, IDictionary<string, string> names, IReadOnlyCollection<SourceText> affectedBy)
-    {
-        if (!affectedBy.Prepend(text).Any(HasDirective)) return null;
-        var source = new ConditionalSource(text, index, parseOptions, names);
-        foreach (var other in affectedBy.Where(HasDirective)) source.AddBranchesOf(new ConditionalSource(other, index, parseOptions, names));
-        return source.Branches.Any() ? source : null;
-    }
+    public static SyntaxNode ParseEveryBranch(SourceText text) =>
+        SyntaxFactory.ParseCompilationUnit(string.Join("\n", text.Lines.Select(l => l.ToString()).Where(l => !IsDirective(l))));
 
     public static bool HasDirective(SourceText text) => text.Lines.Any(l => IsDirective(l.ToString()));
 
-    /// <remarks>Only those with the constants of the project, since the others are only for the code they're in</remarks>
-    private void AddBranchesOf(ConditionalSource other)
+    /// <summary>Adds the <c>#If</c>s of other files that can make this one convert differently, other than those no configuration changes.
+    /// A <c>#Const</c> here hides a project's constant with the same name, so C# has no way to write those.</summary>
+    public void SetAffectedBy(IReadOnlyCollection<ConditionalSource> others)
     {
+        _affectedBy = others;
         var existing = new HashSet<string>(Branches.Where(b => b.Parent == null).Select(GetConditions));
-        Branches = Branches.Concat(other.Branches.Where(b => b.Siblings[0] == b && b.Siblings.SelectMany(s => s.GetVariables()).All(Condition.IsProjectConstant) && existing.Add(GetConditions(b)))
+        Branches = Branches.Concat(others.SelectMany(o => o._branchesForOtherFiles.Value).Where(b => b.Siblings[0] == b && b.GetVariables().Any(Condition.IsProjectConstant) && !b.GetVariables().Any(v => Condition.IsLiteral(v) || _constLines[v].Any()) && existing.Add(GetConditions(b)))
             .SelectMany(b => ConditionalBranch.ForOtherFile(b.Siblings))).ToArray();
-        SetSymbols();
+        for (int i = 0; i < Branches.Count; i++) Branches[i].Symbol = $"CONDITIONAL_{_index}_{i}_";
 
-        static string GetConditions(ConditionalBranch branch) => string.Join("\n", branch.Siblings.Select(s => s.Condition?.CSharp));
+        static string GetConditions(ConditionalBranch branch) => string.Join("\n", branch.Siblings.Select(s => s.Condition).Where(c => c != null).Select(c => c.CSharp + " " + string.Join(" ", c.Variables.Keys)));
     }
 
     /// <remarks>A date also starts with #</remarks>
@@ -115,7 +115,10 @@ internal sealed class ConditionalSource
 
     /// <summary>The value of every variable its conditions use</summary>
     public IEnumerable<KeyValuePair<string, bool>> GetValues(VisualBasicParseOptions parseOptions) =>
-        Branches.Where(b => b.Condition != null).SelectMany(b => b.Condition.Variables.Select(v => new KeyValuePair<string, bool>(v.Key, Evaluate(v.Value, b.StartLine, parseOptions))));
+        GetValues(Branches.Where(b => !b.IsInOtherFile), parseOptions).Concat(_affectedBy.SelectMany(o => o.GetValues(o._branchesForOtherFiles.Value, parseOptions)));
+
+    private IEnumerable<KeyValuePair<string, bool>> GetValues(IEnumerable<ConditionalBranch> branches, VisualBasicParseOptions parseOptions) =>
+        branches.Where(b => b.Condition != null).SelectMany(b => b.Condition.Variables.Select(v => new KeyValuePair<string, bool>(v.Key, Evaluate(v.Value, b.StartLine, parseOptions))));
 
     private bool Evaluate(string expression, int line, VisualBasicParseOptions parseOptions)
     {
