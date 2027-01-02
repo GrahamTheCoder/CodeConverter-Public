@@ -46,7 +46,7 @@ internal static class CsTypeNameReduction
         if (GetLastPart(qualifiedName) is not {} lastPart || type.Arity != lastPart.Arity) return false;
         var position = qualifiedName.SpanStart;
         // In an expression, the same name could also be a variable or a member
-        var found = qualifiedName is NameSyntax
+        var found = SyntaxFacts.IsInTypeOnlyContext((ExpressionSyntax)qualifiedName)
             ? semanticModel.LookupNamespacesAndTypes(position, name: lastPart.Identifier.ValueText)
             : semanticModel.LookupSymbols(position, name: lastPart.Identifier.ValueText);
         var candidates = found.Where(s => s is not INamedTypeSymbol t || t.Arity == type.Arity).ToArray();
