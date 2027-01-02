@@ -2409,7 +2409,8 @@ internal class NodesVisitor : CS.CSharpSyntaxVisitor<VisualBasicSyntaxNode>
             && _semanticModel.GetAncestorOperationOrNull<INameOfOperation>(node) == null) {
             return SyntaxFactory.IdentifierName(itemName);
         }
-        return WrapTypedNameIfNecessary(SyntaxFactory.IdentifierName(_commonConversions.ConvertIdentifier(node.Identifier)), node);
+        var name = WrapTypedNameIfNecessary(SyntaxFactory.IdentifierName(_commonConversions.ConvertIdentifier(node.Identifier)), node);
+        return name is ExpressionSyntax expression ? _paramsArrayConverter.WithNothingReplacedIfInInitializer(expression, node) : name;
     }
 
     public override VisualBasicSyntaxNode VisitGenericName(CSSyntax.GenericNameSyntax node)

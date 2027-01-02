@@ -18,7 +18,6 @@ internal class ParamsArrayConverter
 {
     private readonly SemanticModel _semanticModel;
     private readonly Func<ITypeSymbol, TypeSyntax> _getTypeSyntax;
-
     private readonly InheritedParameterDefaults _inheritedParameterDefaults;
 
     public ParamsArrayConverter(SemanticModel semanticModel, Func<ITypeSymbol, TypeSyntax> getTypeSyntax, InheritedParameterDefaults inheritedParameterDefaults)
@@ -34,16 +33,26 @@ internal class ParamsArrayConverter
         parameter is { IsParams: true, Type: IArrayTypeSymbol, ContainingSymbol: IMethodSymbol { MethodKind: MethodKind.DelegateInvoke or MethodKind.AnonymousFunction } };
 
     public bool IsDeclaredAsOptional(IParameterSymbol parameter) =>
-        parameter?.OriginalDefinition is { IsParams: true, Type: IArrayTypeSymbol, ContainingSymbol: IMethodSymbol { MethodKind: not MethodKind.LocalFunction } method } && method.Locations.Any(l => l.IsInSource) && !IsForDelegate(parameter)
-        && method.Parameters.Any(p => p.IsOptional || _inheritedParameterDefaults.InheritedDefaultOrNull(p) != null);
+        parameter is { IsParams: true, Type: IArrayTypeSymbol, ContainingSymbol: IMethodSymbol { MethodKind: not MethodKind.LocalFunction } reference }
+        && (reference.ReducedFrom ?? reference.OriginalDefinition) is var method && method.Locations.Any(l => l.IsInSource) && !IsForDelegate(parameter)
+        && method.Parameters.Any(_inheritedParameterDefaults.IsDeclaredOptional) && !_inheritedParameterDefaults.HasOverloadForFewerArguments(method);
 
     /// <returns>What goes at the start of the method, if it has such a parameter</returns>
     public IEnumerable<StatementSyntax> ReplaceNothing(ISymbol member)
     {
-        if (member?.GetParameters().LastOrDefault() is not { Type: IArrayTypeSymbol arrayType } parameter || !IsDeclaredAsOptional(parameter)) yield break;
+        if (member?.GetParameters().LastOrDefault() is not { } parameter || !IsDeclaredAsOptional(parameter)) yield break;
         var name = SyntaxFactory.IdentifierName(CommonConversions.IdentifierEscapedIfKeyword(parameter.Name));
-        yield return SyntaxFactory.SimpleAssignmentStatement(name, SyntaxFactory.BinaryConditionalExpression(name, CreateArray(arrayType, Enumerable.Empty<ExpressionSyntax>())));
+        yield return SyntaxFactory.SimpleAssignmentStatement(name, WithNothingReplaced(name, parameter));
     }
+
+    /// <remarks>A constructor's initializer comes before the statement that replaces Nothing</remarks>
+    public ExpressionSyntax WithNothingReplacedIfInInitializer(ExpressionSyntax name, CSSyntax.IdentifierNameSyntax csName) =>
+        csName.Ancestors().OfType<CSSyntax.ConstructorInitializerSyntax>().Any() && _semanticModel.GetSymbolInfo(csName).Symbol is IParameterSymbol { IsParams: true } parameter && csName.Parent is not CSSyntax.NameColonSyntax && IsDeclaredAsOptional(parameter)
+            ? WithNothingReplaced(name, parameter)
+            : name;
+
+    private ExpressionSyntax WithNothingReplaced(ExpressionSyntax name, IParameterSymbol parameter) =>
+        SyntaxFactory.BinaryConditionalExpression(name, CreateArray((IArrayTypeSymbol)parameter.Type, Enumerable.Empty<ExpressionSyntax>()));
 
     /// <remarks>
     /// The params arguments are those no other parameter takes: matching their syntax with the array's elements would miss
