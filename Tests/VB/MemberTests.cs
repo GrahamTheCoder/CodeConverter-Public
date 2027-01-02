@@ -2628,7 +2628,7 @@ End Class");
         await TestConversionCSharpToVisualBasicAsync(
             @"using System.Runtime.InteropServices;
 
-static partial class NativeMethods
+public static partial class NativeMethods
 {
     [DllImport(""a"")]
     [return: MarshalAs(UnmanagedType.Bool)] // An attribute of the return type, not of the method
@@ -2640,9 +2640,9 @@ unsafe partial class NativeMethods // Also static, so also a module
 {
     internal static int G() => 1;
 }
-ref struct S { }", @"Imports System.Runtime.InteropServices
+readonly ref struct S { }", @"Imports System.Runtime.InteropServices
 
-Partial Friend Module NativeMethods
+Public Partial Module NativeMethods
     <DllImport(""a"")>
     Friend Function F() As <MarshalAs(UnmanagedType.Bool)> Boolean ' An attribute of the return type, not of the method
     End Function
@@ -2650,7 +2650,7 @@ End Module
 
 Friend Delegate Function D() As <MarshalAs(UnmanagedType.Bool)> Boolean
 
-Partial Friend Module NativeMethods ' Also static, so also a module
+Partial Module NativeMethods ' Also static, so also a module
     Friend Function G() As Integer
         Return 1
     End Function
@@ -2658,6 +2658,23 @@ End Module
 
 Friend Structure S
 End Structure");
+    }
+
+    [Fact]
+    public async Task MethodUsingPointersFailsAsAWholeAsync()
+    {
+        var convertedCode = await ConvertAsync<CSToVBConversion>(@"static class C
+{
+    static unsafe int F(int a)
+    {
+        int* p = &a;
+        *p = 2;
+        return a; // Would be wrong without the statements above
+    }
+}");
+
+        Assert.Contains("VB has no pointers", convertedCode);
+        Assert.DoesNotContain("Return a", convertedCode);
     }
 
     [Fact]

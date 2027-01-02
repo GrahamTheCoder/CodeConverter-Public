@@ -47,6 +47,8 @@ internal class CommonConversions
     public SyntaxList<StatementSyntax> ConvertBody(CSSyntax.BlockSyntax body,
         CSSyntax.ArrowExpressionClauseSyntax expressionBody, bool hasReturnType, MethodBodyExecutableStatementVisitor iteratorState = null)
     {
+        // Without its pointer statements, the rest could compile but do something else. An unsafe block already fails as a whole.
+        if (((SyntaxNode)body ?? expressionBody)?.DescendantNodes(n => n is not CSSyntax.UnsafeStatementSyntax).Any(UsesPointer) == true) throw new NotSupportedException("VB has no pointers");
         if (body != null) {
             return ConvertStatements(body.Statements, iteratorState);
         }
@@ -66,6 +68,10 @@ internal class CommonConversions
 
         return SyntaxFactory.List<StatementSyntax>();
     }
+
+    private static bool UsesPointer(SyntaxNode node) =>
+        node is CSSyntax.PointerTypeSyntax or CSSyntax.FunctionPointerTypeSyntax or CSSyntax.FixedStatementSyntax
+        || node.IsKind(CSSyntaxKind.AddressOfExpression) || node.IsKind(CSSyntaxKind.PointerIndirectionExpression) || node.IsKind(CSSyntaxKind.PointerMemberAccessExpression);
 
     private SyntaxList<StatementSyntax> ConvertStatements(SyntaxList<Microsoft.CodeAnalysis.CSharp.Syntax.StatementSyntax> statements,
         MethodBodyExecutableStatementVisitor iteratorState = null)
@@ -432,7 +438,7 @@ internal class CommonConversions
 
 
     private static IEnumerable<SyntaxToken> ConvertModifiersCore(IReadOnlyCollection<SyntaxToken> modifiers, TokenContext context, bool isConstructor) {
-        var needsExplicitVisibility = !(modifiers.Any(x => x.IsKind(CS.SyntaxKind.PartialKeyword)) && context.IsTypeDeclaration())
+        var needsExplicitVisibility = !(modifiers.Any(x => x.IsKind(CS.SyntaxKind.PartialKeyword)) && (context.IsTypeDeclaration() || context == TokenContext.InterfaceOrModule))
                                       && context != TokenContext.Local
                                       && context != TokenContext.MemberInInterface
                                       && context != TokenContext.TypeInInterface
@@ -452,7 +458,7 @@ internal class CommonConversions
     private static bool IgnoreInContext(SyntaxToken m, TokenContext context)
     {
         // These only permit or restrict things that VB either doesn't have, such as pointers, or doesn't check, such as where a ref struct is stored
-        if (m.IsKind(CSSyntaxKind.UnsafeKeyword) || m.IsKind(CSSyntaxKind.RefKeyword) && context.IsTypeDeclaration()) return true;
+        if (m.IsKind(CSSyntaxKind.UnsafeKeyword) || m.Parent is CSSyntax.StructDeclarationSyntax && m.IsKind(CSSyntaxKind.RefKeyword, CSSyntaxKind.ReadOnlyKeyword)) return true;
         switch (context) {
             case TokenContext.InterfaceOrModule:
             case TokenContext.MemberInModule:
