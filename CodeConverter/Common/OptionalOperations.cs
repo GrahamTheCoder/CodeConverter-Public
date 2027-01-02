@@ -25,7 +25,7 @@ public class OptionalOperations
     {
         try
         {
-            converted = (TTarget) Format(converted, document);
+            converted = (TTarget) Format(WithLineBreaks(converted), document);
             return LineTriviaMapper.MapSourceTriviaToTarget(root, converted);
         }
         catch (Exception e)
@@ -33,6 +33,18 @@ public class OptionalOperations
             _progress.Report(new ConversionProgress($"Error while formatting and converting comments: {e}"));
             return converted;
         }
+    }
+
+    /// <summary>
+    /// The newly converted C# is all on one line, and the formatter looks back to the start of the line for each statement, so its time grows with the square of the file's length.
+    /// Elastic line breaks are the formatter's to change, so they don't affect its result, except that it keeps the block of an accessor, local function or lambda on one line if it starts that way.
+    /// </summary>
+    private static TTarget WithLineBreaks<TTarget>(TTarget converted) where TTarget : SyntaxNode
+    {
+        var lineStarts = converted.DescendantNodes(n => n is not (CSSyntax.AccessorListSyntax or CSSyntax.LocalFunctionStatementSyntax or CSSyntax.AnonymousFunctionExpressionSyntax))
+            .Where(n => n is CSSyntax.MemberDeclarationSyntax or CSSyntax.StatementSyntax { Parent: CSSyntax.BlockSyntax })
+            .Select(n => n.GetFirstToken()).Where(t => t.LeadingTrivia.All(trivia => trivia.FullSpan.IsEmpty));
+        return converted.ReplaceManyTokens(lineStarts, (_, token) => token.WithLeadingTrivia(CS.SyntaxFactory.ElasticEndOfLine(Environment.NewLine)));
     }
 
     public SyntaxNode Format(SyntaxNode node, Document document)

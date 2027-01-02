@@ -10,7 +10,7 @@ internal static class BlankLinesWithinStatements
     public static SyntaxNode Remove(SyntaxNode root)
     {
         var tokensAfterBlankLines = root.DescendantTokens().Where(t => HasBlankLineBefore(t) && !StartsStatement(t));
-        return root.ReplaceTokens(tokensAfterBlankLines, (original, rewritten) =>
+        return root.ReplaceManyTokens(tokensAfterBlankLines, (original, rewritten) =>
             rewritten.WithLeadingTrivia(WithoutBlankLines(original.LeadingTrivia, keepOneLineBreak: !EndsLine(original.GetPreviousToken()))));
     }
 
