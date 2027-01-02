@@ -160,10 +160,10 @@ internal static class SyntaxNodeExtensions
 
     public static T WithoutSourceMapping<T>(this T converted) where T : SyntaxNode
     {
-        converted = converted.ReplaceTokens(converted.DescendantTokens(), (_, r) =>
+        converted = converted.ReplaceManyTokens(converted.DescendantTokens(), (_, r) =>
             r.WithoutSourceMapping()
         );
-        return converted.ReplaceNodes(converted.DescendantNodes(), (_, r) =>
+        return converted.ReplaceManyNodes(converted.DescendantNodes(), (_, r) =>
             WithoutSourceMappingNonRecursive(r)
         ).WithoutSourceMappingNonRecursive();
     }

@@ -416,6 +416,25 @@ End Function",
     }
 
     [Fact]
+    public async Task StringInterpolationWithGlobalNameAsync()
+    {
+        await TestConversionVisualBasicToCSharpAsync(@"Class C
+    Private System, Environment As Integer
+    Function F() As String
+        Return $""{Global.System.Environment.TickCount:N0}"" ' System and Environment are the fields here, so global:: must stay, in parentheses
+    End Function
+End Class", @"
+internal partial class C
+{
+    private int System, Environment;
+    public string F()
+    {
+        return $""{(global::System.Environment.TickCount):N0}""; // System and Environment are the fields here, so global:: must stay, in parentheses
+    }
+}");
+    }
+
+    [Fact]
     public async Task StringInterpolationWithDoubleQuotesAsync()
     {
         await TestConversionVisualBasicToCSharpAsync(

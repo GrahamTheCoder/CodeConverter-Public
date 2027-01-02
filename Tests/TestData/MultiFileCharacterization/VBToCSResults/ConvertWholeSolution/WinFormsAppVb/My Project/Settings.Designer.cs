@@ -23,11 +23,9 @@ namespace WinFormsAppVb.My
     {
 
         private static MySettings defaultInstance = (MySettings)Synchronized(new MySettings());
-
         #region My.Settings Auto-Save Functionality
-        /* TODO ERROR: Skipped IfDirectiveTrivia
-        #If _MyType = "WindowsForms" Then
-        */
+#if true // _MyType = "WindowsForms"
+
         private static bool addedHandler;
 
         private static object addedHandlerLockObject = new object();
@@ -41,19 +39,15 @@ namespace WinFormsAppVb.My
                 MySettingsProperty.Settings.Save();
             }
         }
-        /* TODO ERROR: Skipped EndIfDirectiveTrivia
-        #End If
-        */
+#endif
         #endregion
 
         public static MySettings Default
         {
             get
             {
+#if true // _MyType = "WindowsForms"
 
-                /* TODO ERROR: Skipped IfDirectiveTrivia
-                #If _MyType = "WindowsForms" Then
-                */
                 if (!addedHandler)
                 {
                     lock (addedHandlerLockObject)
@@ -65,9 +59,7 @@ namespace WinFormsAppVb.My
                         }
                     }
                 }
-                /* TODO ERROR: Skipped EndIfDirectiveTrivia
-                #End If
-                */
+#endif
                 return defaultInstance;
             }
         }

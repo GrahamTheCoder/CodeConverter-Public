@@ -89,7 +89,7 @@ internal class LineTriviaMapper
 
         BalanceTrivia();
 
-        return _target.ReplaceTokens(_targetTokenToTrivia.Keys, AttachMappedTrivia);
+        return _target.ReplaceManyTokens(_targetTokenToTrivia.Keys, AttachMappedTrivia);
     }
 
     /// <summary>

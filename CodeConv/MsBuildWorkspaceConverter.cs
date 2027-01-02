@@ -47,7 +47,10 @@ public sealed class MsBuildWorkspaceConverter
         var languageConversion = targetLanguage == Language.CS
             ? (ILanguageConversion)new VBToCSConversion()
             : new CSToVBConversion();
-        languageConversion.ConversionOptions = new ConversionOptions { AbandonOptionalTasksAfter = TimeSpan.FromHours(4) };
+        languageConversion.ConversionOptions = new ConversionOptions {
+            AbandonOptionalTasksAfter = TimeSpan.FromHours(4),
+            GetOtherConfigurationsAsync = (project, _) => _solutionLoader.GetOtherConfigurationsAsync(project, strProgress)
+        };
         var languageNameToConvert = targetLanguage == Language.CS
             ? LanguageNames.VisualBasic
             : LanguageNames.CSharp;
@@ -62,12 +65,60 @@ public sealed class MsBuildWorkspaceConverter
         private readonly string _solutionFilePath;
         private readonly bool _bestEffort;
         private readonly IDictionary<string, string> _buildProps;
+        private IReadOnlyCollection<Solution>? _otherConfigurations;
 
         public SolutionLoader(string solutionFilePath, bool bestEffort, IDictionary<string, string>? buildProps)
         {
             _solutionFilePath = solutionFilePath;
             _bestEffort = bestEffort;
             _buildProps = buildProps ?? new Dictionary<string, string>();
+        }
+
+        /// <returns>The project in each of the solution's other build configurations that it compiles in</returns>
+        public async Task<IReadOnlyCollection<Project>> GetOtherConfigurationsAsync(Project project, IProgress<string> progress)
+        {
+            _otherConfigurations ??= await LoadOtherConfigurationsAsync(progress);
+            var projects = new List<Project>();
+            foreach (var other in _otherConfigurations.SelectMany(s => s.Projects).Where(p => p.FilePath == project.FilePath && p.Name == project.Name)) {
+                var compilation = await other.GetCompilationAsync();
+                if (compilation != null && string.IsNullOrEmpty(CompilationWarnings.WarningsForCompilation(compilation, compilation.AssemblyName))) projects.Add(other);
+                else progress.Report($"{project.Name} has compilation errors in another configuration, so its #If branches are converted without it");
+            }
+            return projects;
+        }
+
+        private async Task<IReadOnlyCollection<Solution>> LoadOtherConfigurationsAsync(IProgress<string> progress)
+        {
+            var solutions = new List<Solution>();
+            string main = GetProperties().Single(p => p.Key.Equals("Configuration", StringComparison.OrdinalIgnoreCase)).Value;
+            foreach (string configuration in SolutionFileTextEditor.GetBuildConfigurations(await System.IO.File.ReadAllTextAsync(_solutionFilePath)).Where(c => !c.Equals(main, StringComparison.OrdinalIgnoreCase))) {
+                progress.Report($"Loading the {configuration} configuration, to convert the code within #If");
+                var properties = GetProperties();
+                properties["Configuration"] = configuration;
+                try {
+                    using var workspace = MSBuildWorkspace.Create(properties);
+                    solutions.Add(await LoadSolutionAsync(workspace, properties));
+                } catch (Exception e) {
+                    progress.Report($"Could not load the {configuration} configuration: {e.Message}");
+                }
+            }
+            return solutions;
+        }
+
+        private Dictionary<string, string> GetProperties(string configuration = "Debug")
+        {
+            var properties = new Dictionary<string, string>(_buildProps, StringComparer.OrdinalIgnoreCase);
+            properties.TryAdd("Configuration", configuration);
+            properties.TryAdd("RunAnalyzers", true.ToString());
+            properties.TryAdd("RunAnalyzersDuringBuild", true.ToString());
+            return properties;
+        }
+
+        private async Task<Solution> LoadSolutionAsync(MSBuildWorkspace workspace, IDictionary<string, string> properties)
+        {
+            var solution = await workspace.OpenSolutionAsync(_solutionFilePath);
+            solution = await RestoreVisualBasicDefinesLostOnUnixAsync(solution, properties);
+            return await ReplaceProjectReferencesWithEmittedMetadataOnUnixAsync(solution);
         }
 
         public async Task<Solution> AnalyzeSolutionAsync(IProgress<string> progress, string configuration = "Debug")
@@ -77,16 +128,10 @@ public sealed class MsBuildWorkspaceConverter
             await RunDotnetRestoreAsync(_solutionFilePath);
 
             // === STEP 1: Create and Configure Workspace ===
-            var properties = new Dictionary<string, string>(_buildProps);
-            properties.TryAdd("Configuration", configuration);
-            properties.TryAdd("RunAnalyzers", true.ToString());
-            properties.TryAdd("RunAnalyzersDuringBuild", true.ToString());
-
+            var properties = GetProperties(configuration);
             using var workspace = MSBuildWorkspace.Create(properties);
 
-            Solution solution = await workspace.OpenSolutionAsync(_solutionFilePath);
-            solution = await RestoreVisualBasicDefinesLostOnUnixAsync(solution, properties);
-            solution = await ReplaceProjectReferencesWithEmittedMetadataOnUnixAsync(solution);
+            var solution = await LoadSolutionAsync(workspace, properties);
 
             var errorString = await GetCompilationErrorsAsync(workspace, solution.Projects);
             if (string.IsNullOrEmpty(errorString)) return solution;

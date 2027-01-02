@@ -35,12 +35,16 @@ internal static class DocumentExtensions
             ? VbArgumentCastReduction.Analyze(originalRoot, semanticModel, nodesToKeep, cancellationToken)
             : VbArgumentCastReduction.None;
         var doNotSimplify = nodesToKeep.Union(argumentCasts.CastsToKeep.SelectMany(n => n.AncestorsAndSelf()));
+        var reducibleTypeNames = convertedDocument.Project.Language == LanguageNames.CSharp
+            ? CsTypeNameReduction.FindReducible(originalRoot, semanticModel, cancellationToken)
+            : new HashSet<SyntaxNode>();
         var toSimplify = originalRoot
             .DescendantNodes()
-            .Where(n => !doNotSimplify.Contains(n));
-        var newRoot = originalRoot.ReplaceNodes(toSimplify.Concat(argumentCasts.CastsToKeep).Concat(argumentCasts.RedundantCasts).Distinct(), (original, rewritten) => {
+            .Where(n => !doNotSimplify.Contains(n) && !n.HasAnnotation(AnnotationConstants.AlreadySimplified));
+        var newRoot = originalRoot.ReplaceManyNodes(toSimplify.Concat(reducibleTypeNames).Concat(argumentCasts.CastsToKeep).Concat(argumentCasts.RedundantCasts).Distinct(), (original, rewritten) => {
             if (argumentCasts.CastsToKeep.Contains(original)) return rewritten.WithoutAnnotations(Simplifier.Annotation);
             if (argumentCasts.RedundantCasts.Contains(original)) rewritten = VbArgumentCastReduction.WithoutCast(rewritten);
+            if (reducibleTypeNames.Contains(original)) rewritten = CsTypeNameReduction.Reduce(rewritten);
             return doNotSimplify.Contains(original) ? rewritten : rewritten.WithAdditionalAnnotations(Simplifier.Annotation);
         });
 
@@ -149,7 +153,7 @@ internal static class DocumentExtensions
             var filteredNodes = root.DescendantNodes(n => expander.ShouldExpandWithinNode(n, semanticModel))
                 .Where(n => expander.ShouldExpandNode(n, semanticModel));
 
-            var newRoot = root.ReplaceNodes(filteredNodes, 
+            var newRoot = root.ReplaceManyNodes(filteredNodes, 
                 (node, _) => TryExpandNode(expander, node, semanticModel, workspace, cancellationToken)
             );
 

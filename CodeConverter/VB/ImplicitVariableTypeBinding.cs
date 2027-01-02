@@ -40,7 +40,7 @@ internal static class ImplicitVariableTypeBinding
         if (!removable.Any()) return document;
 
         var withAsClauses = new Dictionary<SyntaxAnnotation, (SyntaxNode Original, SyntaxNode Rewritten)>();
-        var withoutAsClauses = document.WithSyntaxRoot(root.ReplaceNodes(removable, (original, rewritten) => {
+        var withoutAsClauses = document.WithSyntaxRoot(root.ReplaceManyNodes(removable, (original, rewritten) => {
             var annotation = new SyntaxAnnotation(RemovedAsClauseKind);
             withAsClauses.Add(annotation, (original, rewritten));
             return WithoutAsClause(original, rewritten).WithAdditionalAnnotations(annotation);
@@ -53,7 +53,7 @@ internal static class ImplicitVariableTypeBinding
                         && HasMoreOfAnyId(errorIds, errorsWith.GetIds(withAsClauses[n.GetAnnotations(RemovedAsClauseKind).Single()].Original)))
             .ToArray();
         return toRestore.Any()
-            ? withoutAsClauses.WithSyntaxRoot(newRoot.ReplaceNodes(toRestore, (original, rewritten) =>
+            ? withoutAsClauses.WithSyntaxRoot(newRoot.ReplaceManyNodes(toRestore, (original, rewritten) =>
                 WithAsClause(withAsClauses[original.GetAnnotations(RemovedAsClauseKind).Single()].Rewritten, rewritten).WithAdditionalAnnotations(NeededAsClause)))
             : withoutAsClauses;
     }
@@ -199,7 +199,7 @@ internal static class ImplicitVariableTypeBinding
         var generator = SyntaxGenerator.GetGenerator(document);
         var qualifiers = candidates.Select(g => (Name: g, Qualifier: IsHiddenGenericType(g, semanticModel) ? GetType(g, semanticModel)?.ContainingSymbol : null))
             .Where(q => q.Qualifier is INamespaceOrTypeSymbol).ToDictionary(q => q.Name, q => (INamespaceOrTypeSymbol)q.Qualifier);
-        return document.WithSyntaxRoot(root.ReplaceNodes(qualifiers.Keys, (original, rewritten) =>
+        return document.WithSyntaxRoot(root.ReplaceManyNodes(qualifiers.Keys, (original, rewritten) =>
             VBasic.SyntaxFactory.SimpleMemberAccessExpression(
                 QualifierExpression(qualifiers[original], generator), rewritten.WithoutLeadingTrivia()).WithLeadingTrivia(rewritten.GetLeadingTrivia())));
     }

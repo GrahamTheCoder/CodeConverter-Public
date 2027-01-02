@@ -7,6 +7,33 @@ namespace ICSharpCode.CodeConverter.Tests.CSharp.ExpressionTests;
 public class ExpressionTests : ConverterTestBase
 {
     [Fact]
+    public async Task QualifiedTypeWithNameOfParameterStaysQualifiedAsync()
+    {
+        await TestConversionVisualBasicToCSharpAsync(@"Imports System.IO
+
+Class C
+    Function F(Path As String) As String
+        Return System.IO.Path.GetFileName(Path) ' Path alone would be the parameter
+    End Function
+    Function G(p As String) As String
+        Return System.IO.Path.GetFileName(p)
+    End Function
+End Class", @"using System.IO;
+
+internal partial class C
+{
+    public string F(string Path)
+    {
+        return System.IO.Path.GetFileName(Path); // Path alone would be the parameter
+    }
+    public string G(string p)
+    {
+        return Path.GetFileName(p);
+    }
+}");
+    }
+
+    [Fact]
     public async Task ComparingStringsUsesCoerceToNonNullOnlyWhenNeededAsync()
     {
         await TestConversionVisualBasicToCSharpAsync(@"Class TestClass
