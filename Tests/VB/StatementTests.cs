@@ -2318,6 +2318,16 @@ class TestClass
         }
         return 0;
     }
+
+    public int WhenCouldChangeValue(int n)
+    {
+        Func<bool> change = () => n++ > 1;
+        switch (n) {
+            case 1 when change(): return 1; // Later cases still test the original n
+            case 1: return 2;
+        }
+        return 0;
+    }
 }", @"Imports System
 
 Friend Class TestClass
@@ -2373,6 +2383,19 @@ _Select0_CaseDefault:
 
         Select Case True
             Case switchValue = 1 AndAlso Math.Min(Threading.Interlocked.Increment(n), n - 1) > 1
+                Return 1 ' Later cases still test the original n
+            Case switchValue = 1
+                Return 2
+        End Select
+        Return 0
+    End Function
+
+    Public Function WhenCouldChangeValue(n As Integer) As Integer
+        Dim change As Func(Of Boolean) = Function() Math.Min(Threading.Interlocked.Increment(n), n - 1) > 1
+        Dim switchValue = n
+
+        Select Case True
+            Case switchValue = 1 AndAlso change()
                 Return 1 ' Later cases still test the original n
             Case switchValue = 1
                 Return 2

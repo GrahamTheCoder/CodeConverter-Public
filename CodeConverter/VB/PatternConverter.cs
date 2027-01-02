@@ -58,6 +58,11 @@ internal class PatternConverter
     public bool IsWritten(CSSyntax.WhenClauseSyntax whenClause, ISymbol symbol) =>
         _semanticModel.AnalyzeDataFlow(whenClause.Condition).WrittenInside.Contains(symbol, SymbolEqualityComparer.Default);
 
+    /// <remarks>Anything the when clause calls could set a variable captured by a lambda or local function, or passed by reference</remarks>
+    public bool MayChange(CSSyntax.WhenClauseSyntax whenClause, ISymbol symbol) =>
+        IsWritten(whenClause, symbol) || symbol is ILocalSymbol { IsRef: true } or IParameterSymbol { RefKind: not RefKind.None }
+        || _semanticModel.AnalyzeDataFlow(whenClause.Condition).Captured.Contains(symbol, SymbolEqualityComparer.Default);
+
     /// <param name="variables">Those declared by the pattern are added</param>
     /// <returns>Null if it always matches</returns>
     public ExpressionSyntax ConvertToCondition(CSSyntax.PatternSyntax pattern, TestedValue value, ICollection<Variable> variables)

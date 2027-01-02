@@ -73,10 +73,10 @@ internal class SwitchConverter
 
     public SyntaxList<StatementSyntax> Convert(CSSyntax.ExpressionSyntax governingExpression, IReadOnlyCollection<Block> blocks, SyntaxToken openBrace = default, SyntaxToken closeBrace = default)
     {
-        // Case Else is last, so a later pattern would take the values of the default section's other labels
-        if (blocks.Where(b => b.IsDefault).SelectMany(b => b.Labels).FirstOrDefault(l => !l.IsDefault).Source is { } withDefault
-            && blocks.Any(b => !b.IsDefault && b.Labels.Any(l => l.Constant == null && l.Source.SpanStart > withDefault.SpanStart))) {
-            throw new NotSupportedException($"The label '{withDefault}' of the default section is not supported before a pattern");
+        // Case Else is last, so a later pattern would take the values of the default section's other labels. After one with a when clause, C# allows even a constant it matches
+        if (blocks.Where(b => b.IsDefault).SelectMany(b => b.Labels).Where(l => !l.IsDefault).FirstOrDefault(d =>
+                blocks.Any(b => !b.IsDefault && b.Labels.Any(l => (l.Constant == null || d.When != null) && l.Source.SpanStart > d.Source.SpanStart))).Source is { } withDefault) {
+            throw new NotSupportedException($"The label '{withDefault}' of the default section is not supported before one it may overlap with");
         }
 
         var governingType = _semanticModel.GetTypeInfo(governingExpression).Type;
@@ -92,7 +92,7 @@ internal class SwitchConverter
             caseBlocks = blocks.Select(b => b.IsDefault ? CaseElse(b, b.Statements) : Case(b, clauses[b], b.Statements));
         } else {
             var symbol = _semanticModel.GetSymbolInfo(governingExpression).Symbol;
-            if (isConverted || symbol is not (ILocalSymbol or IParameterSymbol) || blocks.SelectMany(b => b.Labels).Any(l => l.When != null && _commonConversions.PatternConverter.IsWritten(l.When, symbol))) {
+            if (isConverted || symbol is not (ILocalSymbol or IParameterSymbol) || blocks.SelectMany(b => b.Labels).Any(l => l.When != null && _commonConversions.PatternConverter.MayChange(l.When, symbol))) {
                 var name = SyntaxFactory.IdentifierName(GetUniqueName("switchValue", governingExpression));
                 statements.Add(DeclareVariable(name.Identifier, governing));
                 governing = name;
